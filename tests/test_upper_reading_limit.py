@@ -44,3 +44,11 @@ def test_window_stats_honour_the_limit_from_inputs():
               'global_start_col_points': 0}
     assert stats_from_inputs(grid, inputs).valid_cells == 30
     assert stats_from_inputs(grid, {**inputs, 'upper_reading_limit': 1.5}).valid_cells == 60
+
+
+
+def test_zero_is_not_a_valid_reading():
+    """Zero counts as a missing reading, so it never takes part in an assessment."""
+    filtered, stats = apply_cleanliness_filter([[0.0, -1.0, 0.001, 10.0]], nominal_mm=NOMINAL_MM)
+    assert filtered == [[None, None, 0.001, 10.0]]
+    assert (stats.original_empty, stats.negative_values) == (1, 1)
