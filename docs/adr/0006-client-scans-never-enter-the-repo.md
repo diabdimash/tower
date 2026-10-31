@@ -1,0 +1,3 @@
+# Client scans never enter the repo; the regression corpus lives beside it
+
+Scans are client inspection data and never go into the repository, even a private one. The regression corpus — copies of real scans with their inputs and v1 results — lives in a local folder outside the repo (e.g. `Documents\LML\Tower-regression`), found by the tests through an environment variable; tests that need it skip with a clear message when it is absent. The repo holds only the harness and a few generated synthetic scans that run anywhere. The corpus runs in two tiers: a quick set of about 30 representative scans on every change, and the full corpus (~2,400 scans, about an hour) before a milestone is accepted and for every deliberate behaviour change.

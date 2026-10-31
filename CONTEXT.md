@@ -1,0 +1,61 @@
+# Tower
+
+Engineering assessment of riser and pipeline joints from ultrasonic wall-thickness scans: corrosion (remaining life under local metal loss) and fatigue (BS7910 crack growth).
+
+## Language
+
+### Scans and readings
+
+**Scan**:
+The grid of wall-thickness readings taken over one joint, imported from one measurement file.
+_Avoid_: dataset, file, grid (when meaning the whole scan)
+
+**Reading**:
+One wall-thickness value in a scan, at one axial and one circumferential position.
+_Avoid_: cell, value, point
+
+**Nominal wall thickness**:
+The design wall thickness of the pipe, before any corrosion.
+_Avoid_: reference wall, nominal
+
+**Min Real Value**:
+A user-set thickness below which a reading is treated as a measurement error rather than real metal loss.
+_Avoid_: minimum filter, min real
+
+**Upper Reading Limit**:
+A user-set multiple of the nominal wall thickness (default 1.2) above which a reading is treated as a measurement error.
+_Avoid_: upper threshold, 1.2× rule, max filter
+
+**Valid reading**:
+A reading that is present, greater than zero, no greater than the Upper Reading Limit, and no lower than the Min Real Value. Only valid readings take part in an assessment.
+_Avoid_: clean reading, filtered value
+
+**Stress histogram**:
+The stress ranges and cycle counts a joint is assessed against in a fatigue assessment, chosen by depth and zone and kept with the session.
+_Avoid_: histogram file, load data
+
+### Assessments
+
+**Assessment**:
+One evaluation of one scan with one set of inputs by one engine version. Once made it never changes; re-running makes a new assessment.
+_Avoid_: analysis, calculation, result
+
+**Window**:
+An axial slice of a scan, a fixed number of readings long, assessed on its own; a scan's remaining life is the worst over its windows.
+_Avoid_: section, segment
+
+**Window detail**:
+The working behind one window's results — its profiles and year-by-year tables — rebuilt on request rather than kept with the assessment.
+_Avoid_: window data, drill-down data
+
+**Stale assessment**:
+An assessment whose scan or inputs have changed since it was made.
+_Avoid_: outdated, needs recalc
+
+**Single run**:
+Assessing one scan with its own inputs, from the calc screen.
+_Avoid_: session calc
+
+**Batch run**:
+Assessing many scans with shared inputs. A batch run is a single run repeated per scan; it never assesses a scan differently.
+_Avoid_: bulk run, parallel run
