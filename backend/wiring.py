@@ -10,6 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from backend.store.database import DATABASE_FILE, Database
+from backend.store.migrations import migrate
+from backend.store.scans import ScanStore
+
 APP_FOLDER = 'Tower2'
 DATA_ROOT_ENV = 'TOWER2_DATA_ROOT'   # not DATA_ROOT, which points the old app/ at v1-format data
 
@@ -41,6 +45,8 @@ def default_data_root() -> Path:
 @dataclass(frozen=True)
 class Backend:
     data_root: Path
+    db: Database
+    scans: ScanStore
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:
@@ -49,4 +55,6 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     if (root / V1_DATABASE).exists():
         raise NotAV2DataFolder(f'{root} holds v1 data; v2 imports from it but never writes to it')
     root.mkdir(parents=True, exist_ok=True)
-    return Backend(data_root=root)
+    db = Database(root / DATABASE_FILE)
+    migrate(db)
+    return Backend(data_root=root, db=db, scans=ScanStore(db, root / 'scans'))

@@ -137,7 +137,8 @@ a = Analysis(
             'engine', 'engine.corrosion', 'engine.fatigue',
 
             # Application layer (ADR 0007)
-            'backend', 'backend.wiring',
+            'backend', 'backend.wiring', 'backend.domain', 'backend.domain.scan',
+            'backend.store', 'backend.store.database', 'backend.store.migrations', 'backend.store.scans',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',
