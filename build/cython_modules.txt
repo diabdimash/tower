@@ -11,8 +11,8 @@
 # CORROSION MODULE - Core Calculations
 # ===========================================================================
 
-app/services/calc_engine.py
-app/services/corrosion_calculator.py
+engine/corrosion/calc_engine.py
+engine/corrosion/corrosion_calculator.py
 app/analyses/corrosion_lml.py
 
 # ===========================================================================
@@ -34,11 +34,11 @@ app/services/pipeline_analysis/parameter_builders.py
 
 app/services/fatigue/fatigue_service.py
 app/services/fatigue/fatigue_runner.py
-app/services/fatigue/crack_growth_calculator.py
-app/services/fatigue/types.py
-app/services/fatigue/constants.py
-app/services/fatigue/fad_constants.py
-app/services/fatigue/validators.py
+engine/fatigue/crack_growth_calculator.py
+engine/fatigue/types.py
+engine/fatigue/constants.py
+engine/fatigue/fad_constants.py
+engine/fatigue/validators.py
 app/services/fatigue/preset_utils.py
 app/services/fatigue/histogram_loader.py
 app/services/fatigue/histogram_storage.py
@@ -71,7 +71,7 @@ app/services/core/analysis_registry.py
 app/services/batch_service.py
 app/services/dataset_store.py
 app/services/window_storage.py
-app/services/window_stats.py
+engine/corrosion/window_stats.py
 app/services/parallel_calc_executor.py
 app/services/grid_compression.py
 app/services/export_service.py
@@ -88,6 +88,6 @@ app/services/sharing_service.py
 # SHARED UTILITIES
 # ===========================================================================
 
-app/utils/cleanliness.py
+engine/corrosion/cleanliness.py
 app/utils/grid_parser.py
 app/utils/csv_read.py

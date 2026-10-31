@@ -14,7 +14,7 @@ import numpy as np
 from dataclasses import dataclass
 from typing import Optional
 
-from app.services.fatigue.types import (
+from engine.fatigue.types import (
     MaterialProperties, BS7910Version, FADCurve
 )
 

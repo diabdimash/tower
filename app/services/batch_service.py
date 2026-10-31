@@ -946,13 +946,13 @@ class BatchService:
     
     def _get_default_inputs(self) -> Dict:
         """Get default calculation inputs."""
-        from app.services.calc_engine import CalcInputs
+        from engine.corrosion.calc_engine import CalcInputs
         defaults = CalcInputs()
         return defaults.__dict__
 
     def _prepare_complete_inputs(self, user_inputs: Dict, grid_data: list) -> Dict:
         """Prepare complete inputs with all calculated fields for calc engine."""
-        from app.services.calc_engine import CalcInputs
+        from engine.corrosion.calc_engine import CalcInputs
         result = CalcInputs().__dict__.copy()
         
         # Apply user inputs

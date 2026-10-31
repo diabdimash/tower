@@ -1,4 +1,4 @@
-# app/services/fatigue/crack_growth_calculator.py
+# engine/fatigue/crack_growth_calculator.py
 """
 Crack growth calculation engine.
 
@@ -43,7 +43,7 @@ from typing import Optional, List, Tuple, Callable
 from datetime import datetime
 import logging
 
-from app.services.fatigue.types import (
+from engine.fatigue.types import (
     PipeGeometry, MaterialProperties, SCFValues, WeldGeometry,
     ParisLawParams, InitialCrack, LoadingCondition, FatigueHistogram,
     AnalysisControl, CrackLocation, WeldType, FailureMode,

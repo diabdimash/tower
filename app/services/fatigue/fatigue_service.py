@@ -21,21 +21,21 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Callable, Tuple
 from dataclasses import dataclass, asdict
-from app.services.fatigue.types import Environment, CathodicProtection, ParisLawParams
+from engine.fatigue.types import Environment, CathodicProtection, ParisLawParams
 
 from app.services.database import DatabaseCore
-from app.services.fatigue.types import (
+from engine.fatigue.types import (
     FatigueSessionConfig, PipeGeometry, MaterialProperties,
     SCFValues, WeldGeometry, LoadingCondition, AnalysisControl,
     FatigueHistogram, CrackGrowthResult, Zone, WeldType, CrackLocation,
     Environment, CathodicProtection, BS7910Version, InitialCrack,
     ParisLawParams,
 )
-from .crack_growth_calculator import CrackGrowthCalculator, CrackGrowthInput
+from engine.fatigue.crack_growth_calculator import CrackGrowthCalculator, CrackGrowthInput
 from .histogram_loader import HistogramLoader
 from .histogram_storage import HistogramStorage
 from .fatigue_runner import FatigueRunner
-from app.services.fatigue.fad_constants import PM0_FACTOR, DESIGN_YIELD_MPA
+from engine.fatigue.fad_constants import PM0_FACTOR, DESIGN_YIELD_MPA
 
 logger = logging.getLogger(__name__)
 
@@ -268,7 +268,7 @@ class FatigueSession:
     
 
     def get_loading(self) -> LoadingCondition:
-        from app.services.fatigue.fad_constants import PM0_FACTOR, DESIGN_YIELD_MPA, PB0_DEFAULT, KM_DEFAULT
+        from engine.fatigue.fad_constants import PM0_FACTOR, DESIGN_YIELD_MPA, PB0_DEFAULT, KM_DEFAULT
         
         # User sees 555, we apply 0.8 factor
         base_pm0 = self.primary_membrane_mpa if self.primary_membrane_mpa is not None else DESIGN_YIELD_MPA

@@ -4,7 +4,7 @@ from nicegui import ui
 from ..screens import screen
 from ..components.nav import nav_header
 from ..components.command_palette import install_command_palette
-from ..services.calc_engine import CalcInputs, CalcEngine, MM_PER_IN, PSI_PER_FT_WATER, PSI_PER_FT_MUD_PER_PPG
+from engine.corrosion.calc_engine import CalcInputs, CalcEngine, MM_PER_IN, PSI_PER_FT_WATER, PSI_PER_FT_MUD_PER_PPG
 import asyncio
 import queue
 import math
@@ -14,7 +14,7 @@ from ..components.grids.window_grid import create_grid_visualization
 from pathlib import Path
 
 
-from app.utils.cleanliness import (
+from engine.corrosion.cleanliness import (
     calculate_cleanliness, 
     apply_cleanliness_filter,
     get_filter_view,

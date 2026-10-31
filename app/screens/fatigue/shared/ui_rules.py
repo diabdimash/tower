@@ -19,7 +19,7 @@ MATLAB PARITY NOTES:
 from dataclasses import dataclass, field
 from typing import Optional, Any
 
-from app.services.fatigue.types import (
+from engine.fatigue.types import (
     CrackLocation, WeldType, Environment, CathodicProtection
 )
 

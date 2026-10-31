@@ -7,7 +7,7 @@ From MATLAB m1112.m and evalFlawSize3.m
 
 import math
 from typing import Tuple
-from app.services.fatigue.types import CrackLocation
+from engine.fatigue.types import CrackLocation
 
 
 def calculate_weld_Mk_factors(

@@ -1,4 +1,4 @@
-# app/services/corrosion_calculator.py
+# engine/corrosion/corrosion_calculator.py
 """
 Corrosion rate calculation service.
 Pure business logic - no UI dependencies, fully testable.

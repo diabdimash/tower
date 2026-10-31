@@ -11,7 +11,7 @@ Filtering Layers:
     Layer 3: Below minimum real value - user-defined filter
 
 Usage:
-    from app.utils.cleanliness import calculate_cleanliness, apply_cleanliness_filter
+    from engine.corrosion.cleanliness import calculate_cleanliness, apply_cleanliness_filter
     
     # Get statistics only
     stats = calculate_cleanliness(grid_data, nominal_mm=15.875, min_real_mm=5.0)

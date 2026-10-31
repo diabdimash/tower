@@ -14,7 +14,7 @@ from typing import Optional, TYPE_CHECKING, Any
 from pathlib import Path
 from datetime import datetime
 from nicegui import ui, run
-from app.services.fatigue.fad_constants import DESIGN_YIELD_MPA, PB0_DEFAULT, KM_DEFAULT
+from engine.fatigue.fad_constants import DESIGN_YIELD_MPA, PB0_DEFAULT, KM_DEFAULT
 
 if TYPE_CHECKING:
     from app.app_context import AppContext
@@ -445,7 +445,7 @@ class FatigueSingleHandlers:
             return
         
         try:
-            from app.services.fatigue.types import Zone
+            from engine.fatigue.types import Zone
             
             depth = int(self.state.session.water_depth_ft)
             zone = Zone(self.state.session.zone) if self.state.session.zone else Zone.A
@@ -650,7 +650,7 @@ class FatigueSingleHandlers:
         )
         
         # Get crack location
-        from app.services.fatigue.types import CrackLocation
+        from engine.fatigue.types import CrackLocation
         
         crack_location = CrackLocation.EXTERNAL
         if session.crack_location:
@@ -914,7 +914,7 @@ class FatigueSingleHandlers:
         if self._ui_updating:
             return
         
-        from app.services.fatigue.fad_constants import DESIGN_YIELD_MPA, PB0_DEFAULT, KM_DEFAULT
+        from engine.fatigue.fad_constants import DESIGN_YIELD_MPA, PB0_DEFAULT, KM_DEFAULT
         
         updates = {
             'primary_membrane_mpa': DESIGN_YIELD_MPA,  # 555 (σ_y, not Pm0)

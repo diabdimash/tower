@@ -393,5 +393,5 @@ class PresetService:
     
     def get_default_inputs(self) -> Dict:
         """Get default calculation inputs (from CalcInputs)."""
-        from app.services.calc_engine import CalcInputs
+        from engine.corrosion.calc_engine import CalcInputs
         return CalcInputs().__dict__

@@ -9,7 +9,7 @@ import sys
 from typing import Optional, Dict, Any
 import json
 import numpy as np
-from app.services.fatigue.types import FatigueHistogram, Zone
+from engine.fatigue.types import FatigueHistogram, Zone
 
 logger = logging.getLogger(__name__)
 
@@ -240,7 +240,7 @@ class HistogramStorage:
         Returns:
             FatigueHistogram object, or None if not found
         """
-        from app.services.fatigue.types import FatigueHistogram
+        from engine.fatigue.types import FatigueHistogram
         
         data = self.load_histogram(session_id)
         if data is None:

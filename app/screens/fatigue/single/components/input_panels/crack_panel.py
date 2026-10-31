@@ -4,7 +4,7 @@
 from nicegui import ui
 from typing import TYPE_CHECKING
 
-from app.services.fatigue.types import CrackLocation, WeldType, Zone
+from engine.fatigue.types import CrackLocation, WeldType, Zone
 from app.screens.fatigue.shared.ui_rules import PM0_HARDCODED, PB0_HARDCODED
 from app.screens.fatigue.shared.collapsible_card import CollapsibleCard
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.services.window_stats import (
+from engine.corrosion.window_stats import (
     compute_window_stats,
     resolve_window_geometry,
     stats_from_inputs,

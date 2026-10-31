@@ -6,8 +6,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-from app.utils.cleanliness import calculate_cleanliness
-from app.services.window_stats import stats_from_inputs
+from engine.corrosion.cleanliness import calculate_cleanliness
+from engine.corrosion.window_stats import stats_from_inputs
 
 
 class ExportService:

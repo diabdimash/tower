@@ -87,7 +87,7 @@ def load_corrosion_case(case: Path):
 
 
 def assess_corrosion(case: Path) -> Dict[str, Any]:
-    from app.utils.cleanliness import apply_cleanliness_filter
+    from engine.corrosion.cleanliness import apply_cleanliness_filter
     from app.analyses.corrosion_lml import CorrosionLMLEngine
 
     inputs, grid = load_corrosion_case(case)
@@ -116,8 +116,8 @@ def assess_fatigue(case: Path):
     from app.services.fatigue.fatigue_service import FatigueSession
     from app.services.fatigue.histogram_storage import HistogramStorage
     from app.services.fatigue.fatigue_runner import FatigueRunner
-    from app.services.fatigue.crack_growth_calculator import CrackGrowthCalculator
-    from app.services.fatigue.types import FatigueHistogram, Zone
+    from engine.fatigue.crack_growth_calculator import CrackGrowthCalculator
+    from engine.fatigue.types import FatigueHistogram, Zone
 
     row = json.loads((case / 'session.json').read_text(encoding='utf-8'))
     session = FatigueSession.from_row(row)

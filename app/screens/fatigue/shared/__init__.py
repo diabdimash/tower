@@ -2,5 +2,5 @@
 """Shared fatigue components."""
 
 # Re-export types from services
-from app.services.fatigue.types import *
-from app.services.fatigue.constants import *
+from engine.fatigue.types import *
+from engine.fatigue.constants import *

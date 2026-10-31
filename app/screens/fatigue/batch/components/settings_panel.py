@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from ..state import FatigueBatchState
     from ..handlers import FatigueBatchHandlers
 
-from app.services.fatigue.types import Environment, CathodicProtection, BS7910Version
+from engine.fatigue.types import Environment, CathodicProtection, BS7910Version
 
 logger = logging.getLogger(__name__)
 

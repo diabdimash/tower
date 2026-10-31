@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Optional, Any, TYPE_CHECKING
 import time
 
-from app.utils.cleanliness import calculate_cleanliness, CleanlinessStats
+from engine.corrosion.cleanliness import calculate_cleanliness, CleanlinessStats
 
 if TYPE_CHECKING:
     from app.services.dataset_store import DatasetStore

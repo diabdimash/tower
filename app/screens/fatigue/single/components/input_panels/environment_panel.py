@@ -16,7 +16,7 @@ import math
 from nicegui import ui
 from typing import TYPE_CHECKING
 
-from app.services.fatigue.types import (
+from engine.fatigue.types import (
     Environment, CathodicProtection, ParisLawParams
 )
 from app.screens.fatigue.shared.collapsible_card import CollapsibleCard

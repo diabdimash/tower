@@ -17,7 +17,7 @@ import numpy as np
 from dataclasses import dataclass
 from typing import Tuple, Dict
 
-from app.services.fatigue.types import CrackLocation
+from engine.fatigue.types import CrackLocation
 import logging
 
 logger = logging.getLogger(__name__)

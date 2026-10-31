@@ -18,10 +18,10 @@ from typing import List, Tuple, Optional, Dict, Any
 from dataclasses import dataclass
 import logging
 
-from app.services.fatigue.types import (
+from engine.fatigue.types import (
     JointDefinition, WeldType, CrackLocation, Zone, InitialCrack, PipeGeometry
 )
-from app.services.fatigue.validators import validate_crack_dimensions
+from engine.fatigue.validators import validate_crack_dimensions
 
 logger = logging.getLogger(__name__)
 

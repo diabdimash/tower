@@ -26,7 +26,7 @@ from typing import Optional, Dict, List, Tuple
 from dataclasses import dataclass
 import numpy as np
 
-from .types import FatigueHistogram, Zone
+from engine.fatigue.types import FatigueHistogram, Zone
 
 logger = logging.getLogger(__name__)
 

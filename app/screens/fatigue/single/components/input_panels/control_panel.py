@@ -18,9 +18,9 @@ Architecture:
 from nicegui import ui
 from typing import TYPE_CHECKING
 
-from app.services.fatigue.types import BS7910Version
+from engine.fatigue.types import BS7910Version
 from app.screens.fatigue.shared.collapsible_card import CollapsibleCard
-from app.services.fatigue.fad_constants import (
+from engine.fatigue.fad_constants import (
     PM0_DEFAULT, PB0_DEFAULT, KM_DEFAULT, 
     DESIGN_YIELD_MPA, PM0_FACTOR
 )

@@ -9,7 +9,7 @@ import logging
 import random
 import math
 
-from app.services.fatigue.types import CrackLocation
+from engine.fatigue.types import CrackLocation
 
 logger = logging.getLogger(__name__)
 

@@ -11,7 +11,7 @@ may not be accurate.
 
 from typing import Tuple
 
-from app.services.fatigue.types import CrackLocation
+from engine.fatigue.types import CrackLocation
 
 
 def check_geometry_limits(

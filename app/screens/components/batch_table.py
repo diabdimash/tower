@@ -1,7 +1,7 @@
 # app/screens/batch/components/batch_table.py
 from nicegui import ui
 import json
-from app.utils.cleanliness import calculate_cleanliness
+from engine.corrosion.cleanliness import calculate_cleanliness
 from .filter_bar import FilterBar, SearchFilter, SelectFilter, RangeFilter, ThresholdFilter
 
 class BatchTable:

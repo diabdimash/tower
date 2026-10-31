@@ -1,4 +1,4 @@
-# app/services/fatigue/fad_constants.py
+# engine/fatigue/fad_constants.py
 """
 FAD (Failure Assessment Diagram) Constants - Single Source of Truth
 
@@ -76,7 +76,7 @@ def get_default_fad_constants() -> dict:
 """
 In types.py / FatigueSession:
 
-    from app.services.fatigue.fad_constants import PM0_DEFAULT, PB0_DEFAULT, KM_DEFAULT
+    from engine.fatigue.fad_constants import PM0_DEFAULT, PB0_DEFAULT, KM_DEFAULT
     
     def get_fad_constants(self) -> dict:
         return {

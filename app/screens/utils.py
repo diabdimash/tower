@@ -105,7 +105,7 @@ async def run_auto_corrosion(ctx, state, components, client):
     """
     Run auto-corrosion calculation with progress UI.
     """
-    from app.services.corrosion_calculator import CorrosionCalculator
+    from engine.corrosion.corrosion_calculator import CorrosionCalculator
     
     if not state.selected_items:
         ui.notify('Please select files first', type='warning')

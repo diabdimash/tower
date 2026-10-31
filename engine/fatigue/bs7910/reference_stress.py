@@ -15,7 +15,7 @@ From MATLAB p102.m, p104.m, p106.m, p61.m, p63.m
 import math
 from typing import Tuple
 
-from app.services.fatigue.types import CrackLocation
+from engine.fatigue.types import CrackLocation
 
 
 def calculate_reference_stress(

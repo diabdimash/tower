@@ -8,7 +8,7 @@ from app.services.core.session_service import SessionService
 from app.services.core.input_service import InputService
 from app.services.dataset_store import DatasetStore
 from app.services.parallel_calc_executor import ParallelCalcExecutor
-from app.services.calc_engine import CalcEngine
+from engine.corrosion.calc_engine import CalcEngine
 from app.analyses.corrosion_lml import CorrosionLMLEngine
 from app.services.batch_service import BatchService
 from app.services.cleanliness_cache import CleanlinessCache

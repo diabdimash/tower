@@ -636,7 +636,7 @@ class ParisLawParams:
         
         Uses stored environment/in_weld/cathodic to look up standard.
         """
-        from app.services.fatigue.types import Environment, CathodicProtection
+        from engine.fatigue.types import Environment, CathodicProtection
         
         env = Environment.from_string(self.environment) if self.environment else Environment.AIR
         cat = CathodicProtection.from_string(self.cathodic) if self.cathodic else None
@@ -1533,7 +1533,7 @@ class FatigueSessionConfig:
             pb0_mpa: Static design bending stress
             km_misalignment: Misalignment factor
         """
-        from app.services.fatigue.fad_constants import PM0_DEFAULT, PB0_DEFAULT, KM_DEFAULT
+        from engine.fatigue.fad_constants import PM0_DEFAULT, PB0_DEFAULT, KM_DEFAULT
         
         return {
             'pm0_mpa': self.primary_membrane_mpa if self.primary_membrane_mpa is not None else PM0_DEFAULT,

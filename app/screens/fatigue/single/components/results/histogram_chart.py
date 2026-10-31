@@ -14,7 +14,7 @@ from nicegui import ui
 import logging
 
 if TYPE_CHECKING:
-    from app.services.fatigue.types import FatigueHistogram
+    from engine.fatigue.types import FatigueHistogram
 
 logger = logging.getLogger(__name__)
 

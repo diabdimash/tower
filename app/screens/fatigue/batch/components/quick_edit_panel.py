@@ -3,7 +3,7 @@
 
 from nicegui import ui
 from typing import TYPE_CHECKING
-from app.services.fatigue.types import CrackLocation, WeldType, Zone
+from engine.fatigue.types import CrackLocation, WeldType, Zone
 
 if TYPE_CHECKING:
     from ..state import FatigueBatchState

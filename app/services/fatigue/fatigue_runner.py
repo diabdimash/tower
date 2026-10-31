@@ -13,12 +13,12 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
 
-from .types import (
+from engine.fatigue.types import (
     CrackGrowthResult, FatigueHistogram, Zone,
     WeldType, CrackLocation, ParisLawParams,
     Environment, CathodicProtection,
 )
-from .crack_growth_calculator import CrackGrowthCalculator, CrackGrowthInput
+from engine.fatigue.crack_growth_calculator import CrackGrowthCalculator, CrackGrowthInput
 from .histogram_loader import HistogramLoader
 
 # Import FatigueSession type for type hints only

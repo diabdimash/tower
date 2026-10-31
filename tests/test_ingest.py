@@ -29,7 +29,7 @@ from openpyxl import Workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.utils.cleanliness import calculate_cleanliness
+from engine.corrosion.cleanliness import calculate_cleanliness
 from app.utils.grid_parser import parse_measurement_file
 
 

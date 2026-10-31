@@ -17,7 +17,7 @@ from ..components.grids.ut_grid import build_grid
 from ..components.nav import nav_header
 from ..components.command_palette import install_command_palette
 from ..utils.grid_parser import _split_numeric_and_row_labels_simple
-from ..utils.cleanliness import calculate_cleanliness
+from engine.corrosion.cleanliness import calculate_cleanliness
 
 
 def get_color_for_value(value: float, nominal_mm: float = None) -> str:

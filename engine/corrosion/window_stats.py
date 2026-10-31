@@ -1,4 +1,4 @@
-# app/services/window_stats.py
+# engine/corrosion/window_stats.py
 """
 Per-window and per-file wall-thickness statistics.
 
@@ -24,7 +24,7 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app.utils.cleanliness import apply_cleanliness_filter
+from engine.corrosion.cleanliness import apply_cleanliness_filter
 
 Grid = Sequence[Sequence[Any]]
 

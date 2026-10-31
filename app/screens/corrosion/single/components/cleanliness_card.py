@@ -10,7 +10,7 @@ Features:
 
 from nicegui import ui
 from typing import Optional, Callable
-from app.utils.cleanliness import CleanlinessStats, get_cleanliness_summary
+from engine.corrosion.cleanliness import CleanlinessStats, get_cleanliness_summary
 
 
 class CleanlinessCard:

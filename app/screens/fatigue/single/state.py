@@ -12,7 +12,7 @@ from typing import Optional, Dict, Any, Set
 from datetime import datetime
 
 from app.services.fatigue.fatigue_service import FatigueSession, FatigueAnalysis, SessionWithAnalysis
-from app.services.fatigue.types import FatigueHistogram
+from engine.fatigue.types import FatigueHistogram
 
 
 @dataclass

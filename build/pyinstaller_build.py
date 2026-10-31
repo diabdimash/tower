@@ -133,24 +133,27 @@ a = Analysis(
             'app.styles', 'app.styles.theme', 'app.styles.ag_dynamic_css',
             'app.models', 'app.models.bands',
 
+            # Engine packages (calculation modules inside may be Cython .pyd)
+            'engine', 'engine.corrosion', 'engine.fatigue',
+
             # Corrosion - core services (may be Cython .pyd)
-            'app.services', 'app.services.calc_engine',
-            'app.services.corrosion_calculator',
+            'app.services', 'engine.corrosion.calc_engine',
+            'engine.corrosion.corrosion_calculator',
             'app.services.core', 'app.services.core.analysis_service',
             'app.services.core.session_service', 'app.services.core.input_service',
             'app.services.core.analysis_registry',
 
             # Corrosion - pipeline analysis engine (may be Cython .pyd)
-            'app.services.pipeline_analysis',
-            'app.services.pipeline_analysis.constants',
-            'app.services.pipeline_analysis.data_structures',
-            'app.services.pipeline_analysis.global_analysis',
-            'app.services.pipeline_analysis.grid_operations',
-            'app.services.pipeline_analysis.local_analysis',
-            'app.services.pipeline_analysis.main',
-            'app.services.pipeline_analysis.mode_runners',
-            'app.services.pipeline_analysis.parameter_builders',
-            'app.services.pipeline_analysis.debug_utils',
+            'engine.corrosion.pipeline_analysis',
+            'engine.corrosion.pipeline_analysis.constants',
+            'engine.corrosion.pipeline_analysis.data_structures',
+            'engine.corrosion.pipeline_analysis.global_analysis',
+            'engine.corrosion.pipeline_analysis.grid_operations',
+            'engine.corrosion.pipeline_analysis.local_analysis',
+            'engine.corrosion.pipeline_analysis.main',
+            'engine.corrosion.pipeline_analysis.mode_runners',
+            'engine.corrosion.pipeline_analysis.parameter_builders',
+            'engine.corrosion.pipeline_analysis.debug_utils',
 
             # Corrosion - analyses
             'app.analyses', 'app.analyses.corrosion_lml',
@@ -170,27 +173,27 @@ a = Analysis(
             'app.services.fatigue',
             'app.services.fatigue.fatigue_service',
             'app.services.fatigue.fatigue_runner',
-            'app.services.fatigue.crack_growth_calculator',
-            'app.services.fatigue.types',
-            'app.services.fatigue.constants',
-            'app.services.fatigue.fad_constants',
-            'app.services.fatigue.validators',
+            'engine.fatigue.crack_growth_calculator',
+            'engine.fatigue.types',
+            'engine.fatigue.constants',
+            'engine.fatigue.fad_constants',
+            'engine.fatigue.validators',
             'app.services.fatigue.preset_utils',
             'app.services.fatigue.histogram_loader',
             'app.services.fatigue.histogram_storage',
             'app.services.fatigue.joint_loader',
 
             # Fatigue - BS7910 engineering formulas (may be Cython .pyd)
-            'app.services.fatigue.bs7910',
-            'app.services.fatigue.bs7910.fad_curve',
-            'app.services.fatigue.bs7910.geometry_limits',
-            'app.services.fatigue.bs7910.misalignment',
-            'app.services.fatigue.bs7910.reference_stress',
-            'app.services.fatigue.bs7910.stress_intensity',
-            'app.services.fatigue.bs7910.weld_factors',
+            'engine.fatigue.bs7910',
+            'engine.fatigue.bs7910.fad_curve',
+            'engine.fatigue.bs7910.geometry_limits',
+            'engine.fatigue.bs7910.misalignment',
+            'engine.fatigue.bs7910.reference_stress',
+            'engine.fatigue.bs7910.stress_intensity',
+            'engine.fatigue.bs7910.weld_factors',
 
             # Shared utilities (may be Cython .pyd)
-            'app.utils', 'app.utils.cleanliness',
+            'app.utils', 'engine.corrosion.cleanliness',
             'app.utils.grid_parser', 'app.utils.csv_read',
 
             # API routes (mounted dynamically)

@@ -7,7 +7,7 @@ See crack_growth_calculator.py for detailed parity notes.
 """
 
 from .histogram_storage import HistogramStorage
-from .types import (
+from engine.fatigue.types import (
     # Enums
     WeldType, CrackLocation, Zone, Environment, CathodicProtection,
     BS7910Version, FailureMode, JointStatus,
@@ -19,7 +19,7 @@ from .types import (
     CrackState, CrackGrowthHistory, FADCurve, CrackGrowthResult,
 )
 
-from .bs7910 import (
+from engine.fatigue.bs7910 import (
     # FAD curve (kLimit.m)
     calculate_fad_curve,
     FADCalculator,
@@ -41,7 +41,7 @@ from .bs7910 import (
     KM_HARDCODED,
 )
 
-from .crack_growth_calculator import (
+from engine.fatigue.crack_growth_calculator import (
     CrackGrowthCalculator,
     CrackGrowthInput,
     create_crack_growth_input,

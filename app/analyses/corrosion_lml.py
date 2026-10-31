@@ -1,6 +1,6 @@
 # app/analyses/corrosion_lml.py
 from app.services.core.analysis_registry import AnalysisEngine
-from app.services.calc_engine import CalcEngine, CalcInputs
+from engine.corrosion.calc_engine import CalcEngine, CalcInputs
 from typing import Dict, Any
 
 class CorrosionLMLEngine(AnalysisEngine):
@@ -17,7 +17,7 @@ class CorrosionLMLEngine(AnalysisEngine):
     def run(self, dataset_id: str, inputs: dict, grid_data: list, 
             progress_callback=None, run_analyses=None):
         """Run the corrosion LML analysis."""
-        from app.services.calc_engine import CalcEngine, CalcInputs
+        from engine.corrosion.calc_engine import CalcEngine, CalcInputs
         
         engine = CalcEngine()
         calc_inputs = CalcInputs.from_dict(inputs)
