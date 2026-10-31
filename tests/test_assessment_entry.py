@@ -36,3 +36,16 @@ def test_assess_runs_only_the_selected_checks(capsys):
     result = assess(grid(60, 45), inputs)
     assert result['min_rl_collapse_years'] is not None
     assert not result['series_burst_years']
+
+
+def test_one_window_alone_equals_that_window_in_the_full_assessment():
+    import random
+    random.seed(3)
+    scan = [[25.0 - random.random() * 3 for _ in range(45)] for _ in range(200)]
+    inputs = {**GEOMETRY, 'global_window_points': 30, 'global_window_step_points': 15, 'global_start_col_points': 10}
+    full = assess(scan, inputs)
+    assert full['window_count'] > 3
+    for k in (1, 3, full['window_count']):
+        alone = assess(scan, inputs, only_window=k)
+        for check in ('collapse', 'burst', 'cf_bottom', 'cf_top'):
+            assert alone['windows'][check] == [full['windows'][check][k - 1]]

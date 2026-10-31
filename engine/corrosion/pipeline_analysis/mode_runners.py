@@ -34,10 +34,15 @@ Matrix = List[List[Optional[float]]]
 NpMatrix = np.ndarray
 
 
-def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm: float, progress=None,run_analyses=None):
+def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm: float, progress=None,run_analyses=None,
+               only_window: Optional[int] = None):
     """
     GLOBAL MODE - Exact VBA LML_All_Global_option2 replication.
     Runs 4 separate passes: Collapse, Burst, Von Mises Bottom, Von Mises Top.
+
+    only_window: compute just that window (1-based) in each pass, for
+    recomputing one window's detail. Windows don't depend on each other, so
+    it comes out exactly as in a full run.
     """
     
     import os
@@ -130,6 +135,8 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
         window_count = 0
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             window_count += 1
+            if only_window is not None and window_count != only_window:
+                continue
             window = extract_window_vba(vba_grid, window_start, window_width)
             axial_prof, circum_prof, avg_lml_wt = compute_vba_profiles(window, t_nom_mm)
             
@@ -186,6 +193,8 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
         window_count = 0
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             window_count += 1
+            if only_window is not None and window_count != only_window:
+                continue
             window = extract_window_vba(vba_grid, window_start, window_width)
             axial_prof, circum_prof, avg_lml_wt = compute_vba_profiles(window, t_nom_mm)
             
@@ -250,6 +259,8 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             
             window_count += 1
+            if only_window is not None and window_count != only_window:
+                continue
             window = extract_window_vba(vba_grid, window_start, window_width)
             axial_prof, circum_prof, avg_lml_wt = compute_vba_profiles(window, t_nom_mm)
             
@@ -352,6 +363,8 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
         window_count = 0
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             window_count += 1
+            if only_window is not None and window_count != only_window:
+                continue
             window = extract_window_vba(vba_grid, window_start, window_width)
             axial_prof, circum_prof, avg_lml_wt = compute_vba_profiles(window, t_nom_mm)
             

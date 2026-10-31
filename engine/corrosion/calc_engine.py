@@ -141,6 +141,7 @@ class CalcEngine:
         c_mm: Optional[float] = None,
         progress: Optional[Callable[..., None]] = None,
         run_analyses: Optional[Dict[str, bool]] = None,
+        only_window: Optional[int] = None,
     ) -> Dict[str, Any]:
 
         print(f"DEBUG: CalcEngine.compute received payload type: {type(payload)}")
@@ -212,6 +213,7 @@ class CalcEngine:
             progress=progress_cb,
             mode=getattr(x, 'analysis_mode', 'global'),
             run_analyses=run_analyses,  # Pass selection
+            only_window=only_window,
         )
         
         # -------- normalize keys for the UI (table + chart expect these) --------

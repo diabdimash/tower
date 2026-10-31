@@ -14,7 +14,8 @@ def run_all(
     c_mm: float, 
     progress=None, 
     mode=None,
-    run_analyses: Optional[Dict[str, bool]] = None
+    run_analyses: Optional[Dict[str, bool]] = None,
+    only_window: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Main entry point for pipeline analysis.
@@ -27,6 +28,7 @@ def run_all(
         progress: Optional progress callback function
         mode: Override mode ('local' or 'global')
         run_analyses: Dict specifying which analyses to run
+        only_window: Global mode only - compute just this window (1-based)
         
     Returns:
         Dictionary with analysis results
@@ -46,9 +48,12 @@ def run_all(
             s_mm, 
             c_mm, 
             progress=progress,
-            run_analyses=run_analyses
+            run_analyses=run_analyses,
+            only_window=only_window,
         )
     else:
+        if only_window is not None:
+            raise ValueError('only_window needs global mode')
         debug_print("MAIN", "Running LOCAL (LML) mode")
         return run_lml(
             calc_inputs, 

@@ -44,15 +44,20 @@ def assess(
     grid: List[List[Any]],
     inputs: dict,
     progress: Optional[Callable[..., None]] = None,
+    only_window: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Assess a scan's raw readings with a calc-inputs dict. The checks run are
     those whose run_<check> flag is not False.
+
+    only_window computes just that window (1-based) - its detail comes out
+    exactly as in the full assessment; the headline values then describe
+    that window alone.
     """
     filtered, _ = apply_cleanliness_filter(grid, **reading_limits(inputs))
     calc_inputs = CalcInputs.from_dict(inputs)
     run_analyses = {check: bool(inputs.get(f'run_{check}', True)) for check in CHECKS}
     return CalcEngine().compute(
         calc_inputs, filtered, calc_inputs.s_mm, circumferential_spacing_mm(inputs, grid),
-        progress, run_analyses,
+        progress, run_analyses, only_window=only_window,
     )
