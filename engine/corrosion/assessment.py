@@ -1,0 +1,58 @@
+# engine/corrosion/assessment.py
+"""
+One corrosion assessment of a scan - the single entry point for the backend
+and the regression harness.
+
+Cleans the readings (cleanliness.reading_limits), derives the circumferential
+spacing c from the scan, and runs the window analysis.
+"""
+
+import math
+from typing import Any, Callable, Dict, List, Optional
+
+from engine.corrosion.calc_engine import CalcEngine, CalcInputs
+from engine.corrosion.cleanliness import apply_cleanliness_filter, reading_limits
+
+MM_PER_IN = 25.4
+CHECKS = ('collapse', 'burst', 'cf_bottom', 'cf_top')
+
+
+def circumferential_spacing_mm(inputs: dict, grid: List[List[Any]]) -> float:
+    """
+    c: arc length per circumferential reading at the inner wall,
+    pi * inner diameter / the scan's number of circumferential readings
+    (its smaller dimension). 0 when the geometry or grid is missing.
+
+    v1 batch runs used this; v1 single runs used a fixed 64 readings.
+    """
+    internal_in = float(inputs.get('internal_diameter_in') or 0)
+    if internal_in > 0:
+        d_in_mm = internal_in * MM_PER_IN
+    else:
+        external_in = float(inputs.get('external_diameter_in') or 0)
+        nominal_in = float(inputs.get('nominal_wall_in') or 0)
+        d_in_mm = max(0.0, (external_in - 2.0 * nominal_in) * MM_PER_IN)
+    if not grid or not grid[0]:
+        return 0.0
+    readings = min(len(grid), len(grid[0]))
+    if d_in_mm <= 0:
+        return 0.0
+    return round(math.pi * d_in_mm / readings, 3)
+
+
+def assess(
+    grid: List[List[Any]],
+    inputs: dict,
+    progress: Optional[Callable[..., None]] = None,
+) -> Dict[str, Any]:
+    """
+    Assess a scan's raw readings with a calc-inputs dict. The checks run are
+    those whose run_<check> flag is not False.
+    """
+    filtered, _ = apply_cleanliness_filter(grid, **reading_limits(inputs))
+    calc_inputs = CalcInputs.from_dict(inputs)
+    run_analyses = {check: bool(inputs.get(f'run_{check}', True)) for check in CHECKS}
+    return CalcEngine().compute(
+        calc_inputs, filtered, calc_inputs.s_mm, circumferential_spacing_mm(inputs, grid),
+        progress, run_analyses,
+    )

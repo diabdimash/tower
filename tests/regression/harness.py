@@ -87,14 +87,11 @@ def load_corrosion_case(case: Path):
 
 
 def assess_corrosion(case: Path) -> Dict[str, Any]:
-    from engine.corrosion.cleanliness import apply_cleanliness_filter, reading_limits
-    from app.analyses.corrosion_lml import CorrosionLMLEngine
+    from engine.corrosion.assessment import assess
 
     inputs, grid = load_corrosion_case(case)
-    filtered, _ = apply_cleanliness_filter(grid, **reading_limits(inputs))
-    run_analyses = {k: inputs.get(f'run_{k}', True) for k in CHECKS}
     with contextlib.redirect_stdout(io.StringIO()):
-        return CorrosionLMLEngine().run(case.name, inputs, filtered, run_analyses=run_analyses)
+        return assess(grid, inputs)
 
 
 def summarize_corrosion(results: Dict[str, Any]) -> Dict[str, Any]:
