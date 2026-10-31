@@ -136,16 +136,18 @@ class HistogramStorage:
         session_id: str,
         histogram,  # FatigueHistogram object
         source_path: str,
-        water_depth_ft: float
+        water_depth_ft: float,
+        zone: Zone,
     ) -> str:
         """
         Save snapshot from a loaded FatigueHistogram object.
-        
+
         Args:
             session_id: Session ID
             histogram: Loaded FatigueHistogram object
             source_path: Original source path
             water_depth_ft: Water depth used
+            zone: Fatigue zone the histogram was loaded for
             
         Returns:
             Relative path to snapshot
@@ -170,9 +172,10 @@ class HistogramStorage:
         meta = {
             'source_path': str(source_path),
             'water_depth_ft': water_depth_ft,
+            'zone': zone.name,
             'total_bins': len(histogram.stress_ranges_mpa),
             'total_cycles': float(np.sum(histogram.cycle_counts)),
-            'snapshot_version': 1,
+            'snapshot_version': 2,
         }
         
         with open(meta_path, 'w') as f:
@@ -230,29 +233,36 @@ class HistogramStorage:
             logger.error(f"Failed to load histogram snapshot: {e}")
             return None
     
-    def load_as_fatigue_histogram(self, session_id: str):
+    def load_matching(
+        self,
+        session_id: str,
+        source_path: Optional[str],
+        water_depth_ft: float,
+        zone: Zone,
+    ) -> Optional[FatigueHistogram]:
         """
-        Load snapshot and convert to FatigueHistogram object.
-        
-        Args:
-            session_id: Session ID
-            
-        Returns:
-            FatigueHistogram object, or None if not found
+        The session's snapshot, if it was taken from this source, depth and zone.
+
+        Returns None when there is no snapshot or it was taken for something
+        else (e.g. the zone changed afterwards). Snapshots from before the zone
+        was recorded never match, so they are re-taken from their source.
         """
-        from engine.fatigue.types import FatigueHistogram
-        
         data = self.load_histogram(session_id)
         if data is None:
             return None
-        
+        meta = data.get('meta', {})
+        if (not source_path
+                or meta.get('zone') != zone.name
+                or Path(meta.get('source_path', '')) != Path(source_path)
+                or int(meta.get('water_depth_ft') or 0) != int(water_depth_ft)):
+            return None
         return FatigueHistogram(
             stress_ranges_mpa=data['stress_ranges'],
             cycle_counts=data['cycles'],
-            water_depth_ft=data.get('meta', {}).get('water_depth_ft', 0.0),
-            zone=Zone.SPLASH  # Default zone, or get from metadata if stored
+            water_depth_ft=meta['water_depth_ft'],
+            zone=zone,
         )
-    
+
     def get_metadata(self, session_id: str) -> Optional[Dict[str, Any]]:
         """Get metadata for a session's histogram snapshot."""
         meta_path = self._meta_path(session_id)

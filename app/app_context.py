@@ -52,7 +52,8 @@ class AppContext:
             histogram_path = self.data_root / 'histograms'
             self._fatigue_service = FatigueService(
                 db=self.db,
-                histogram_base_path=histogram_path
+                histogram_base_path=histogram_path,
+                snapshot_path=self.data_root / 'fatigue' / 'sessions',
             )
         return self._fatigue_service
 

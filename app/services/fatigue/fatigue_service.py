@@ -44,6 +44,10 @@ logger = logging.getLogger(__name__)
 # DATA CLASSES
 # ===========================================================================
 
+class HistogramUnavailable(Exception):
+    """A session's stress histogram can't be loaded, so it can't be assessed."""
+
+
 @dataclass
 class FatigueSession:
     """Complete fatigue analysis case with all inputs."""
@@ -445,11 +449,12 @@ class FatigueService:
     
     MAX_ANALYSES_PER_SESSION = 3
     
-    def __init__(self, db: DatabaseCore, histogram_base_path: Optional[Path] = None):
+    def __init__(self, db: DatabaseCore, histogram_base_path: Optional[Path] = None,
+                 snapshot_path: Optional[Path] = None):
         self._db = db
         self._histogram_loader = HistogramLoader(histogram_base_path)
-        self._histogram_storage = HistogramStorage()
-        self._runner = FatigueRunner(self._histogram_loader)
+        self._histogram_storage = HistogramStorage(snapshot_path)
+        self._runner = FatigueRunner()
     
 
     def compute_inputs_hash(self, session: FatigueSession) -> str:
@@ -756,8 +761,12 @@ class FatigueService:
         if session is None:
             raise ValueError(f"Session not found: {session_id}")
         
+        if progress_callback:
+            progress_callback(0.05, "Loading histogram...")
+        histogram = self.resolve_histogram(session)
+
         # Run calculation via runner
-        result = self._runner.run(session, progress_callback)
+        result = self._runner.run(session, histogram, progress_callback)
         
         # Store and return
         return self._store_analysis(session_id, session, result)
@@ -1286,19 +1295,49 @@ class FatigueService:
         session_id: str,
         histogram: FatigueHistogram,
         source_path: str,
-        water_depth_ft: float
+        water_depth_ft: float,
+        zone: Zone,
     ) -> str:
         """Create histogram snapshot for session."""
         snapshot_path = self._histogram_storage.snapshot_from_loaded_histogram(
             session_id=session_id,
             histogram=histogram,
             source_path=source_path,
-            water_depth_ft=water_depth_ft
+            water_depth_ft=water_depth_ft,
+            zone=zone,
         )
         
         self.update_session(session_id, histogram_snapshot_path=snapshot_path)
         return snapshot_path
     
+    def resolve_histogram(self, session: FatigueSession) -> FatigueHistogram:
+        """
+        The stress histogram an assessment of this session uses.
+
+        The session's snapshot when it was taken for the session's current
+        source, depth and zone; otherwise the histogram is loaded from the
+        source and a new snapshot taken. Raises HistogramUnavailable when
+        neither works - there is no default histogram (ADR 0003).
+        """
+        zone = Zone.from_string(session.zone)
+        source = session.histogram_dataset_id
+        histogram = self._histogram_storage.load_matching(session.id, source, session.water_depth_ft, zone)
+        if histogram is not None:
+            return histogram
+        if not source:
+            raise HistogramUnavailable(f'{session.name or session.id}: no stress histogram has been chosen')
+        try:
+            histogram = self._histogram_loader.load_histogram(
+                depth_ft=int(session.water_depth_ft), zone=zone, dataset_path=Path(source)
+            )
+        except Exception as e:
+            raise HistogramUnavailable(
+                f'{session.name or session.id}: stress histogram for zone {zone.name}, '
+                f'{int(session.water_depth_ft)} ft could not be loaded from {source} ({e})'
+            ) from e
+        self.snapshot_histogram(session.id, histogram, source, session.water_depth_ft, zone)
+        return histogram
+
     def has_histogram_snapshot(self, session_id: str) -> bool:
         """Check if session has histogram snapshot."""
         session = self.get_session(session_id)

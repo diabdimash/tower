@@ -433,28 +433,3 @@ class HistogramLoader:
     def clear_cache(self):
         """Clear the histogram cache."""
         self._cache.clear()
-    
-    @staticmethod
-    def create_default_histogram(
-        water_depth_ft: float = 5000,
-        zone: Zone = Zone.A
-    ) -> FatigueHistogram:
-        """Create a default/example histogram for testing."""
-        # Typical stress range distribution (in MPa)
-        stress_ranges = np.array([
-            34.5, 68.9, 103.4, 137.9, 172.4, 206.8, 241.3, 275.8, 310.3, 344.7,
-            379.2, 413.7, 448.2, 482.6, 517.1, 551.6, 586.1, 620.5, 655.0, 689.5
-        ], dtype=float)
-        
-        # Cycle counts (decreasing with stress)
-        cycle_counts = np.array([
-            1e7, 5e6, 2e6, 1e6, 5e5, 2e5, 1e5, 5e4, 2e4, 1e4,
-            5e3, 2e3, 1e3, 500, 200, 100, 50, 20, 10, 5
-        ], dtype=float)
-        
-        return FatigueHistogram(
-            stress_ranges_mpa=stress_ranges,
-            cycle_counts=cycle_counts,
-            water_depth_ft=water_depth_ft,
-            zone=zone
-        )

@@ -12,6 +12,8 @@ All commands use TOWER_REGRESSION_DIR as the corpus folder.
 """
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -70,18 +72,48 @@ def build(v1_data: Path, out: Path) -> None:
             'filename': meta.get('source_filename'),
         })
 
-    fatigue = []
+    fatigue = build_fatigue(db, v1_data, out)
+    (out / 'cases.json').write_text(json.dumps({'corrosion': cases, 'fatigue': fatigue}, indent=1), encoding='utf-8')
+    print(f'OK corpus: {len(cases)} corrosion cases ({skipped} skipped, scan missing), {len(fatigue)} fatigue cases')
+
+
+def build_fatigue(db, v1_data: Path, out: Path) -> list:
+    """
+    One case per v1 fatigue session, holding the histogram its run used.
+
+    v1 runs loaded the histogram from the session's source folder for its zone
+    and depth, ignoring the stored snapshot (which can be for an older zone), so
+    the case's snapshot is re-taken from the source. v1's own snapshot is kept
+    only when the source no longer loads.
+    """
+    from app.services.fatigue.fatigue_service import FatigueSession
+    from app.services.fatigue.histogram_loader import HistogramLoader
+    from app.services.fatigue.histogram_storage import HistogramStorage
+    from engine.fatigue.types import Zone
+
+    fatigue, retaken = [], 0
     for r in db.execute("SELECT * FROM fatigue_sessions WHERE histogram_snapshot_path IS NOT NULL").fetchall():
         snap = v1_data / 'fatigue' / Path(r['histogram_snapshot_path']).parent
         if not (snap / 'histogram.npz').exists():
             continue
         case = out / 'fatigue' / r['id']
-        shutil.copytree(snap, case / 'histograms' / r['id'], dirs_exist_ok=True)
+        if case.exists():
+            shutil.rmtree(case)
+        session = FatigueSession.from_row(dict(r))
+        zone = Zone.from_string(session.zone)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                histogram = HistogramLoader(None).load_histogram(
+                    depth_ft=int(session.water_depth_ft), zone=zone, dataset_path=Path(session.histogram_dataset_id))
+            HistogramStorage(base_path=case / 'histograms').snapshot_from_loaded_histogram(
+                session.id, histogram, session.histogram_dataset_id, session.water_depth_ft, zone)
+            retaken += 1
+        except Exception:
+            shutil.copytree(snap, case / 'histograms' / r['id'])
         (case / 'session.json').write_text(json.dumps(dict(r), indent=1, default=str), encoding='utf-8')
         fatigue.append({'case': r['id'], 'name': r['name']})
-
-    (out / 'cases.json').write_text(json.dumps({'corrosion': cases, 'fatigue': fatigue}, indent=1), encoding='utf-8')
-    print(f'OK corpus: {len(cases)} corrosion cases ({skipped} skipped, scan missing), {len(fatigue)} fatigue cases')
+    print(f'OK fatigue: {len(fatigue)} cases, {retaken} histograms re-taken from source')
+    return fatigue
 
 
 def _sizes(out: Path, cases):
@@ -204,6 +236,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest='cmd', required=True)
     b = sub.add_parser('build')
     b.add_argument('--v1-data', type=Path, required=True)
+    b.add_argument('--fatigue-only', action='store_true')
     bl = sub.add_parser('baseline')
     bl.add_argument('--full', action='store_true')
     bl.add_argument('--workers', type=int, default=6)
@@ -214,7 +247,13 @@ def main() -> None:
     args = ap.parse_args()
 
     out = _corpus()
-    if args.cmd == 'build':
+    if args.cmd == 'build' and args.fatigue_only:
+        db = sqlite3.connect(f'file:{(args.v1_data / "metadata.db").as_posix()}?mode=ro', uri=True)
+        db.row_factory = sqlite3.Row
+        index = json.loads((out / 'cases.json').read_text(encoding='utf-8'))
+        index['fatigue'] = build_fatigue(db, args.v1_data, out)
+        (out / 'cases.json').write_text(json.dumps(index, indent=1), encoding='utf-8')
+    elif args.cmd == 'build':
         build(args.v1_data, out)
         pick_quick(out)
     elif args.cmd == 'baseline':

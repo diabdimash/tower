@@ -6,7 +6,9 @@
       "title": "v2 Engine Fixes",
       "changes": [
         "Batch runs clean readings with the same rule as single runs: negatives and readings above 1.2x nominal are now excluded in batch too, not only readings below Min Real (affects 1,303 of 1,305 batch scans in the v1 corpus; on a 12-scan sample, 1 headline position change and no remaining-life change)",
-        "New input: Upper Reading Limit (multiple of nominal wall, default 1.2) on the calc screen, presets and batch bulk edit; it replaces the fixed 1.2x rule everywhere readings are cleaned or counted. Scans without it keep 1.2, so existing results are unchanged"
+        "New input: Upper Reading Limit (multiple of nominal wall, default 1.2) on the calc screen, presets and batch bulk edit; it replaces the fixed 1.2x rule everywhere readings are cleaned or counted. Scans without it keep 1.2, so existing results are unchanged",
+        "Fatigue: no more made-up stress histogram. A run whose histogram can't be loaded now fails with a clear message instead of silently using a built-in example histogram (which gives about 0.5 years for typical joints). No stored v1 result came from it",
+        "Fatigue: a run uses the session's stored histogram snapshot only if it was taken for the session's current source folder, water depth and zone; otherwise the histogram is reloaded from the source and re-snapshotted. Snapshots now record their zone; older ones are re-taken on the next run. Snapshots follow DATA_ROOT"
       ]
     },
     {

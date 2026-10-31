@@ -493,17 +493,6 @@ class FatigueSingleHandlers:
         self._refresh_toolbar()
         
         try:
-            # Ensure histogram snapshot
-            if self.state.histogram and self.state.histogram_path:
-                if not self.ctx.fatigue_service.has_histogram_snapshot(self.state.session_id):
-                    self.state.update_progress(0.05, "Saving histogram...")
-                    self.ctx.fatigue_service.snapshot_histogram(
-                        session_id=self.state.session_id,
-                        histogram=self.state.histogram,
-                        source_path=self.state.histogram_path,
-                        water_depth_ft=self.state.session.water_depth_ft
-                    )
-            
             self.state.update_progress(0.1, "Running analysis...")
             
             def progress_cb(progress: float, message: str):

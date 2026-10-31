@@ -113,25 +113,18 @@ def assess_fatigue(case: Path):
     from app.services.fatigue.histogram_storage import HistogramStorage
     from app.services.fatigue.fatigue_runner import FatigueRunner
     from engine.fatigue.crack_growth_calculator import CrackGrowthCalculator
-    from engine.fatigue.types import FatigueHistogram, Zone
+    from engine.fatigue.types import Zone
 
     row = json.loads((case / 'session.json').read_text(encoding='utf-8'))
     session = FatigueSession.from_row(row)
-    # v1's HistogramStorage.load_as_fatigue_histogram is broken (it names a Zone
-    # member that does not exist), so build the histogram from the snapshot's
-    # arrays directly. The calculator reads only stress ranges and cycle counts,
-    # which the snapshot stores losslessly.
-    data = HistogramStorage(base_path=case / 'histograms').load_histogram(session.id)
-    if data is None:
-        raise FileNotFoundError(f'no histogram snapshot for fatigue case {case.name}')
-    histogram = FatigueHistogram(
-        stress_ranges_mpa=data['stress_ranges'],
-        cycle_counts=data['cycles'],
-        water_depth_ft=data.get('meta', {}).get('water_depth_ft', session.water_depth_ft),
-        zone=Zone.from_string(session.zone),
-    )
+    # The corpus snapshot is the histogram the session's run uses (regress.py
+    # build takes it from the source for the session's zone and depth).
+    histogram = HistogramStorage(base_path=case / 'histograms').load_matching(
+        session.id, session.histogram_dataset_id, session.water_depth_ft, Zone.from_string(session.zone))
+    if histogram is None:
+        raise FileNotFoundError(f'no histogram snapshot matching fatigue case {case.name}')
     with contextlib.redirect_stdout(io.StringIO()):
-        calc_input = FatigueRunner(histogram_loader=None)._build_input(session, histogram)
+        calc_input = FatigueRunner()._build_input(session, histogram)
         return CrackGrowthCalculator(calc_input).run()
 
 
