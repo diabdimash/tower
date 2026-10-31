@@ -7,8 +7,7 @@ Each dataset has exactly ONE cache entry that gets updated when parameters chang
 
 Cache invalidation is automatic:
 - grid_hash changes (after compression) -> recalculate
-- nominal_mm changes (preset edit) -> recalculate  
-- min_real_mm changes (preset edit) -> recalculate
+- any reading limit changes (nominal, Min Real, Upper Reading Limit; preset edit) -> recalculate
 
 Usage:
     cache = CleanlinessCache(datasets)
@@ -20,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Optional, Any, TYPE_CHECKING
 import time
 
-from engine.corrosion.cleanliness import calculate_cleanliness, CleanlinessStats
+from engine.corrosion.cleanliness import calculate_cleanliness, reading_limits, CleanlinessStats
 
 if TYPE_CHECKING:
     from app.services.dataset_store import DatasetStore
@@ -30,8 +29,7 @@ if TYPE_CHECKING:
 class CacheEntry:
     """Single cache entry for a dataset."""
     grid_hash: str
-    nominal_mm: Optional[float]
-    min_real_mm: Optional[float]
+    limits: Dict[str, Optional[float]]
     stats: CleanlinessStats
     calculated_at: float = field(default_factory=time.time)
 
@@ -69,11 +67,8 @@ class CleanlinessCache:
         Returns:
             CleanlinessStats or None if calculation fails
         """
-        # Extract parameters from preset
-        nominal_in = preset.get('nominal_wall_in')
-        nominal_mm = nominal_in * 25.4 if nominal_in else None
-        min_real_mm = preset.get('minimum_real_value_mm')
-        
+        limits = reading_limits(preset)
+
         # Get current grid hash
         try:
             dataset = self.datasets.get(dataset_id)
@@ -86,20 +81,19 @@ class CleanlinessCache:
         # Check cache validity
         if not force_recalc and dataset_id in self._cache:
             entry = self._cache[dataset_id]
-            if self._is_valid(entry, current_hash, nominal_mm, min_real_mm):
+            if self._is_valid(entry, current_hash, limits):
                 self._hit_count += 1
                 return entry.stats
         
         # Cache miss - calculate
         self._miss_count += 1
-        stats = self._calculate(dataset, nominal_mm, min_real_mm)
-        
+        stats = self._calculate(dataset, limits)
+
         if stats:
             # Update or create entry (single entry per dataset)
             self._cache[dataset_id] = CacheEntry(
                 grid_hash=current_hash,
-                nominal_mm=nominal_mm,
-                min_real_mm=min_real_mm,
+                limits=limits,
                 stats=stats
             )
         
@@ -109,26 +103,20 @@ class CleanlinessCache:
         self, 
         entry: CacheEntry, 
         current_hash: str,
-        nominal_mm: Optional[float],
-        min_real_mm: Optional[float]
+        limits: Dict[str, Optional[float]]
     ) -> bool:
         """Check if cache entry is still valid."""
-        return (
-            entry.grid_hash == current_hash and
-            entry.nominal_mm == nominal_mm and
-            entry.min_real_mm == min_real_mm
-        )
+        return entry.grid_hash == current_hash and entry.limits == limits
     
     def _calculate(
         self, 
-        dataset: Any, 
-        nominal_mm: Optional[float],
-        min_real_mm: Optional[float]
+        dataset: Any,
+        limits: Dict[str, Optional[float]]
     ) -> Optional[CleanlinessStats]:
         """Calculate cleanliness for a dataset."""
         try:
             grid = dataset.df.iloc[:, 1:].values.tolist()
-            return calculate_cleanliness(grid, nominal_mm=nominal_mm, min_real_mm=min_real_mm)
+            return calculate_cleanliness(grid, **limits)
         except Exception as e:
             print(f"Error calculating cleanliness: {e}")
             return None
@@ -218,16 +206,14 @@ class CleanlinessCache:
         
         # Validate parameters match
         entry = self._cache[dataset_id]
-        nominal_in = preset.get('nominal_wall_in')
-        nominal_mm = nominal_in * 25.4 if nominal_in else None
-        min_real_mm = preset.get('minimum_real_value_mm')
-        
+        limits = reading_limits(preset)
+
         try:
             dataset = self.datasets.get(dataset_id)
             if dataset is None:
                 return False
             current_hash = dataset.grid_hash
-            return self._is_valid(entry, current_hash, nominal_mm, min_real_mm)
+            return self._is_valid(entry, current_hash, limits)
         except:
             return False
 

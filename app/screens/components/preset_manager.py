@@ -370,6 +370,10 @@ class PresetManager:
                 self.fields['minimum_real_value_mm'] = ui.number(
                     'Min Real Value', suffix='mm', value=inputs.get('minimum_real_value_mm')
                 ).props('outlined dense').style('width: 160px')
+                self.fields['upper_reading_limit'] = ui.number(
+                    'Upper Reading Limit', suffix='x nominal', value=inputs.get('upper_reading_limit', 1.2),
+                    min=1.0, step=0.05
+                ).props('outlined dense').style('width: 160px')
         
         # Von Mises Table
         ui.label('Von Mises Loads').classes('text-sm font-semibold text-gray-700 mt-6')
@@ -415,7 +419,7 @@ class PresetManager:
         input_keys = [
             'external_diameter_in', 'internal_diameter_in', 'nominal_wall_in',
             'corrosion_rate_lml_mm_per_yr', 'years_service', 's_mm', 'start_column',
-            'axial_tension_kips', 'bending_my_ft_kips', 'collapse_pressure_psi', 'minimum_real_value_mm',
+            'axial_tension_kips', 'bending_my_ft_kips', 'collapse_pressure_psi', 'minimum_real_value_mm', 'upper_reading_limit',
             'von_mises_top_tension_kips', 'von_mises_bottom_tension_kips',
             'von_mises_top_bending_ft_kips', 'von_mises_bottom_bending_ft_kips',
             'von_mises_top_pressure_psi', 'von_mises_bottom_pressure_psi',

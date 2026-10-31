@@ -109,6 +109,7 @@ class CalcInputs:
 
     run_cf_sensitivity: bool = False
     minimum_real_value_mm: Optional[float] = None
+    upper_reading_limit: float = 1.2         # readings above this multiple of nominal are not valid
 
     @classmethod
     def from_dict(cls, d: Dict) -> "CalcInputs":

@@ -236,6 +236,18 @@ def calc_screen(ctx, session_id: str):
         
         return None
 
+    def get_upper_limit_factor():
+        '''Get the Upper Reading Limit (multiple of nominal); None means the default.'''
+        try:
+            limit = values.get('upper_reading_limit')
+            if limit and limit.value:
+                return float(limit.value)
+        except (ValueError, TypeError, AttributeError):
+            pass
+        if preserved_inputs and preserved_inputs.get('upper_reading_limit'):
+            return float(preserved_inputs['upper_reading_limit'])
+        return None
+
 
     ui.add_head_html("""
     <script>
@@ -1704,7 +1716,8 @@ def calc_screen(ctx, session_id: str):
         filtered_grid, stats = apply_cleanliness_filter(
             current_grid,
             nominal_mm=nominal_mm,
-            min_real_mm=min_real_mm
+            min_real_mm=min_real_mm,
+            upper_limit_factor=get_upper_limit_factor(),
         )
 
         # Update cleanliness state and card
@@ -1790,6 +1803,7 @@ def calc_screen(ctx, session_id: str):
 
             out['filtered_values_count'] = stats.total_filtered
             out['minimum_real_value_mm'] = min_real_mm
+            out['upper_reading_limit'] = stats.upper_limit_factor
             out['cleanliness_pct'] = stats.final_cleanliness_pct
 
             screen_state['last_analysis_id'] = analysis_id
@@ -1931,7 +1945,7 @@ def calc_screen(ctx, session_id: str):
             grid_data = ctx.datasets.get_grid(session['dataset_id'])
             
             # Calculate stats
-            stats = calculate_cleanliness(grid_data, nominal_mm, min_real_mm)
+            stats = calculate_cleanliness(grid_data, nominal_mm, min_real_mm, get_upper_limit_factor())
             screen_state['cleanliness_stats'] = stats
             
             # Update card if it exists
@@ -2388,6 +2402,15 @@ def calc_screen(ctx, session_id: str):
                         ).classes(BLUE)
                         values['minimum_real_value_mm'].tooltip(
                             'Optional: Filter out grid values below this threshold'
+                        )
+                        values['upper_reading_limit'] = ui.number(
+                            value=inputs.upper_reading_limit,
+                            min=1.0,
+                            step=0.05,
+                            label='Upper Reading Limit (x nominal)'
+                        ).classes(BLUE)
+                        values['upper_reading_limit'].tooltip(
+                            'Readings above this multiple of the nominal wall are not valid'
                         )
 
 

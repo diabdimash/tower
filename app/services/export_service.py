@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-from engine.corrosion.cleanliness import calculate_cleanliness
+from engine.corrosion.cleanliness import calculate_cleanliness, reading_limits
 from engine.corrosion.window_stats import stats_from_inputs
 
 
@@ -266,11 +266,7 @@ class ExportService:
             dataset = self.datasets.get(item['dataset_id'])
             grid = dataset.df.iloc[:, 1:].values.tolist()
             
-            nominal_in = preset.get('nominal_wall_in')
-            nominal_mm = nominal_in * 25.4 if nominal_in else None
-            min_real_mm = preset.get('minimum_real_value_mm')
-            
-            return calculate_cleanliness(grid, nominal_mm=nominal_mm, min_real_mm=min_real_mm)
+            return calculate_cleanliness(grid, **reading_limits(preset))
         except Exception as e:
             print(f"Error calculating cleanliness for {item.get('filename', 'unknown')}: {e}")
             return None
@@ -564,7 +560,7 @@ class ExportService:
             'Pipe Type', 'Joint Type', 'Riser Model',
             'External Dia (in)', 'Internal Dia (in)', 'Wall Thickness (in)',
             'Corrosion Rate LML (mm/yr)', 'Years in Service',
-            'Min Real Value (mm)', 'Start Column', 's (mm)',
+            'Min Real Value (mm)', 'Upper Reading Limit (x nominal)', 'Start Column', 's (mm)',
             'Axial Tension (kips)', 'Bending My (ft-kips)',
             'Collapse Pressure (psi)',
             'Top Internal Pressure (psi)',
@@ -601,6 +597,7 @@ class ExportService:
             ws.cell(row=row, column=col).value = preset.get('corrosion_rate_lml_mm_per_yr'); col += 1
             ws.cell(row=row, column=col).value = preset.get('years_service'); col += 1
             ws.cell(row=row, column=col).value = preset.get('minimum_real_value_mm'); col += 1
+            ws.cell(row=row, column=col).value = reading_limits(preset)['upper_limit_factor']; col += 1
             ws.cell(row=row, column=col).value = preset.get('start_column'); col += 1
             ws.cell(row=row, column=col).value = preset.get('s_mm'); col += 1
             ws.cell(row=row, column=col).value = preset.get('axial_tension_kips'); col += 1
@@ -652,7 +649,7 @@ class ExportService:
         ws['A3'].font = Font(bold=True)
         ws['A4'] = "• Empty: Original empty cells (None/NaN)"
         ws['A5'] = "• Negative: Values < 0 (always filtered)"
-        ws['A6'] = "• Above Threshold: Values > 1.2 × nominal wall thickness"
+        ws['A6'] = "• Above Threshold: Values > Upper Reading Limit × nominal wall thickness (default 1.2)"
         ws['A7'] = "• Below Min Real: Values < user-defined minimum"
         
         # Headers

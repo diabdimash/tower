@@ -24,7 +24,7 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from engine.corrosion.cleanliness import apply_cleanliness_filter
+from engine.corrosion.cleanliness import apply_cleanliness_filter, reading_limits
 
 Grid = Sequence[Sequence[Any]]
 
@@ -162,6 +162,7 @@ def compute_window_stats(
     s_mm: float = 1.0,
     nominal_mm: Optional[float] = None,
     min_real_mm: Optional[float] = None,
+    upper_limit_factor: Optional[float] = None,
     already_filtered: bool = False,
 ) -> FileWindowStats:
     """
@@ -171,7 +172,8 @@ def compute_window_stats(
     avoid filtering twice.
     """
     if not already_filtered:
-        grid, _ = apply_cleanliness_filter(grid, nominal_mm=nominal_mm, min_real_mm=min_real_mm)
+        grid, _ = apply_cleanliness_filter(grid, nominal_mm=nominal_mm, min_real_mm=min_real_mm,
+                                           upper_limit_factor=upper_limit_factor)
 
     values = _to_array(grid)
     n_axial = values.shape[0]
@@ -220,13 +222,11 @@ def stats_from_inputs(grid: Grid, inputs: dict) -> FileWindowStats:
     calc-inputs / preset dictionary, using the same keys as the calc screen.
     """
     inputs = inputs or {}
-    nominal_in = inputs.get('nominal_wall_in')
     return compute_window_stats(
         grid,
         window_points=inputs.get('global_window_points'),
         step_points=inputs.get('global_window_step_points'),
         start_col_points=inputs.get('global_start_col_points'),
         s_mm=inputs.get('s_mm') or 1.0,
-        nominal_mm=nominal_in * 25.4 if nominal_in else None,
-        min_real_mm=inputs.get('minimum_real_value_mm'),
+        **reading_limits(inputs),
     )

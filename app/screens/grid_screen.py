@@ -17,7 +17,7 @@ from ..components.grids.ut_grid import build_grid
 from ..components.nav import nav_header
 from ..components.command_palette import install_command_palette
 from ..utils.grid_parser import _split_numeric_and_row_labels_simple
-from engine.corrosion.cleanliness import calculate_cleanliness
+from engine.corrosion.cleanliness import DEFAULT_UPPER_READING_LIMIT, calculate_cleanliness, reading_limits
 
 
 def get_color_for_value(value: float, nominal_mm: float = None) -> str:
@@ -793,6 +793,7 @@ def grid_screen(ctx, session_id: str):
         'stats': None,  # CleanlinessStats
         'nominal_mm': None,
         'min_real_mm': None,
+        'upper_limit_factor': DEFAULT_UPPER_READING_LIMIT,
     }
 
     # Get or create session
@@ -804,10 +805,10 @@ def grid_screen(ctx, session_id: str):
     
     # Extract filtering parameters from session inputs
     if session.get('current_inputs'):
-        inputs = session['current_inputs']
-        nominal_in = inputs.get('nominal_wall_in')
-        view_state['nominal_mm'] = nominal_in * 25.4 if nominal_in else None
-        view_state['min_real_mm'] = inputs.get('minimum_real_value_mm')
+        limits = reading_limits(session['current_inputs'])
+        view_state['nominal_mm'] = limits['nominal_mm']
+        view_state['min_real_mm'] = limits['min_real_mm']
+        view_state['upper_limit_factor'] = limits['upper_limit_factor']
     
     palette = install_command_palette()
     
@@ -1261,7 +1262,8 @@ def grid_screen(ctx, session_id: str):
             stats = calculate_cleanliness(
                 grid,
                 nominal_mm=view_state['nominal_mm'],
-                min_real_mm=view_state['min_real_mm']
+                min_real_mm=view_state['min_real_mm'],
+                upper_limit_factor=view_state['upper_limit_factor'],
             )
             view_state['stats'] = stats
             
@@ -1375,7 +1377,7 @@ def grid_screen(ctx, session_id: str):
                     
                     # Show above nominal only if nominal is set AND mode is filtered or analysis
                     if view_state['nominal_mm'] and mode in ('filtered', 'analysis'):
-                        stat_line('north', '#a78bfa', f'Above >{view_state["nominal_mm"]*1.2:.1f}mm', stats.above_threshold)
+                        stat_line('north', '#a78bfa', f'Above >{view_state["nominal_mm"] * view_state["upper_limit_factor"]:.1f}mm', stats.above_threshold)
                     
                     # Show below min only if min_real is set AND mode is analysis
                     if view_state['min_real_mm'] and mode == 'analysis':
@@ -1742,9 +1744,9 @@ def grid_screen(ctx, session_id: str):
                 mask_negative = filtered_df[col] < 0
                 filtered_df.loc[mask_negative, col] = None
                 
-                # Above 1.2× nominal -> blank
+                # Above the Upper Reading Limit -> blank
                 if view_state['nominal_mm']:
-                    threshold = view_state['nominal_mm'] * 1.2
+                    threshold = view_state['nominal_mm'] * view_state['upper_limit_factor']
                     mask_above = filtered_df[col] > threshold
                     filtered_df.loc[mask_above, col] = None
             

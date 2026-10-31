@@ -87,15 +87,11 @@ def load_corrosion_case(case: Path):
 
 
 def assess_corrosion(case: Path) -> Dict[str, Any]:
-    from engine.corrosion.cleanliness import apply_cleanliness_filter
+    from engine.corrosion.cleanliness import apply_cleanliness_filter, reading_limits
     from app.analyses.corrosion_lml import CorrosionLMLEngine
 
     inputs, grid = load_corrosion_case(case)
-    nominal_in = inputs.get('nominal_wall_in')
-    nominal_mm = float(nominal_in) * 25.4 if nominal_in else None
-    min_real = inputs.get('minimum_real_value_mm')
-    min_real_mm = float(min_real) if min_real else None
-    filtered, _ = apply_cleanliness_filter(grid, nominal_mm=nominal_mm, min_real_mm=min_real_mm)
+    filtered, _ = apply_cleanliness_filter(grid, **reading_limits(inputs))
     run_analyses = {k: inputs.get(f'run_{k}', True) for k in CHECKS}
     with contextlib.redirect_stdout(io.StringIO()):
         return CorrosionLMLEngine().run(case.name, inputs, filtered, run_analyses=run_analyses)

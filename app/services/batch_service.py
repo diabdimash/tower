@@ -9,7 +9,7 @@ import sqlite3
 from pathlib import Path
 import shutil
 
-from engine.corrosion.cleanliness import apply_cleanliness_filter
+from engine.corrosion.cleanliness import apply_cleanliness_filter, reading_limits
 
 logger = logging.getLogger(__name__)
 
@@ -596,12 +596,7 @@ class BatchService:
         complete_inputs['run_cf_sensitivity'] = preset_inputs.get('run_cf_sensitivity', False)
 
         # Keep only valid readings, exactly as a single run does
-        nominal_in = complete_inputs.get('nominal_wall_in')
-        grid_data, stats = apply_cleanliness_filter(
-            grid_data,
-            nominal_mm=float(nominal_in) * 25.4 if nominal_in else None,
-            min_real_mm=complete_inputs.get('minimum_real_value_mm'),
-        )
+        grid_data, stats = apply_cleanliness_filter(grid_data, **reading_limits(complete_inputs))
         if stats.total_filtered > 0:
             logger.debug(f"Filtered {stats.total_filtered} readings ({stats.negative_values} negative, "
                          f"{stats.above_threshold} above threshold, {stats.below_min_real} below min real)")

@@ -7,7 +7,7 @@ Filters are applied at runtime - original data is never modified.
 Filtering Layers:
     Layer 0: Original empty cells (None/NaN)
     Layer 1: Negative values (< 0) - always applied
-    Layer 2: Above threshold (> 1.2 × nominal) - requires nominal
+    Layer 2: Above the Upper Reading Limit (> factor × nominal, default 1.2) - requires nominal
     Layer 3: Below minimum real value - user-defined filter
 
 Usage:
@@ -18,6 +18,9 @@ Usage:
     
     # Get filtered grid + statistics
     filtered_grid, stats = apply_cleanliness_filter(grid_data, nominal_mm, min_real_mm)
+
+    # Or take the limits from a calc-inputs / preset dict
+    filtered_grid, stats = apply_cleanliness_filter(grid_data, **reading_limits(inputs))
 """
 
 from dataclasses import dataclass, field
@@ -25,8 +28,8 @@ from typing import List, Optional, Tuple, Any
 import math
 
 
-# Fixed threshold multiplier for upper bound filter
-UPPER_THRESHOLD_MULTIPLIER = 1.2
+# Upper Reading Limit used when the inputs don't set one (the v1 fixed value)
+DEFAULT_UPPER_READING_LIMIT = 1.2
 
 # Warning threshold for low cleanliness
 LOW_CLEANLINESS_WARNING_THRESHOLD = 50.0  # Warn if < 50%
@@ -48,7 +51,7 @@ class CleanlinessStats:
     # Filter breakdown (counts)
     original_empty: int = 0       # None/NaN in original data
     negative_values: int = 0      # < 0
-    above_threshold: int = 0      # > 1.2 × nominal (0 if nominal not set)
+    above_threshold: int = 0      # > Upper Reading Limit × nominal (0 if nominal not set)
     below_min_real: int = 0       # < minimum_real_value_mm (0 if not set)
     
     # Computed totals
@@ -69,7 +72,8 @@ class CleanlinessStats:
     # Metadata
     nominal_mm: Optional[float] = None
     min_real_mm: Optional[float] = None
-    upper_threshold_mm: Optional[float] = None  # 1.2 × nominal
+    upper_threshold_mm: Optional[float] = None  # Upper Reading Limit × nominal
+    upper_limit_factor: float = DEFAULT_UPPER_READING_LIMIT
     
     # Flags
     has_nominal: bool = False
@@ -156,10 +160,35 @@ def _to_float(value: Any) -> Optional[float]:
         return None
 
 
+def _limit_factor(value: Optional[float]) -> float:
+    """The Upper Reading Limit to apply: the given factor, or the default when unset."""
+    try:
+        factor = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_UPPER_READING_LIMIT
+    return factor if factor > 0 else DEFAULT_UPPER_READING_LIMIT
+
+
+def reading_limits(inputs: Optional[dict]) -> dict:
+    """
+    The cleaning limits held in a calc-inputs / preset dict, as keyword
+    arguments for calculate_cleanliness and apply_cleanliness_filter.
+    """
+    inputs = inputs or {}
+    nominal_in = inputs.get('nominal_wall_in')
+    min_real = inputs.get('minimum_real_value_mm')
+    return {
+        'nominal_mm': float(nominal_in) * 25.4 if nominal_in else None,
+        'min_real_mm': float(min_real) if min_real else None,
+        'upper_limit_factor': _limit_factor(inputs.get('upper_reading_limit')),
+    }
+
+
 def calculate_cleanliness(
     grid_data: List[List[Any]],
     nominal_mm: Optional[float] = None,
-    min_real_mm: Optional[float] = None
+    min_real_mm: Optional[float] = None,
+    upper_limit_factor: Optional[float] = None,
 ) -> CleanlinessStats:
     """
     Calculate grid cleanliness statistics.
@@ -167,7 +196,7 @@ def calculate_cleanliness(
     Applies filters in layers (conceptually, for counting):
     - Layer 0: Count original empty (None/NaN)
     - Layer 1: Count negative values (< 0)
-    - Layer 2: Count above threshold (> 1.2 × nominal) - if nominal provided
+    - Layer 2: Count above the Upper Reading Limit (> factor × nominal) - if nominal provided
     - Layer 3: Count below min_real - if min_real provided
     
     Note: Cells are counted in exactly ONE category (the first filter they fail).
@@ -196,7 +225,8 @@ def calculate_cleanliness(
     # Threshold calculations
     has_nominal = nominal_mm is not None and nominal_mm > 0
     has_min_real = min_real_mm is not None and min_real_mm > 0
-    upper_threshold = nominal_mm * UPPER_THRESHOLD_MULTIPLIER if has_nominal else None
+    upper_limit_factor = _limit_factor(upper_limit_factor)
+    upper_threshold = nominal_mm * upper_limit_factor if has_nominal else None
     
     # Counters
     original_empty = 0
@@ -311,6 +341,7 @@ def calculate_cleanliness(
         nominal_mm=nominal_mm,
         min_real_mm=min_real_mm,
         upper_threshold_mm=round(upper_threshold, 3) if upper_threshold else None,
+        upper_limit_factor=upper_limit_factor,
         has_nominal=has_nominal,
         has_min_real=has_min_real,
         low_cleanliness_warning=low_cleanliness_warning,
@@ -329,7 +360,8 @@ def calculate_cleanliness(
 def apply_cleanliness_filter(
     grid_data: List[List[Any]],
     nominal_mm: Optional[float] = None,
-    min_real_mm: Optional[float] = None
+    min_real_mm: Optional[float] = None,
+    upper_limit_factor: Optional[float] = None,
 ) -> Tuple[List[List[Optional[float]]], CleanlinessStats]:
     """
     Apply cleanliness filters and return filtered grid + stats.
@@ -340,7 +372,7 @@ def apply_cleanliness_filter(
     
     Filters applied:
     - Layer 1: Values < 0 -> None
-    - Layer 2: Values > 1.2 × nominal -> None (if nominal provided)
+    - Layer 2: Values > Upper Reading Limit × nominal -> None (if nominal provided)
     - Layer 3: Values < min_real_mm -> None (if min_real provided)
     
     Note: Layer 0 (original empty) cells remain as None.
@@ -355,7 +387,7 @@ def apply_cleanliness_filter(
     """
     
     # Calculate stats first
-    stats = calculate_cleanliness(grid_data, nominal_mm, min_real_mm)
+    stats = calculate_cleanliness(grid_data, nominal_mm, min_real_mm, upper_limit_factor)
     
     if not grid_data or not grid_data[0]:
         return [], stats
@@ -363,7 +395,8 @@ def apply_cleanliness_filter(
     # Threshold
     has_nominal = nominal_mm is not None and nominal_mm > 0
     has_min_real = min_real_mm is not None and min_real_mm > 0
-    upper_threshold = nominal_mm * UPPER_THRESHOLD_MULTIPLIER if has_nominal else None
+    upper_limit_factor = _limit_factor(upper_limit_factor)
+    upper_threshold = nominal_mm * upper_limit_factor if has_nominal else None
     
     # Build filtered grid
     filtered_grid = []
@@ -403,7 +436,8 @@ def apply_cleanliness_filter(
 
 def apply_auto_filter_only(
     grid_data: List[List[Any]],
-    nominal_mm: Optional[float] = None
+    nominal_mm: Optional[float] = None,
+    upper_limit_factor: Optional[float] = None,
 ) -> Tuple[List[List[Optional[float]]], CleanlinessStats]:
     """
     Apply only the automatic filters (Layers 0-2), not the user's min_real filter.
@@ -417,14 +451,15 @@ def apply_auto_filter_only(
     Returns:
         Tuple of (filtered_grid, CleanlinessStats)
     """
-    return apply_cleanliness_filter(grid_data, nominal_mm, min_real_mm=None)
+    return apply_cleanliness_filter(grid_data, nominal_mm, min_real_mm=None, upper_limit_factor=upper_limit_factor)
 
 
 def get_filter_view(
     grid_data: List[List[Any]],
     view_mode: str,
     nominal_mm: Optional[float] = None,
-    min_real_mm: Optional[float] = None
+    min_real_mm: Optional[float] = None,
+    upper_limit_factor: Optional[float] = None,
 ) -> Tuple[List[List[Optional[float]]], CleanlinessStats]:
     """
     Get filtered grid based on view mode.
@@ -445,7 +480,7 @@ def get_filter_view(
     """
     
     # Always calculate full stats for reference
-    full_stats = calculate_cleanliness(grid_data, nominal_mm, min_real_mm)
+    full_stats = calculate_cleanliness(grid_data, nominal_mm, min_real_mm, upper_limit_factor)
     
     if view_mode == 'original':
         # Return original grid with full stats
@@ -458,12 +493,12 @@ def get_filter_view(
     
     elif view_mode == 'auto':
         # Apply only auto filters
-        filtered_grid, _ = apply_auto_filter_only(grid_data, nominal_mm)
+        filtered_grid, _ = apply_auto_filter_only(grid_data, nominal_mm, upper_limit_factor)
         return filtered_grid, full_stats
     
     else:  # 'final' or default
         # Apply all filters
-        filtered_grid, _ = apply_cleanliness_filter(grid_data, nominal_mm, min_real_mm)
+        filtered_grid, _ = apply_cleanliness_filter(grid_data, nominal_mm, min_real_mm, upper_limit_factor)
         return filtered_grid, full_stats
 
 

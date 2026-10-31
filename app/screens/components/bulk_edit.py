@@ -238,6 +238,7 @@ class BulkEditPanel:
                                 num('bending_my_ft_kips', 'Bending M(y)', 'ft-kips', 10, 0)
                                 num('collapse_pressure_psi', 'Collapse Press.', 'psi', 50, 0)
                                 num('minimum_real_value_mm', 'Min Real Value', 'mm', 0, 0)
+                                num('upper_reading_limit', 'Upper Reading Limit', 'x nominal', 0.05, 1)
                             
                             # Von Mises Table
                             with ui.element('div'):
