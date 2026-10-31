@@ -19,14 +19,14 @@ app/analyses/corrosion_lml.py
 # CORROSION MODULE - Pipeline Analysis Engine
 # ===========================================================================
 
-app/services/pipeline_analysis/constants.py
-app/services/pipeline_analysis/data_structures.py
-app/services/pipeline_analysis/global_analysis.py
-app/services/pipeline_analysis/grid_operations.py
-app/services/pipeline_analysis/local_analysis.py
-app/services/pipeline_analysis/main.py
-app/services/pipeline_analysis/mode_runners.py
-app/services/pipeline_analysis/parameter_builders.py
+engine/corrosion/pipeline_analysis/constants.py
+engine/corrosion/pipeline_analysis/data_structures.py
+engine/corrosion/pipeline_analysis/global_analysis.py
+engine/corrosion/pipeline_analysis/grid_operations.py
+engine/corrosion/pipeline_analysis/local_analysis.py
+engine/corrosion/pipeline_analysis/main.py
+engine/corrosion/pipeline_analysis/mode_runners.py
+engine/corrosion/pipeline_analysis/parameter_builders.py
 
 # ===========================================================================
 # FATIGUE MODULE - Core Calculations
@@ -48,12 +48,12 @@ app/services/fatigue/joint_loader.py
 # FATIGUE MODULE - BS7910 Engineering Formulas
 # ===========================================================================
 
-app/services/fatigue/bs7910/fad_curve.py
-# app/services/fatigue/bs7910/geometry_limits.py
-# app/services/fatigue/bs7910/misalignment.py
-# app/services/fatigue/bs7910/reference_stress.py
-# app/services/fatigue/bs7910/stress_intensity.py
-# app/services/fatigue/bs7910/weld_factors.py
+engine/fatigue/bs7910/fad_curve.py
+# engine/fatigue/bs7910/geometry_limits.py
+# engine/fatigue/bs7910/misalignment.py
+# engine/fatigue/bs7910/reference_stress.py
+# engine/fatigue/bs7910/stress_intensity.py
+# engine/fatigue/bs7910/weld_factors.py
 
 # ===========================================================================
 # SHARED CORE SERVICES
