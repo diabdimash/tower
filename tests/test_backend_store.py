@@ -49,7 +49,8 @@ def test_a_failed_transaction_leaves_nothing(tmp_path):
     migrate(db)
     with pytest.raises(RuntimeError):
         with db.transaction() as conn:
-            conn.execute("INSERT INTO scans VALUES ('a', 'n', NULL, 1, 1, 'f', 'now')")
+            conn.execute("INSERT INTO scans (id, name, n_rows, n_cols, fingerprint, created_at) "
+                         "VALUES ('a', 'n', 1, 1, 'f', 'now')")
             raise RuntimeError
     with db.read() as conn:
         assert conn.execute('SELECT COUNT(*) FROM scans').fetchone()[0] == 0

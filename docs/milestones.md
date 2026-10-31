@@ -25,7 +25,7 @@ Slices, in order, each verifiable on its own:
 
 1. **Skeleton** (done) — `backend/` package and its boundary test (may import `engine/`, never `app/`, NiceGUI or pywebview).
 2. **Store** (done) — v2's data folder (`%LOCALAPPDATA%\Tower2`, `TOWER2_DATA_ROOT` in dev). A fresh SQLite schema with a numbered migration runner starting at 1; scans as parquet with a content fingerprint. No v1 schema history carried over.
-3. **Corrosion assessment** — assess a scan with inputs: store inputs, headline results, one summary row per window, engine version and fingerprints (ADR 0003). Stale detection from fingerprints. Window detail recomputed on demand and verified against its summary row.
+3. **Corrosion assessment** (done) — assess a scan with inputs: store inputs, headline results, one summary row per window, engine version and fingerprints (ADR 0003). Stale detection from fingerprints. Window detail recomputed on demand and verified against its summary row.
 4. **Job runner** — process pool with workers capped by free memory as well as cores (measured peak per scan, so 16 GB machines don't swap); each scan saved as it finishes; a failed scan doesn't stop the job; resume after a crash; cancel; progress events. A batch is a job of assessments; exports and imports run on it too.
 5. **v1 import** — read-only from v1's folder (ADR 0004): scans, inputs, presets, batches, fatigue sessions, and v1's headline results kept as read-only "made by v1".
 6. **Re-run with v2** — a job that assesses every imported scan and lists headline differences from v1. This is also the full regression run.

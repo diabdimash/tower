@@ -36,6 +36,36 @@ MIGRATIONS: Tuple[Migration, ...] = (
         )
         """,
     )),
+    Migration(2, 'assessments', (
+        # The inputs an engineer is working with for the scan; an assessment of
+        # other inputs is stale.
+        'ALTER TABLE scans ADD COLUMN inputs_json TEXT',
+        """
+        CREATE TABLE assessments (
+            id                 TEXT PRIMARY KEY,
+            scan_id            TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+            created_at         TEXT NOT NULL,
+            engine_version     TEXT NOT NULL,
+            scan_fingerprint   TEXT NOT NULL,
+            inputs_fingerprint TEXT NOT NULL,
+            inputs_json        TEXT NOT NULL,
+            results_json       TEXT NOT NULL,
+            seconds            REAL NOT NULL
+        )
+        """,
+        'CREATE INDEX idx_assessments_scan ON assessments (scan_id, created_at)',
+        """
+        CREATE TABLE assessment_windows (
+            assessment_id        TEXT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+            check_name           TEXT NOT NULL,
+            window_num           INTEGER NOT NULL,
+            position_mm          REAL,
+            remaining_life_years REAL,
+            values_json          TEXT NOT NULL,
+            PRIMARY KEY (assessment_id, check_name, window_num)
+        )
+        """,
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

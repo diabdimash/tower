@@ -14,6 +14,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from backend.domain.assessment import AssessmentInputs
 from backend.domain.scan import Scan, ScanGrid
 from backend.store.database import Database
 
@@ -74,8 +75,23 @@ class ScanStore:
         self.get(scan_id)   # ScanNotFound for an unknown id, rather than a missing-file error
         return _read_grid(self._path(scan_id))
 
-    def delete(self, scan_id: str) -> None:
+    def set_inputs(self, scan_id: str, inputs: AssessmentInputs) -> None:
+        """The inputs the scan is assessed with from now on."""
         with self.db.transaction() as conn:
+            if conn.execute('UPDATE scans SET inputs_json = ? WHERE id = ?',
+                            (inputs.model_dump_json(), scan_id)).rowcount == 0:
+                raise ScanNotFound(scan_id)
+
+    def inputs(self, scan_id: str) -> Optional[AssessmentInputs]:
+        """The scan's current inputs; None until set."""
+        with self.db.read() as conn:
+            row = conn.execute('SELECT inputs_json FROM scans WHERE id = ?', (scan_id,)).fetchone()
+        if row is None:
+            raise ScanNotFound(scan_id)
+        return AssessmentInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
+
+    def delete(self, scan_id: str) -> None:
+        with self.db.transaction() as conn:   # its assessments go with it (ON DELETE CASCADE)
             if conn.execute('DELETE FROM scans WHERE id = ?', (scan_id,)).rowcount == 0:
                 raise ScanNotFound(scan_id)
         # After the row is gone: a crash here leaves an orphan file, never a row without its readings

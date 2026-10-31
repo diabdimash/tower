@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from backend.services.assessments import AssessmentService
+from backend.store.assessments import AssessmentStore
 from backend.store.database import DATABASE_FILE, Database
 from backend.store.migrations import migrate
 from backend.store.scans import ScanStore
@@ -47,6 +49,7 @@ class Backend:
     data_root: Path
     db: Database
     scans: ScanStore
+    assessments: AssessmentService
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:
@@ -57,4 +60,6 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     root.mkdir(parents=True, exist_ok=True)
     db = Database(root / DATABASE_FILE)
     migrate(db)
-    return Backend(data_root=root, db=db, scans=ScanStore(db, root / 'scans'))
+    scans = ScanStore(db, root / 'scans')
+    return Backend(data_root=root, db=db, scans=scans,
+                   assessments=AssessmentService(scans, AssessmentStore(db)))

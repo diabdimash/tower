@@ -66,8 +66,13 @@ def canonical(obj: Any) -> Any:
         if math.isinf(obj):
             return 'Infinity' if obj > 0 else '-Infinity'
         return obj
-    if obj is None or isinstance(obj, (bool, int, str)):
+    if obj is None or isinstance(obj, (bool, str)):
         return obj
+    if isinstance(obj, int):
+        # A number, not its spelling: 60 and 60.0 are the same result. Inputs
+        # typed as float (backend.domain.assessment) otherwise turn echoed
+        # positions from 60 into 60.0.
+        return float(obj)
     if hasattr(obj, '__dict__'):
         return canonical(vars(obj))
     raise TypeError(f'cannot canonicalise {type(obj).__name__}')
