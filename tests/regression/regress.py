@@ -157,8 +157,8 @@ def determinism(out: Path, workers: int) -> int:
     return 1 if differ else 0
 
 
-def baseline(out: Path, workers: int) -> None:
-    results, errors = _run(_jobs(out, full=True), workers)
+def baseline(out: Path, full: bool, workers: int) -> None:
+    results, errors = _run(_jobs(out, full), workers)
     with open(out / 'baseline.jsonl', 'w', encoding='utf-8') as f:
         for (kind, case), r in sorted(results.items()):
             f.write(json.dumps(r, sort_keys=True) + '\n')
@@ -204,7 +204,9 @@ def main() -> None:
     sub = ap.add_subparsers(dest='cmd', required=True)
     b = sub.add_parser('build')
     b.add_argument('--v1-data', type=Path, required=True)
-    sub.add_parser('baseline').add_argument('--workers', type=int, default=6)
+    bl = sub.add_parser('baseline')
+    bl.add_argument('--full', action='store_true')
+    bl.add_argument('--workers', type=int, default=6)
     sub.add_parser('determinism').add_argument('--workers', type=int, default=6)
     c = sub.add_parser('check')
     c.add_argument('--full', action='store_true')
@@ -216,7 +218,7 @@ def main() -> None:
         build(args.v1_data, out)
         pick_quick(out)
     elif args.cmd == 'baseline':
-        baseline(out, args.workers)
+        baseline(out, args.full, args.workers)
     elif args.cmd == 'determinism':
         sys.exit(determinism(out, args.workers))
     else:
