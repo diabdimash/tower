@@ -136,6 +136,9 @@ a = Analysis(
             # Engine packages (calculation modules inside may be Cython .pyd)
             'engine', 'engine.corrosion', 'engine.fatigue',
 
+            # Application layer (ADR 0007)
+            'backend', 'backend.wiring',
+
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',
             'engine.corrosion.corrosion_rate', 'app.services.corrosion_rate_service',

@@ -178,7 +178,7 @@ def prepare_dist_source(modules: Optional[List[str]] = None) -> Path:
         return ignored
 
     # Copy app/ and engine/
-    for package in ('app', 'engine'):
+    for package in ('app', 'engine', 'backend'):
         shutil.copytree(PROJECT_ROOT / package, DIST_DIR / package, ignore=should_ignore)
 
     # Copy other necessary files/dirs
@@ -227,7 +227,7 @@ def prepare_dist_source(modules: Optional[List[str]] = None) -> Path:
             print(f"  WARNING: {mod} - no compiled file, keeping .py")
 
     # Ensure __init__.py files exist in all packages
-    for dirpath in [*(DIST_DIR / 'app').rglob('*'), *(DIST_DIR / 'engine').rglob('*')]:
+    for dirpath in [p for package in ('app', 'engine', 'backend') for p in (DIST_DIR / package).rglob('*')]:
         if dirpath.is_dir():
             init = dirpath / '__init__.py'
             if not init.exists() and any(dirpath.glob('*.pyd')) or any(dirpath.glob('*.so')):

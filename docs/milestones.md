@@ -4,7 +4,7 @@ The order is fixed by ADR 0001 and ADR 0005: engine, then application layer, the
 
 ## M1 — Engine extraction (done)
 
-Calculation code moved into `engine/` with zero behaviour change, guarded by `tests/test_engine_boundary.py` and checked identical against the v1 regression baseline.
+Calculation code moved into `engine/` with zero behaviour change, guarded by the boundary test (`tests/test_boundaries.py`) and checked identical against the v1 regression baseline.
 
 ## M2 — Deliberate engine fixes (done)
 
@@ -15,7 +15,7 @@ One commit each, each with a CHANGELOG entry and its regression diff:
 3. Fatigue never uses a made-up histogram; snapshots match their zone.
 4. One auto corrosion rate for single and batch.
 
-## M3 — Application layer (`backend/`), proposed
+## M3 — Application layer (`backend/`), in progress
 
 Everything the app does, written once, with no UI: v2's own data folder, assessments stored per ADR 0003, and one job runner for long work. The React screens (M4) and any CLI call it; it never imports `app/` or a UI library, and a boundary test enforces that like the engine's.
 
@@ -23,8 +23,8 @@ Everything the app does, written once, with no UI: v2's own data folder, assessm
 
 Slices, in order, each verifiable on its own:
 
-1. **Skeleton** — `backend/` package and its boundary test (may import `engine/`, never `app/`, NiceGUI or pywebview).
-2. **Store** — v2's data folder (`%LOCALAPPDATA%\Tower2`, `DATA_ROOT` in dev). A fresh SQLite schema with a numbered migration runner starting at 1; scans as parquet with a content fingerprint. No v1 schema history carried over.
+1. **Skeleton** (done) — `backend/` package and its boundary test (may import `engine/`, never `app/`, NiceGUI or pywebview).
+2. **Store** — v2's data folder (`%LOCALAPPDATA%\Tower2`, `TOWER2_DATA_ROOT` in dev). A fresh SQLite schema with a numbered migration runner starting at 1; scans as parquet with a content fingerprint. No v1 schema history carried over.
 3. **Corrosion assessment** — assess a scan with inputs: store inputs, headline results, one summary row per window, engine version and fingerprints (ADR 0003). Stale detection from fingerprints. Window detail recomputed on demand and verified against its summary row.
 4. **Job runner** — process pool with workers capped by free memory as well as cores (measured peak per scan, so 16 GB machines don't swap); each scan saved as it finishes; a failed scan doesn't stop the job; resume after a crash; cancel; progress events. A batch is a job of assessments; exports and imports run on it too.
 5. **v1 import** — read-only from v1's folder (ADR 0004): scans, inputs, presets, batches, fatigue sessions, and v1's headline results kept as read-only "made by v1".
