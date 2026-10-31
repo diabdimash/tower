@@ -9,35 +9,9 @@ import sqlite3
 from pathlib import Path
 import shutil
 
+from engine.corrosion.cleanliness import apply_cleanliness_filter
+
 logger = logging.getLogger(__name__)
-
-
-def filter_grid_by_minimum(grid: list, min_value: float) -> tuple:
-    """Filter grid values below minimum, replacing with None."""
-    if min_value is None or min_value <= 0:
-        return grid, 0
-    
-    filtered = []
-    filtered_count = 0
-    
-    for row in grid:
-        filtered_row = []
-        for val in row:
-            if val is None:
-                filtered_row.append(None)
-            else:
-                try:
-                    if float(val) < min_value:
-                        filtered_row.append(None)
-                        filtered_count += 1
-                    else:
-                        filtered_row.append(val)
-                except (TypeError, ValueError):
-                    filtered_row.append(None)
-                    filtered_count += 1
-        filtered.append(filtered_row)
-    
-    return filtered, filtered_count
 
 
 class BatchService:
@@ -621,12 +595,16 @@ class BatchService:
         complete_inputs = self._prepare_complete_inputs(preset_inputs, grid_data)
         complete_inputs['run_cf_sensitivity'] = preset_inputs.get('run_cf_sensitivity', False)
 
-        # Apply minimum filter
-        min_real = complete_inputs.get('minimum_real_value_mm')
-        if min_real and min_real > 0:
-            grid_data, filtered_count = filter_grid_by_minimum(grid_data, min_real)
-            if filtered_count > 0:
-                logger.debug(f"Filtered {filtered_count} values below {min_real:.3f} mm")
+        # Keep only valid readings, exactly as a single run does
+        nominal_in = complete_inputs.get('nominal_wall_in')
+        grid_data, stats = apply_cleanliness_filter(
+            grid_data,
+            nominal_mm=float(nominal_in) * 25.4 if nominal_in else None,
+            min_real_mm=complete_inputs.get('minimum_real_value_mm'),
+        )
+        if stats.total_filtered > 0:
+            logger.debug(f"Filtered {stats.total_filtered} readings ({stats.negative_values} negative, "
+                         f"{stats.above_threshold} above threshold, {stats.below_min_real} below min real)")
                 
         run_analyses = {
             'collapse': complete_inputs.get('run_collapse', True),

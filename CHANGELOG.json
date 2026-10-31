@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "2.0.0",
+      "date": "unreleased",
+      "title": "v2 Engine Fixes",
+      "changes": [
+        "Batch runs clean readings with the same rule as single runs: negatives and readings above 1.2x nominal are now excluded in batch too, not only readings below Min Real (affects 1,303 of 1,305 batch scans in the v1 corpus; on a 12-scan sample, 1 headline position change and no remaining-life change)"
+      ]
+    },
+    {
       "version": "1.0.7",
       "date": "2026-08-11",
       "title": "Excel Import Fix & Correct Grid Sizing",

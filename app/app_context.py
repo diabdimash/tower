@@ -147,27 +147,6 @@ def extend_app_context():
             name=name
         )
     
-    def run_analysis_for_session(self, session_id: str) -> str:
-        """Run analysis for a session's current state."""
-        session = self.session_service.get_session(session_id)
-        if not session:
-            raise ValueError(f"Session {session_id} not found")
-        
-        if not session.get('dataset_id'):
-            raise ValueError("Session has no dataset")
-        
-        # Get current grid
-        grid_data = self.datasets.get_grid(session['dataset_id'])
-        
-        # Run analysis
-        return self.analysis_service.run_analysis(
-            analysis_type='corrosion_lml',
-            session_id=session_id,
-            dataset_id=session['dataset_id'],
-            inputs=session.get('current_inputs', {}),
-            grid_data=grid_data
-        )
-    
     def get_session_status(self, session_id: str) -> dict:
         """Get comprehensive session status."""
         session = self.session_service.get_session(session_id)
@@ -211,7 +190,6 @@ def extend_app_context():
     
     # Add methods to AppContext class
     AppContext.get_or_create_session = get_or_create_session
-    AppContext.run_analysis_for_session = run_analysis_for_session
     AppContext.get_session_status = get_session_status
     AppContext.open_batch_item = open_batch_item  # New
     AppContext.get_batch_status = get_batch_status
