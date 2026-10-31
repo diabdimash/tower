@@ -1,0 +1,15 @@
+# requirements.txt
+nicegui==2.22.1
+pywebview==6.0
+pandas==2.3.1
+numpy==2.3.4
+openpyxl==3.1.5
+pyarrow==20.0.0
+lxml==5.4.0
+xlrd>=2.0
+pyvista>=0.42
+pyvistaqt>=0.11
+PyQt5==5.15.11
+matplotlib==3.10.3
+pillow==11.2.1
+psutil>=5.9

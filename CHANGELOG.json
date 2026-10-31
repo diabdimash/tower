@@ -1,0 +1,424 @@
+{
+  "versions": [
+    {
+      "version": "1.0.7",
+      "date": "2026-08-11",
+      "title": "Excel Import Fix & Correct Grid Sizing",
+      "changes": [
+        "Legacy .xls files are read with the correct engine instead of failing on open",
+        "Grid dimensions no longer count the Position label column as a measurement",
+        "Corrected grid size on session and batch preview cards, the grid header badge, and batch compression"
+      ]
+    },
+    {
+      "version": "1.0.6",
+      "date": "2026-03-30",
+      "title": "Critical Pressure Fix & Preset Manager",
+      "changes": [
+        "CRITICAL: Fixed Von Mises top pressure field mismatch between batch and calc screens",
+        "Fixed preset manager Von Mises Int. Press. field mapping"
+      ]
+    },
+    {
+      "version": "1.0.5",
+      "date": "2026-03-30",
+      "title": "Batch Screen Performance & Corrosion Floors",
+      "changes": [
+        "Corrosion rate floor values: Main Tube 0.201, Choke/Kill 0.231, Booster 0.285 mm/yr",
+        "Floor applied in both single calc and batch auto-corrosion modes",
+        "Batch table checkbox selection now instant with no lag",
+        "Configuration badges showing pipe type, model, and modified indicator",
+        "Table filters: search, status, pipe type with persistent state across views",
+        "Range filters for Min RL (results) and Quality (cleanliness) views",
+        "Table sort state preserved across tab switches and edits",
+        "Collapsible filter bar",
+        "Replaced Start Col with Years column in inputs view",
+        "Configuration column now sortable",
+        "Bulk edit panel optimized: no rebuild during multi-select"
+      ]
+    },
+    {
+    "version": "1.0.4",
+    "date": "2026-03-19",
+    "title": "Data Sync & Stability Fixes",
+    "changes": [
+        "Fixed FK constraint error when deleting batch items and batch sessions",
+        "Fixed analysis cleanup crash causing analysis accumulation",
+        "Fixed frozen-mode file cleanup paths for datasets and analyses"
+    ]
+    },
+    {
+    "version": "1.0.3",
+    "date": "2026-03-18",
+    "title": "Data Sync & Stability Fixes",
+    "changes": [
+        "Fixed batch item inputs not syncing when navigating away from calc screen",
+        "Fixed FK constraint error when deleting batch items",
+        "Fixed analysis accumulation across batch and session runs",
+        "Batch runs now reuse existing sessions for consistent analysis tracking",
+        "Prev/next file navigation now saves inputs before switching"
+    ]
+    },
+    {
+    "version": "1.0.2`",
+    "date": "2026-03-18",
+    "title": "Settings section",
+    "changes": [
+        "Added settings form section with options for auto-update, theme, and data management"
+    ]
+    },
+    {
+    "version": "1.0.1",
+    "date": "2026-03-17",
+    "title": "UI Polish & Auto-Update",
+    "changes": [
+        "Redesigned auto-corrosion progress and summary dialogs"
+    ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-03-16",
+      "title": "Production Release",
+      "changes": [
+        "Desktop installer for Windows with automatic upgrade support",
+        "Version and changelog viewer in dashboard header",
+        "Export and import .corr packages now preserve all window data and results",
+        "Imported sessions retain their calculated status correctly",
+        "Back button navigation works naturally across all screens",
+        "Grid Excel export and batch .corr export run without freezing",
+        "Fatigue histogram folder browser works in installed application",
+        "Fixed batch calculations failing on first run after install",
+        "Fixed sessions from batch showing as modified when complete",
+        "Resolved file path issues when running from Program Files",
+        "Significant stability improvements for long-running operations"
+      ]
+    },
+    {
+      "version": "0.12.2",
+      "date": "2026-03-14",
+      "title": "Export & Import Fixes",
+      "changes": [
+        "Fixed single session export missing analysis and window data",
+        "Fixed imported sessions always showing as needs recalculation",
+        "Batch export no longer causes connection lost message",
+        "Import from batch screen navigates to correct session or batch"
+      ]
+    },
+    {
+      "version": "0.12.1",
+      "date": "2026-03-12",
+      "title": "Analysis Sync Fixes",
+      "changes": [
+        "Fixed analysis results not linking to sessions opened from batch",
+        "Improved cleanup of old analysis data to prevent disk buildup",
+        "Fixed orphaned analysis files from batch reruns not being removed"
+      ]
+    },
+    {
+      "version": "0.12.0",
+      "date": "2026-03-08",
+      "title": "Batch Screen Redesign",
+      "changes": [
+        "Completely redesigned batch screen with modern floating toolbar",
+        "New color-coded status pills for file completion tracking",
+        "Redesigned delete dialogs for individual and bulk operations",
+        "Improved bulk edit panel with sticky positioning",
+        "Active worker count display with real-time updates",
+        "Run selected files or all pending from unified toolbar",
+        "Browse button now opens session manager directly"
+      ]
+    },
+    {
+      "version": "0.11.1",
+      "date": "2026-03-05",
+      "title": "Status Sync Fixes",
+      "changes": [
+        "Fixed preset modified indicator not updating after changes",
+        "Fixed batch items staying complete after grid edits in single mode",
+        "Status now correctly synchronizes between all screens"
+      ]
+    },
+    {
+      "version": "0.11.0",
+      "date": "2026-03-01",
+      "title": "Preset Manager",
+      "changes": [
+        "Preset manager for saving and reusing analysis configurations",
+        "Apply presets to individual files or entire batch at once",
+        "Modified indicator shows when inputs differ from applied preset",
+        "Auto-corrosion rate calculation from grid data",
+        "Grid compression for CSV files reducing size by 50-70%"
+      ]
+    },
+    {
+      "version": "0.10.3",
+      "date": "2026-02-27",
+      "title": "Memory & Performance",
+      "changes": [
+        "Fixed memory leak from unbounded window data cache",
+        "Window cache now limited to prevent excessive memory usage",
+        "Calculation screen loads significantly faster with lazy data loading",
+        "Removed debug logging that was slowing down large batch operations"
+      ]
+    },
+    {
+      "version": "0.10.2",
+      "date": "2026-02-24",
+      "title": "Session List Improvements",
+      "changes": [
+        "Session list now loads progressively instead of all at once",
+        "Fixed slow batch loading from redundant database queries",
+        "Reduced unnecessary log output during normal operations"
+      ]
+    },
+    {
+      "version": "0.10.1",
+      "date": "2026-02-21",
+      "title": "Dashboard Fixes",
+      "changes": [
+        "Fixed dashboard statistics blocking page load",
+        "Statistics and activity feed now load asynchronously",
+        "Loading skeleton shown while data is being fetched"
+      ]
+    },
+    {
+      "version": "0.10.0",
+      "date": "2026-02-18",
+      "title": "Session Manager & Dashboard",
+      "changes": [
+        "Unified session manager for corrosion and fatigue modules",
+        "Dashboard with analysis statistics and quick action buttons",
+        "Recent activity feed showing latest sessions across both modules",
+        "Analysis methods overview with categorized method cards",
+        "Responsive layout for different screen sizes"
+      ]
+    },
+    {
+      "version": "0.9.2",
+      "date": "2026-02-16",
+      "title": "3D Viewer Stability",
+      "changes": [
+        "Fixed 3D viewer freezing the entire application while open",
+        "3D viewer now runs independently without affecting the main app",
+        "Prevented opening multiple 3D windows simultaneously",
+        "Removed blur effect on 3D model rendering"
+      ]
+    },
+    {
+      "version": "0.9.1",
+      "date": "2026-02-14",
+      "title": "Grid Color & Export Fixes",
+      "changes": [
+        "Grid colors now adapt to actual pipe nominal wall thickness",
+        "Excel export colors match the live grid display exactly",
+        "Fixed filtered view creating unnecessary temporary files",
+        "Cleanliness metrics included in batch Excel exports"
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "date": "2026-02-10",
+      "title": "Data Quality & 3D Visualization",
+      "changes": [
+        "Data cleanliness analysis with multi-layer filtering",
+        "Three view modes in grid: Raw, Filtered, and Analysis",
+        "Cleanliness badge showing data quality percentage with breakdown",
+        "Interactive 3D pipe wall thickness visualization",
+        "Right-click cell inspection with thickness and position details",
+        "Statistics sidebar with min/max/average values and color legend"
+      ]
+    },
+    {
+      "version": "0.8.2",
+      "date": "2026-02-03",
+      "title": "Fatigue Input Fixes",
+      "changes": [
+        "Fixed Paris Law custom parameters not saving correctly",
+        "Fixed recalculation detection missing some input fields",
+        "Improved histogram snapshot handling for batch sessions"
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "date": "2026-01-25",
+      "title": "Fatigue Batch Fixes",
+      "changes": [
+        "Fixed batch import from Excel skipping valid joints",
+        "Fixed batch progress not updating after preset application",
+        "Improved error messages for invalid joint configurations"
+      ]
+    },
+    {
+      "version": "0.8.0",
+      "date": "2026-01-15",
+      "title": "Fatigue Batch Processing",
+      "changes": [
+        "Fatigue batch sessions for processing multiple joints",
+        "Import joints from Excel with automatic parameter detection",
+        "Apply analysis presets across all sessions in a batch",
+        "Custom Paris Law parameters with environment defaults",
+        "Primary membrane stress and misalignment inputs",
+        "Batch progress tracking with completion statistics"
+      ]
+    },
+    {
+      "version": "0.7.2",
+      "date": "2026-01-08",
+      "title": "Fatigue UI Improvements",
+      "changes": [
+        "Collapsible input panels for better screen space usage",
+        "Focus mode for charts and geometry visualization",
+        "Improved histogram selector with folder validation"
+      ]
+    },
+    {
+      "version": "0.7.1",
+      "date": "2025-12-28",
+      "title": "Fatigue Chart Fixes",
+      "changes": [
+        "Fixed FAD chart display for certain crack configurations",
+        "Fixed geometry animation not resetting between calculations",
+        "Improved chart rendering for long analysis histories"
+      ]
+    },
+    {
+      "version": "0.7.0",
+      "date": "2025-12-15",
+      "title": "Fatigue Crack Growth Module",
+      "changes": [
+        "BS7910 fatigue crack growth analysis engine",
+        "Failure Assessment Diagram with Level 2 curve",
+        "Crack growth chart showing depth and length over time",
+        "Stress intensity factor (Delta-K) visualization",
+        "VIV and wave motion histogram data loading",
+        "Water depth selection with histogram filtering",
+        "Pipe-to-pipe and pipe-to-flange weld types",
+        "Internal and external crack location analysis",
+        "Animated cross-section showing crack progression",
+        "BS7910:2013 and BS7910:2019 support"
+      ]
+    },
+    {
+      "version": "0.6.2",
+      "date": "2025-12-05",
+      "title": "Import & Display Fixes",
+      "changes": [
+        "Fixed .corr import failing for packages with older format",
+        "Fixed Von Mises labels showing defaults instead of actual values",
+        "Fixed stale results showing after grid changes"
+      ]
+    },
+    {
+      "version": "0.6.1",
+      "date": "2025-11-28",
+      "title": "Batch Stability Fixes",
+      "changes": [
+        "Fixed shared state across browser tabs causing data issues",
+        "Fixed upload manager sometimes targeting wrong batch",
+        "Improved retry logic for failed file uploads"
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "date": "2025-11-15",
+      "title": "Parallel Processing & Sharing",
+      "changes": [
+        "Multi-core parallel batch processing using available CPU cores",
+        "Real-time worker count display during processing",
+        "Export and import .corr packages for sharing between users",
+        "Automatic cleanup of old analysis data on rerun",
+        "Analysis history limited to 3 most recent per session"
+      ]
+    },
+    {
+      "version": "0.5.1",
+      "date": "2025-11-05",
+      "title": "Batch Processing Fixes",
+      "changes": [
+        "Fixed batch items not updating after processing completes",
+        "Fixed old analysis entries accumulating on reruns",
+        "Improved handling of corrupted grid files during upload"
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "date": "2025-10-20",
+      "title": "Batch Processing",
+      "changes": [
+        "Batch session creation for processing multiple grid files",
+        "Drag-and-drop file upload with progress tracking",
+        "Batch results table with inputs, results, and quality views",
+        "Excel export with summary and detailed results sheets",
+        "Open any batch item in single mode for detailed review",
+        "Bulk edit panel for applying settings to selected files",
+        "Results summary with minimum remaining life across all types"
+      ]
+    },
+    {
+      "version": "0.4.1",
+      "date": "2025-10-12",
+      "title": "Calculation Fixes",
+      "changes": [
+        "Fixed calculation running twice on button click",
+        "Fixed results not restoring when reopening a session",
+        "Improved sensitivity analysis result display"
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2025-10-05",
+      "title": "Calculation Screen",
+      "changes": [
+        "Full calculation screen with collapse, burst, and critical flaw analyses",
+        "Von Mises stress sensitivity analysis option",
+        "Remaining life display for each analysis type",
+        "Window-by-window results with position tracking",
+        "Immutable analysis snapshots with history"
+      ]
+    },
+    {
+      "version": "0.3.1",
+      "date": "2025-09-28",
+      "title": "Grid Editor Fixes",
+      "changes": [
+        "Fixed auto-save sometimes losing edits during fast input",
+        "Fixed Excel format detection for non-standard layouts",
+        "Improved handling of empty and duplicate column names"
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2025-09-22",
+      "title": "Grid Editor",
+      "changes": [
+        "Interactive grid editor with cell-level editing and auto-save",
+        "Color-coded wall thickness display based on percentage bands",
+        "Scalable grid view with zoom and fit controls",
+        "Export grid to Excel with color coding preserved",
+        "CSV and Excel file format support with auto-detection"
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2025-09-15",
+      "title": "Core Analysis Engine",
+      "changes": [
+        "Corrosion Local Metal Loss analysis engine based on API 579",
+        "Collapse, burst, and critical flaw calculation modes",
+        "Grid data parsing with row and column label detection",
+        "Dataset storage with efficient Parquet file format"
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2025-09-10",
+      "title": "Project Foundation",
+      "changes": [
+        "Application framework with session-based workflow",
+        "SQLite database for session and analysis persistence",
+        "File upload and grid data extraction",
+        "Basic single-session analysis flow"
+      ]
+    }
+  ]
+}

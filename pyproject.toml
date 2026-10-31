@@ -1,0 +1,18 @@
+[project]
+name = "ut-app"
+version = "0.1.0"
+description = "NiceGUI + AG Grid UT Scanning Suite"
+requires-python = ">=3.10"
+dependencies = [
+  "nicegui>=1.4.20",
+  "pandas>=2.1.0",
+  "openpyxl>=3.1.2",
+  "uvicorn[standard]>=0.22.0",
+  "pydantic>=1.10.13",
+]
+
+[tool.uvicorn]
+factory = false
+host = "127.0.0.1"
+port = 8080
+reload = true

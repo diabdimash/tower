@@ -1,0 +1,6 @@
+# requirements-build.txt
+Cython>=3.0
+PyInstaller>=6.0
+setuptools>=68.0
+wheel
+ 

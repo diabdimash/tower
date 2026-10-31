@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Runtime data (scan grids, SQLite DB, analysis outputs) - never commit
+data/
+*.db
+*.db-wal
+*.db-shm
+logs/
+
+# Build output
+dist/
+dist_source/
+build/temp.*/
+build/lib.*/
+build/dist_source/
+*.pyd
+*.so
+*.c
+Output/
+
+# One-off debug dumps
+debug_output/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,101 @@
+# build/cython_modules.txt
+#
+# Modules to compile with Cython for code protection.
+# One path per line, relative to project root.
+#
+# Rule: If it contains algorithms, formulas, or business logic -> protect it.
+#       If it's UI, config, migrations, or __init__.py -> leave as Python.
+#
+
+# ===========================================================================
+# CORROSION MODULE - Core Calculations
+# ===========================================================================
+
+app/services/calc_engine.py
+app/services/corrosion_calculator.py
+app/services/vba_port.py
+app/analyses/corrosion_lml.py
+
+# ===========================================================================
+# CORROSION MODULE - Pipeline Analysis Engine
+# ===========================================================================
+
+app/services/pipeline_analysis/constants.py
+app/services/pipeline_analysis/data_structures.py
+app/services/pipeline_analysis/global_analysis.py
+app/services/pipeline_analysis/grid_operations.py
+app/services/pipeline_analysis/local_analysis.py
+app/services/pipeline_analysis/main.py
+app/services/pipeline_analysis/mode_runners.py
+app/services/pipeline_analysis/parallel_analysis.py
+app/services/pipeline_analysis/parameter_builders.py
+
+# ===========================================================================
+# FATIGUE MODULE - Core Calculations
+# ===========================================================================
+
+app/services/fatigue/fatigue_service.py
+app/services/fatigue/fatigue_engine.py
+app/services/fatigue/fatigue_runner.py
+app/services/fatigue/crack_growth_calculator.py
+app/services/fatigue/types.py
+app/services/fatigue/constants.py
+app/services/fatigue/fad_constants.py
+app/services/fatigue/validators.py
+app/services/fatigue/preset_utils.py
+app/services/fatigue/histogram_loader.py
+app/services/fatigue/histogram_storage.py
+app/services/fatigue/joint_loader.py
+
+# ===========================================================================
+# FATIGUE MODULE - BS7910 Engineering Formulas
+# ===========================================================================
+
+app/services/fatigue/bs7910/fad_curve.py
+# app/services/fatigue/bs7910/geometry_limits.py
+# app/services/fatigue/bs7910/misalignment.py
+# app/services/fatigue/bs7910/reference_stress.py
+# app/services/fatigue/bs7910/stress_intensity.py
+# app/services/fatigue/bs7910/weld_factors.py
+
+# ===========================================================================
+# SHARED CORE SERVICES
+# ===========================================================================
+
+app/services/core/analysis_service.py
+app/services/core/session_service.py
+app/services/core/input_service.py
+app/services/core/analysis_registry.py
+
+# ===========================================================================
+# SHARED BUSINESS LOGIC SERVICES
+# ===========================================================================
+
+app/services/batch_service.py
+app/services/dataset_store.py
+app/services/window_storage.py
+app/services/window_stats.py
+app/services/parallel_calc_executor.py
+app/services/grid_compression.py
+app/services/export_service.py
+app/services/exporters.py
+app/services/preset_service.py
+app/services/cleanliness_cache.py
+app/services/sharing_service.py
+
+# ===========================================================================
+# 3D VISUALIZATION SERVICES
+# ===========================================================================
+
+app/services/special/pipe_3d_visualizer.py
+app/services/special/pipe_pyvista_ssr.py
+app/services/special/pipe_pyvista_visualizer.py
+app/services/special/pyvista_ssr_api.py
+
+# ===========================================================================
+# SHARED UTILITIES
+# ===========================================================================
+
+app/utils/cleanliness.py
+app/utils/grid_parser.py
+app/utils/csv_read.py
