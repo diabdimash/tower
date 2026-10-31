@@ -138,7 +138,7 @@ a = Analysis(
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',
-            'engine.corrosion.corrosion_calculator',
+            'engine.corrosion.corrosion_rate', 'app.services.corrosion_rate_service',
             'app.services.core', 'app.services.core.analysis_service',
             'app.services.core.session_service', 'app.services.core.input_service',
             'app.services.core.analysis_registry',

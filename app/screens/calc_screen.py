@@ -14,6 +14,7 @@ from ..components.grids.window_grid import create_grid_visualization
 from pathlib import Path
 
 
+from engine.corrosion.corrosion_rate import CorrosionRateUnavailable, auto_corrosion_rate
 from engine.corrosion.cleanliness import (
     calculate_cleanliness, 
     apply_cleanliness_filter,
@@ -1473,122 +1474,36 @@ def calc_screen(ctx, session_id: str):
 
     def auto_calculate_corrosion_rate():
         """Auto-calculate corrosion rate from grid data."""
+        if not current_grid:
+            ui.notify('No grid data available', type='warning')
+            return
         try:
-            # Validation 1: Check years_service
-            years_service = values['years_service'].value
-            if not years_service or years_service <= 0:
-                ui.notify('Years of service must be greater than 0', type='warning')
-                return
-            
-            # Validation 2: Check nominal wall
-            nominal_wall_in = values['nominal_wall_in'].value
-            if not nominal_wall_in or nominal_wall_in <= 0:
-                ui.notify('Nominal wall thickness must be set', type='warning')
-                return
-            
-            nominal_wall_mm = nominal_wall_in * MM_PER_IN
-            
-            # Validation 3: Check if we have grid data
-            if not current_grid:
-                ui.notify('No grid data available', type='warning')
-                return
-            
-            # Get minimum filter if set
-            min_filter = values['minimum_real_value_mm'].value or 0
-            
-            # Filter and collect values (same logic as batch)
-            MIN_REALISTIC_THICKNESS = 0.1  # mm
-            MAX_REALISTIC_THICKNESS = 100.0  # mm
-            
-            all_values = []
-            sentinel_count = 0
-            below_min_count = 0
-            total_valid_numeric = 0
-            
-            for row in current_grid:
-                for val in row:
-                    # Skip None/NaN
-                    if val is None or (isinstance(val, float) and math.isnan(val)):
-                        continue
-                    
-                    try:
-                        float_val = float(val)
-                        total_valid_numeric += 1
-                        
-                        # Filter: Must be in realistic range
-                        if float_val < MIN_REALISTIC_THICKNESS or float_val > MAX_REALISTIC_THICKNESS:
-                            sentinel_count += 1
-                            continue
-                        
-                        # Apply minimum filter if set
-                        if min_filter > 0 and float_val < min_filter:
-                            below_min_count += 1
-                            continue
-                        
-                        # Value passed all filters
-                        all_values.append(float_val)
-                        
-                    except (ValueError, TypeError):
-                        continue
-            
-            # Validation 4: Check if we have values
-            if not all_values:
-                ui.notify(
-                    f'No valid grid values found (checked {total_valid_numeric} cells, '
-                    f'filtered {sentinel_count} sentinel + {below_min_count} below minimum)',
-                    type='warning',
-                    timeout=5000
-                )
-                return
-            
-            # Get minimum measured thickness
-            t_min_measured = min(all_values)
-            
-
-            # Calculate corrosion rate
-            calculated_rate = (nominal_wall_mm - t_min_measured) / years_service
-            
-            # Validation 5: Check for negative rate
-            if calculated_rate < 0:
-                ui.notify(
-                    f'Cannot calculate: Minimum thickness ({t_min_measured:.3f} mm) exceeds nominal ({nominal_wall_mm:.3f} mm)',
-                    type='warning',
-                    timeout=5000
-                )
-                return
-            
-            # Apply floor rate based on pipe type
-            floor_rates = {
-                'Main Tube': 0.201,
-                'Choke/Kill Line': 0.231,
-                'Booster Line': 0.285,
-            }
-            pipe_type = values['pipe_type'].value if 'pipe_type' in values else ''
-            floor_rate = floor_rates.get(pipe_type, 0)
-            final_rate = max(calculated_rate, floor_rate)
-            floored = calculated_rate < floor_rate
-            
-            # Update the corrosion rate field
-            values['corrosion_rate_lml_mm_per_yr'].value = round(final_rate, 3)
-            
-            # Show success message with details
-            floor_msg = f'\nFloor applied: {floor_rate:.3f} mm/yr ({pipe_type})' if floored else ''
-            ui.notify(
-                f'{"Floored" if floored else "OK"}: {final_rate:.3f} mm/yr\n'
-                f'Calculated: {calculated_rate:.3f} mm/yr | Min: {t_min_measured:.3f} mm{floor_msg}\n'
-                f'Valid values: {len(all_values)} / {total_valid_numeric}',
-                type='positive',
-                timeout=5000,
-                multi_line=True
-            )
-            
-            # Mark as dirty to trigger save
-            mark_dirty()
-            
+            rate = auto_corrosion_rate(current_grid, {k: w.value for k, w in values.items()})
+        except CorrosionRateUnavailable as e:
+            ui.notify(f'Cannot calculate: {e}', type='warning', timeout=5000)
+            return
         except Exception as e:
             ui.notify(f'Calculation failed: {str(e)}', type='negative')
             import traceback
             traceback.print_exc()
+            return
+
+        # Update the corrosion rate field
+        values['corrosion_rate_lml_mm_per_yr'].value = rate.rate
+
+        # Show success message with details
+        floor_msg = f'\nFloor applied: {rate.floor_rate:.3f} mm/yr ({values["pipe_type"].value})' if rate.floored else ''
+        ui.notify(
+            f'{"Floored" if rate.floored else "OK"}: {rate.rate:.3f} mm/yr\n'
+            f'Calculated: {rate.calculated_rate:.3f} mm/yr | Min: {rate.t_min_mm:.3f} mm{floor_msg}\n'
+            f'Valid readings: {rate.valid_readings}',
+            type='positive',
+            timeout=5000,
+            multi_line=True
+        )
+
+        # Mark as dirty to trigger save
+        mark_dirty()
 
     def save_current_inputs():
         """Save current inputs to session."""

@@ -1,14 +1,16 @@
-# engine/corrosion/corrosion_calculator.py
+# app/services/corrosion_rate_service.py
 """
-Corrosion rate calculation service.
-Pure business logic - no UI dependencies, fully testable.
+Batch auto-corrosion: fills each selected batch item's corrosion rate from its
+scan. The rate itself comes from engine.corrosion.corrosion_rate, the same
+function the single-run calc screen uses.
 """
 
-import numpy as np
-from typing import Dict, List, Optional, Callable, Any
+from typing import Dict, List, Optional, Callable
 from dataclasses import dataclass
 from enum import Enum
 import logging
+
+from engine.corrosion.corrosion_rate import CorrosionRateUnavailable, auto_corrosion_rate
 
 logger = logging.getLogger(__name__)
 
@@ -98,23 +100,10 @@ class CalculationSummary:
 
 class CorrosionCalculator:
     """
-    Calculates corrosion rates from grid thickness data.
-    
-    Formula: rate = (nominal_wall - min_measured) / years_in_service
-    
+    Fills batch items' corrosion rates from their scans.
+
     Thread-safe, no UI dependencies.
     """
-    
-    # Realistic thickness bounds (mm)
-    MIN_REALISTIC_THICKNESS = 0.1
-    MAX_REALISTIC_THICKNESS = 100.0
-    
-    # Minimum corrosion rates by pipe type (mm/yr)
-    FLOOR_RATES = {
-        'Main Tube': 0.201,
-        'Choke/Kill Line': 0.231,
-        'Booster Line': 0.285,
-    }
 
     def __init__(self, batch_service, datasets):
         """
@@ -149,40 +138,9 @@ class CorrosionCalculator:
         try:
             # Get item's current inputs/preset
             preset = self.batch_service.get_item_inputs(batch_id, item_id)
-            
-            # Validate years in service
-            years_service = preset.get('years_service', 0)
-            if not years_service or years_service <= 0:
-                return CalculationResult(
-                    status=CalculationStatus.SKIPPED,
-                    item_id=item_id,
-                    filename=filename,
-                    reason='Years in service is 0 or not set'
-                )
-            
-            # Validate nominal wall thickness
-            nominal_wall_in = preset.get('nominal_wall_in', 0)
-            if not nominal_wall_in or nominal_wall_in <= 0:
-                return CalculationResult(
-                    status=CalculationStatus.SKIPPED,
-                    item_id=item_id,
-                    filename=filename,
-                    reason='Nominal wall thickness not set'
-                )
-            
-            nominal_wall_mm = nominal_wall_in * 25.4  # Convert to mm
-            
-            # Load grid data
+
             dataset_id = item.get('dataset_id')
-            if not dataset_id:
-                return CalculationResult(
-                    status=CalculationStatus.SKIPPED,
-                    item_id=item_id,
-                    filename=filename,
-                    reason='No grid data found'
-                )
-            
-            dataset = self.datasets.get(dataset_id)
+            dataset = self.datasets.get(dataset_id) if dataset_id else None
             if not dataset or dataset.df is None:
                 return CalculationResult(
                     status=CalculationStatus.SKIPPED,
@@ -190,65 +148,34 @@ class CorrosionCalculator:
                     filename=filename,
                     reason='Could not load grid data'
                 )
-            
-            # Extract and filter grid values
-            min_filter = preset.get('minimum_real_value_mm', 0)
-            valid_values, filter_stats = self._extract_valid_values(
-                dataset.df, 
-                min_filter
-            )
-            
-            if not valid_values:
+
+            try:
+                rate = auto_corrosion_rate(dataset.df.iloc[:, 1:].values.tolist(), preset)
+            except CorrosionRateUnavailable as e:
                 return CalculationResult(
                     status=CalculationStatus.SKIPPED,
                     item_id=item_id,
                     filename=filename,
-                    reason=(
-                        f'No valid grid values (checked {filter_stats["total"]} cells, '
-                        f'filtered {filter_stats["sentinel"]} sentinel + '
-                        f'{filter_stats["below_min"]} below minimum)'
-                    )
+                    reason=str(e)
                 )
-            
-            # Calculate corrosion rate
-            t_min_measured = min(valid_values)
-            calculated_rate = (nominal_wall_mm - t_min_measured) / years_service
-            
-            # Validate positive rate
-            if calculated_rate < 0:
-                return CalculationResult(
-                    status=CalculationStatus.SKIPPED,
-                    item_id=item_id,
-                    filename=filename,
-                    reason=(
-                        f'Negative corrosion rate '
-                        f'(min thickness {t_min_measured:.3f} > nominal {nominal_wall_mm:.3f})'
-                    )
-                )
-            
+
             # Apply update to batch item
-            pipe_type = preset.get('pipe_type', '')
-            floor_rate = self.FLOOR_RATES.get(pipe_type, 0)
-            floored = calculated_rate < floor_rate
-            final_rate = max(calculated_rate, floor_rate)
-            
-            # Apply update to batch item
-            self._apply_calculated_rate(batch_id, item_id, item, preset, final_rate)
-            
-            logger.debug(f"Calculated rate for {filename}: {calculated_rate:.4f} mm/yr")
-            
+            self._apply_calculated_rate(batch_id, item_id, item, preset, rate.rate)
+
+            logger.debug(f"Calculated rate for {filename}: {rate.calculated_rate:.4f} mm/yr")
+
             return CalculationResult(
                 status=CalculationStatus.SUCCESS,
                 item_id=item_id,
                 filename=filename,
-                rate=final_rate,
-                t_min=t_min_measured,
-                nominal=nominal_wall_mm,
-                calculated_rate=calculated_rate,
-                floored=floored,
-                floor_rate=floor_rate
+                rate=rate.rate,
+                t_min=rate.t_min_mm,
+                nominal=rate.nominal_mm,
+                calculated_rate=rate.calculated_rate,
+                floored=rate.floored,
+                floor_rate=rate.floor_rate
             )
-            
+
         except Exception as e:
             logger.error(f"Calculation error for {filename}: {e}")
             return CalculationResult(
@@ -313,53 +240,6 @@ class CorrosionCalculator:
         
         return results
     
-    def _extract_valid_values(
-        self, 
-        df, 
-        min_filter: Optional[float]
-    ) -> tuple[List[float], Dict[str, int]]:
-        """
-        Extract valid thickness values from dataframe.
-        
-        Returns:
-            Tuple of (valid_values_list, filter_statistics_dict)
-        """
-        # Skip first column (usually labels)
-        grid = df.iloc[:, 1:].values
-        
-        valid_values = []
-        stats = {
-            'total': 0,
-            'sentinel': 0,
-            'below_min': 0,
-        }
-        
-        for val in grid.flat:
-            # Skip None/NaN
-            if val is None or (isinstance(val, float) and np.isnan(val)):
-                continue
-            
-            try:
-                float_val = float(val)
-                stats['total'] += 1
-                
-                # Filter unrealistic values (sentinel/error values)
-                if float_val < self.MIN_REALISTIC_THICKNESS or float_val > self.MAX_REALISTIC_THICKNESS:
-                    stats['sentinel'] += 1
-                    continue
-                
-                # Apply minimum filter if set
-                if min_filter and min_filter > 0 and float_val < min_filter:
-                    stats['below_min'] += 1
-                    continue
-                
-                valid_values.append(float_val)
-                
-            except (ValueError, TypeError):
-                continue
-        
-        return valid_values, stats
-    
     def _apply_calculated_rate(
         self,
         batch_id: str,
@@ -370,7 +250,7 @@ class CorrosionCalculator:
     ) -> None:
         """Apply calculated rate to batch item."""
         updates = {
-            'corrosion_rate_lml_mm_per_yr': round(calculated_rate, 3)
+            'corrosion_rate_lml_mm_per_yr': calculated_rate
         }
         
         # Mark as modified if from a preset

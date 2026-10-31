@@ -12,7 +12,7 @@
 # ===========================================================================
 
 engine/corrosion/calc_engine.py
-engine/corrosion/corrosion_calculator.py
+engine/corrosion/corrosion_rate.py
 app/analyses/corrosion_lml.py
 
 # ===========================================================================
