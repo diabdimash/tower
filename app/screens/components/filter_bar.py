@@ -164,15 +164,6 @@ class FilterBar:
             filtered = [r for r in filtered if f.matches(r, val)]
         return filtered
     
-    # def render_inputs(self):
-    #     """Render just the filter input widgets."""
-    #     for f in self.filters.values():
-    #         if f.type == 'search':
-    #             self._render_search(f)
-    #         elif f.type == 'select':
-    #             self._render_select(f)
-    #         elif f.type == 'threshold':
-    #             self._render_threshold(f)
 
     def render_inputs(self):
         """Render just the filter input widgets."""
@@ -200,16 +191,6 @@ class FilterBar:
         self.clear_all_values()
         self.on_change()
     
-    # def _render_search(self, f: FilterDef):
-    #     def on_change(e):
-    #         self.values[f.key] = e.value or ''
-    #         self._debounced_change()
-        
-    #     ui.input(
-    #         placeholder=f.placeholder,
-    #         value=self.values[f.key],
-    #         on_change=on_change,
-    #     ).props('outlined dense clearable').style(f'width: {f.width};')
 
     def _render_search(self, f: FilterDef):
         def on_change(e):
@@ -224,17 +205,6 @@ class FilterBar:
             f'width: {f.width}; --q-field-border-color: #e2e8f0;'
         )
     
-    # def _render_select(self, f: FilterDef):
-    #     def on_change(e):
-    #         self.values[f.key] = e.value if e.value else 'All'
-    #         self.on_change()
-        
-    #     ui.select(
-    #         f.options,
-    #         value=self.values[f.key],
-    #         label=f.label,
-    #         on_change=on_change,
-    #     ).props('outlined dense').style(f'width: {f.width};')
 
     def _render_select(self, f: FilterDef):
         def on_change(e):
@@ -262,63 +232,6 @@ class FilterBar:
             on_change=on_change,
         ).props('outlined dense clearable').style(f'width: {f.width};')
     
-    # def _render_range(self, f: FilterDef):
-    #     val = self.values[f.key] or {'min': None, 'max': None}
-        
-    #     with ui.element('div').style(
-    #         f'width: {f.width}; display: inline-flex; align-items: center; '
-    #         'border: 1px solid #e2e8f0; border-radius: 6px; padding: 0; '
-    #         'background: white; overflow: hidden; height: 34px;'
-    #     ):
-    #         # Label
-    #         ui.label(f.label).style(
-    #             'font-size: 10px; color: #64748b; font-weight: 600; '
-    #             'padding: 0 8px; white-space: nowrap; background: #f8fafc; '
-    #             'height: 100%; display: flex; align-items: center; '
-    #             'border-right: 1px solid #e2e8f0;'
-    #         )
-            
-    #         # Min input
-    #         def on_min(e):
-    #             current = self.values[f.key] or {'min': None, 'max': None}
-    #             current['min'] = e.value
-    #             self.values[f.key] = current
-    #             self._debounced_change()
-            
-    #         ui.number(
-    #             value=val.get('min'),
-    #             placeholder='min',
-    #             on_change=on_min,
-    #         ).props('borderless dense').style(
-    #             'width: 60px; font-size: 12px;'
-    #         ).classes('no-border-input')
-            
-    #         # Separator
-    #         ui.label('–').style(
-    #             'color: #cbd5e1; font-size: 12px; padding: 0 2px; flex-shrink: 0;'
-    #         )
-            
-    #         # Max input
-    #         def on_max(e):
-    #             current = self.values[f.key] or {'min': None, 'max': None}
-    #             current['max'] = e.value
-    #             self.values[f.key] = current
-    #             self._debounced_change()
-            
-    #         ui.number(
-    #             value=val.get('max'),
-    #             placeholder='max',
-    #             on_change=on_max,
-    #         ).props('borderless dense').style(
-    #             'width: 60px; font-size: 12px;'
-    #         ).classes('no-border-input')
-            
-    #         # Unit
-    #         if f.unit:
-    #             ui.label(f.unit).style(
-    #                 'font-size: 9px; color: #94a3b8; padding: 0 6px 0 0; '
-    #                 'white-space: nowrap; flex-shrink: 0;'
-    #             )
 
     def _render_range(self, f: FilterDef):
         val = self.values[f.key] or {'min': None, 'max': None}
@@ -392,10 +305,6 @@ class FilterBar:
         except asyncio.CancelledError:
             pass
         
-    # def clear_all_values(self):
-    #     """Reset values only, no callback."""
-    #     for f in self.filters.values():
-    #         self.values[f.key] = f.default
 
     def clear_all_values(self):
         """Reset values only, no callback."""

@@ -111,30 +111,6 @@ def build_grid(
             }}"""
         }).classes('w-full h-full ag-theme-alpine rounded-lg shadow-md')
 
-        # # ---- gridReady: capture Grid API (columnApi is absent in your build)
-        # grid.on('gridReady', lambda _: grid.run_grid_method("""
-        # g => {
-        #   try {
-        #     window.UT_AG = { api: (g?.api ?? g) };
-        #     console.log('[UT] gridReady via g: api captured', !!window.UT_AG.api);
-        #   } catch (err) { console.error('stash api failed', err); }
-        # }
-        # """))
-
-        # # ---- load patch client (micro-batched optimistic patches)
-        # ui.run_javascript(f"""
-        #   (async () => {{
-        #     try {{
-        #       const mod = await import('/static/js/patch_client.js');
-        #       window.UT = window.UT || {{}};
-        #       window.UT.PC = window.UT.PC || mod.UT.PC;
-        #       window.UT.PC.init('{dataset_id}', {{ debounceMs: 250 }});
-        #       if (window.UT_AG?.api) window.UT.PC.setGridApi(window.UT_AG.api);
-        #     }} catch (err) {{
-        #       console.error('patch_client load failed', err);
-        #     }}
-        #   }})();
-        # """)
 
         # ---- gridReady: capture Grid API AND initialize patch client
         grid.on('gridReady', lambda _: grid.run_grid_method(f"""
@@ -170,21 +146,6 @@ def build_grid(
         """))
 
         # ---- optimistic patches on edit (enqueue to batch client)
-        # js_patch = """
-        # e => {
-        #   const rid = String(e?.data?._rid ?? '');
-        #   const colId = e?.column?.getColId?.() ?? e?.colDef?.colId ?? null;
-        #   const newValue = e?.newValue ?? null;
-        #   if (window.UT?.PC) {
-        #     window.UT.PC.enqueue({
-        #       rid,
-        #       col: colId,
-        #       value: (newValue === '' ? null : Number(newValue))
-        #     });
-        #   }
-        # }
-        # """
-        # grid.on('cellValueChanged', lambda _: None, js_handler=js_patch)
         # ---- optimistic patches on edit (enqueue to batch client)
         js_patch = """
         e => {

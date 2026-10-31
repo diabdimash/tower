@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from typing import List
 
 
-
 @dataclass
 class LadderDims:
     """Dimensions for ladder flowchart."""
@@ -59,4 +58,3 @@ Z1 = LadderDims(
     loop_pad=16, loop_hdr_h=30,
     f_title=11, f_body=9, f_label=8, f_small=7, f_tiny=6
 )
-

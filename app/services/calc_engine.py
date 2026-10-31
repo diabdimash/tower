@@ -3,9 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from typing import Dict, Union, Optional, Callable, Any, List, Tuple
 from math import isfinite
-# from .vba_port import run_all, PSI_PER_FT_WATER, PSI_PER_FT_MUD_PER_PPG, MM_PER_IN
-# OLD:
-# from .vba_port import run_all, PSI_PER_FT_WATER, PSI_PER_FT_MUD_PER_PPG, MM_PER_IN
 
 # NEW:
 from .pipeline_analysis import run_all
@@ -37,7 +34,6 @@ def _grid_min_wall_mm(grid_mm: Optional[GridMatrix], t_nom_mm: float) -> float:
                 continue
             if 0.0 < vf <= hi:
                 m = vf if m is None or vf < m else m
-                # print(f"Found wall thickness {vf} mm in grid, min so far: {m} mm")
     # Match Excel: use the 2-dp rounded minimum for downstream formulas
     return round(m if m is not None else t_nom_mm, 2)
 
@@ -165,7 +161,6 @@ class CalcEngine:
             print(f"DEBUG: Payload is CalcInputs with run_cf_sensitivity = {payload.run_cf_sensitivity}")
             x = payload
         # --- Hydrostatics for KPIs only (do NOT override design collapse). ---
-        # try:
             bottom_internal = float(x.top_internal_pressure_psi) + (float(x.internal_mud_ppg) * PSI_PER_FT_MUD_PER_PPG * float(x.water_depth_ft))
             bottom_external = PSI_PER_FT_WATER * float(x.water_depth_ft)
             differential = bottom_internal - bottom_external
@@ -190,16 +185,6 @@ class CalcEngine:
         setattr(x, 'series_window_points', int(min(series_sizes)))
 
         # Hydrostatics for UI + VM bottom pressure rule for Main Pipe
-        # bottom_internal = (
-        #     float(x.top_internal_pressure_psi)
-        #     + self.psi_per_ft_mud_per_ppg * float(x.internal_mud_ppg) * float(x.water_depth_ft)
-        # )
-        # bottom_external = self.psi_per_ft_water * float(x.water_depth_ft)
-        # differential = bottom_internal - bottom_external
-
-        # if str(x.pipe_type).strip().lower().startswith('main'):
-        #     # x.von_mises_bottom_pressure_psi = float(bottom_internal)
-        #     x.von_mises_bottom_pressure_psi = float(differential)
         # # else: keep user-supplied value or fallback handled in vba_port
 
         # ---- progress wrapper ----
@@ -300,4 +285,3 @@ class CalcEngine:
 
 
 __all__ = ["CalcInputs", "CalcEngine"]
-

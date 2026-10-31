@@ -66,7 +66,6 @@ def test_width_is_clamped_before_the_offset_is_trimmed():
 def test_window_count_and_positions():
     stats = compute_window_stats(grid(100, 8), window_points=30, step_points=15,
                                  start_col_points=10, s_mm=6.0)
-    # range(0, 90 - 30 + 1, 15) -> 0,15,30,45,60 -> 5 windows
     assert stats.window_count == 5
     assert [w.window_num for w in stats.windows] == [1, 2, 3, 4, 5]
     assert stats.windows[0].position_mm == 60.0        # (10 + 0) * 6

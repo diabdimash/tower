@@ -370,10 +370,6 @@ def migration_010_joint_inputs_hash(conn: sqlite3.Connection):
         logger.info("Added column: fatigue_joints.inputs_hash")
 
 # Migration registry: version -> (description, function)
-# MIGRATIONS = {
-#     1: ("Add compression tracking to batch_items", migration_001_compression_tracking),
-#     2: ("Add last_calc_input_hash to sessions", migration_002_last_calc_input_hash),
-# }
 
 MIGRATIONS = {
     1: ("Add compression tracking to batch_items", migration_001_compression_tracking),

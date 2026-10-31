@@ -13,34 +13,6 @@ class CorrosionLMLEngine(AnalysisEngine):
     def analysis_type(self) -> str:
         return 'corrosion_lml'
     
-    # def run(self, dataset_id: str, inputs: Dict[str, Any], 
-    #         grid_data: Any) -> Dict[str, Any]:
-    #     """Run corrosion analysis."""
-    #     # Convert inputs to CalcInputs
-    #     calc_inputs = CalcInputs.from_dict(inputs)
-        
-    #     # Run calculation
-    #     return self.calc_engine.compute(
-    #         calc_inputs,
-    #         grid_data,
-    #         calc_inputs.s_mm,
-    #         calc_inputs.c_factor
-    #     )
-    
-    # def get_summary(self, results: Dict[str, Any]) -> Dict[str, Any]:
-    #     """Extract summary metrics."""
-    #     return {
-    #         'ep_remaining_life': results.get('ep_remaining_life_years'),
-    #         'ip_remaining_life': results.get('ip_remaining_life_years'),
-    #         'cf_bottom_remaining_life': results.get('min_rl_cf_bottom_years'),
-    #         'cf_top_remaining_life': results.get('min_rl_cf_top_years'),
-    #         'min_remaining_life': min(filter(None, [
-    #             results.get('ep_remaining_life_years'),
-    #             results.get('ip_remaining_life_years'),
-    #             results.get('min_rl_cf_bottom_years'),
-    #             results.get('min_rl_cf_top_years')
-    #         ]), default=None)
-    #     }
 
     def run(self, dataset_id: str, inputs: dict, grid_data: list, 
             progress_callback=None, run_analyses=None):

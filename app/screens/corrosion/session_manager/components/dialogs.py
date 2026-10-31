@@ -96,13 +96,6 @@ def confirm_delete_dialog(
                 def do_delete():
                     try:
                         item_id = item.get('id')
-                        # if is_batch:
-                        #     ctx.batch_service.delete_batch_session(item_id)
-                        #     state['batches'] = ctx.batch_service.list_batch_sessions(limit=100) or []
-                        #     state['batch_items'].pop(item_id, None)
-                        # else:
-                        #     ctx.session_service.delete_session(item_id)
-                        #     state['sessions'] = ctx.session_service.get_recent(limit=100) or []
 
                         if is_batch:
                             ctx.batch_service.delete_batch_session(item_id)
@@ -172,8 +165,6 @@ def confirm_delete_batch_item_dialog(
                             state['selected_item'] = None
                             state['selected_type'] = None
                         
-                        # Reload batches
-                        # state['batches'] = ctx.batch_service.list_batch_sessions(limit=100) or []
                         for b in state['batches']:
                             if b.get('id') == batch_id:
                                 b['total_files'] = max(0, b.get('total_files', 1) - 1)

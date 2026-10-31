@@ -22,7 +22,6 @@ APP_NAME = 'Tower'
 ENTRY_POINT = 'app/main.py'
 ICON_FILE = 'assets/icon.ico'
 
-
 def generate_spec(source_dir: Path) -> Path:
     """Generate PyInstaller .spec file for this project."""
     from build.version import Version
@@ -133,11 +132,10 @@ a = Analysis(
             'app', 'app.app_context', 'app.config', 'app.logging_conf',
             'app.styles', 'app.styles.theme', 'app.styles.ag_dynamic_css',
             'app.models', 'app.models.bands',
-            'app.presets', 'app.presets.riser_presets',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'app.services.calc_engine',
-            'app.services.corrosion_calculator', 'app.services.vba_port',
+            'app.services.corrosion_calculator',
             'app.services.core', 'app.services.core.analysis_service',
             'app.services.core.session_service', 'app.services.core.input_service',
             'app.services.core.analysis_registry',
@@ -151,7 +149,6 @@ a = Analysis(
             'app.services.pipeline_analysis.local_analysis',
             'app.services.pipeline_analysis.main',
             'app.services.pipeline_analysis.mode_runners',
-            'app.services.pipeline_analysis.parallel_analysis',
             'app.services.pipeline_analysis.parameter_builders',
             'app.services.pipeline_analysis.debug_utils',
 
@@ -162,9 +159,8 @@ a = Analysis(
             'app.services.batch_service', 'app.services.dataset_store',
             'app.services.window_storage', 'app.services.parallel_calc_executor',
             'app.services.grid_compression', 'app.services.export_service',
-            'app.services.exporters', 'app.services.preset_service',
+            'app.services.preset_service',
             'app.services.cleanliness_cache', 'app.services.sharing_service',
-            'app.services.timing_utils',
 
             # Database
             'app.services.database', 'app.services.database.core',
@@ -173,7 +169,6 @@ a = Analysis(
             # Fatigue - core services (may be Cython .pyd)
             'app.services.fatigue',
             'app.services.fatigue.fatigue_service',
-            'app.services.fatigue.fatigue_engine',
             'app.services.fatigue.fatigue_runner',
             'app.services.fatigue.crack_growth_calculator',
             'app.services.fatigue.types',
@@ -194,26 +189,18 @@ a = Analysis(
             'app.services.fatigue.bs7910.stress_intensity',
             'app.services.fatigue.bs7910.weld_factors',
 
-            # 3D visualization services
-            'app.services.special',
-            'app.services.special.pipe_3d_visualizer',
-            'app.services.special.pipe_pyvista_ssr',
-            'app.services.special.pipe_pyvista_visualizer',
-            'app.services.special.pyvista_ssr_api',
-
             # Shared utilities (may be Cython .pyd)
             'app.utils', 'app.utils.cleanliness',
             'app.utils.grid_parser', 'app.utils.csv_read',
 
             # API routes (mounted dynamically)
             'app.api', 'app.api.routes_datasets', 'app.api.routes_grid',
-            'app.api.routes_calc', 'app.api.routes_batch',
-            'app.api.routes_sessions', 'app.api.ws', 'app.api.schemas',
+            'app.api.routes_calc',
+            'app.api.ws', 'app.api.schemas',
 
             # Corrosion screens (registered dynamically)
             'app.screens', 'app.screens.calc_screen', 'app.screens.grid_screen',
             'app.screens.batch_screen', 'app.screens.dashboard',
-            'app.screens.session_selector',
             'app.screens.corrosion',
             'app.screens.corrosion.session_manager',
             'app.screens.corrosion.session_manager.screen',
@@ -229,7 +216,7 @@ a = Analysis(
             'app.components', 'app.components.command_palette',
             'app.components.grids', 'app.components.grids.ut_grid',
             'app.components.grids.window_grid',
-            'app.components.nav', 'app.components.sharing_ui',
+            'app.components.nav',
 
             # Build/update (runtime access to version)
             'build', 'build.version',

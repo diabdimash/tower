@@ -1,279 +1,3 @@
-# # app/screens/batch/components/bulk_edit.py
-# from nicegui import ui
-# from app.presets.riser_presets import (
-#     get_manufacturers,
-#     get_preset, 
-#     get_pipe_types, 
-#     requires_joint_selection,
-#     get_joint_types,
-#     has_presets
-# )
-
-# class BulkEditPanel:
-#     """Bulk edit panel with auto-populating manufacturer-specific presets."""
-    
-#     def __init__(self, ctx, state, container):
-#         self.ctx = ctx
-#         self.state = state
-#         self.container = container
-#         self.inputs = {}
-#         self.selected_model = None
-#         self.selected_pipe_type = None
-#         self.selected_joint_type = 'Slick'
-
-#     def refresh(self):
-#         """Refresh bulk edit panel with smart pre-population."""
-#         self.container.clear()
-#         if not self.state.selected_items:
-#             self.selected_model = None
-#             self.selected_pipe_type = None
-#             self.selected_joint_type = 'Slick'
-#             return
-        
-#         # Get current values if single file selected
-#         current_values = {}
-#         is_single_edit = len(self.state.selected_items) == 1
-        
-#         if is_single_edit:
-#             # Get the single selected item's current inputs
-#             batch = self.ctx.batch_service.get_batch_session(self.state.batch_id)
-#             item_id = list(self.state.selected_items)[0]
-#             item = next((i for i in batch['items'] if i['id'] == item_id), None)
-            
-#             if item and item.get('preset_name'):
-#                 preset = self.ctx.batch_service.get_preset(
-#                     self.state.batch_id, 
-#                     item['preset_name']
-#                 )
-#                 if preset:
-#                     current_values = preset
-#                     # Set configuration from preset
-#                     self.selected_model = preset.get('config_base_model')
-#                     self.selected_pipe_type = preset.get('config_base_pipe')
-#                     self.selected_joint_type = preset.get('config_base_joint', 'Slick')
-#         else:
-#             # Multiple files - reset selections
-#             self.selected_model = None
-#             self.selected_pipe_type = None
-#             self.selected_joint_type = 'Slick'
-
-#         def num(key, label, suffix=None, step=None, min_val=None):
-#             """Create number input with optional pre-population."""
-#             value = current_values.get(key) if is_single_edit else None
-#             c = ui.number(
-#                 label, 
-#                 value=value,
-#                 suffix=suffix, 
-#                 step=step,
-#                 min=min_val,
-#                 placeholder='-' if not is_single_edit else None
-#             ).props('outlined dense').classes('w-full')
-#             self.inputs[key] = c
-#             return c
-
-#         def sel(key, options, label, value=None):
-#             """Create select input with optional pre-population."""
-#             default_value = current_values.get(key) if is_single_edit else value
-#             c = ui.select(
-#                 options, 
-#                 label=label, 
-#                 value=default_value,
-#                 clearable=True
-#             ).props('outlined dense').classes('w-full')
-#             self.inputs[key] = c
-#             return c
-
-#         with self.container:
-#             with ui.card().classes('w-full animate-in fade-in duration-300'):
-#                 # Header
-#                 with ui.element('div').classes('w-full p-4 bg-blue-50 border-b-2 border-blue-200'):
-#                     with ui.row().classes('w-full items-center justify-between'):
-#                         if is_single_edit:
-#                             filename = item.get('filename', 'Unknown') if item else 'Unknown'
-#                             ui.label(f'Edit Configuration - {filename}')\
-#                                 .classes('text-lg font-semibold')
-#                         else:
-#                             ui.label(f'Bulk Edit - {len(self.state.selected_items)} files selected')\
-#                                 .classes('text-lg font-semibold')
-                        
-#                         def close_panel():
-#                             self.state.selected_items.clear()
-#                             if hasattr(self.state, 'refresh_callback'):
-#                                 self.state.refresh_callback()
-
-#                         ui.button(icon='close', on_click=close_panel)\
-#                             .props('flat round dense')
-
-#                 # Preset Selection Section
-#                 with ui.element('div').classes('w-full px-6 py-4 bg-gradient-to-r from-indigo-50 to-blue-50 border-b'):
-#                     ui.label('Configuration Presets').classes('text-sm font-semibold text-indigo-700 mb-3')
-                    
-#                     with ui.row().classes('gap-4 items-end'):
-#                         # Manufacturer/Model selection
-#                         model_select = ui.select(
-#                             get_manufacturers(),
-#                             label='Riser Model',
-#                             value=self.selected_model,
-#                             clearable=True,
-#                             on_change=lambda e: self.on_model_change(e.value)
-#                         ).props('outlined dense').classes('w-48')
-                        
-#                         # Pipe type selection
-#                         pipe_options = get_pipe_types(self.selected_model) if self.selected_model else get_pipe_types()
-#                         pipe_type_select = ui.select(
-#                             pipe_options,
-#                             label='Pipe Type',
-#                             value=self.selected_pipe_type,
-#                             clearable=True,
-#                             on_change=lambda e: self.on_pipe_type_change(e.value)
-#                         ).props('outlined dense').classes('w-48')
-#                         pipe_type_select.visible = bool(self.selected_model)
-                        
-#                         # Joint type container
-#                         joint_container = ui.element('div').classes('w-32')
-                        
-#                         # Status indicator
-#                         status_label = ui.label('').classes('text-sm text-gray-600 italic')
-                        
-#                         # Store references
-#                         self.model_select = model_select
-#                         self.pipe_type_select = pipe_type_select
-#                         self.joint_container = joint_container
-#                         self.status_label = status_label
-                        
-#                         # Setup joint selector if needed
-#                         self.setup_joint_selector()
-                        
-#                         # Show current config if single edit
-#                         if is_single_edit and current_values.get('config_display'):
-#                             status_label.set_text(f"Current: {current_values['config_display']}")
-
-#                 # Main content area - ALL SECTIONS VISIBLE
-#                 with ui.element('div').classes('w-full p-6 overflow-auto').style('max-height: 65vh'):
-#                     # Row 1: Geometry
-#                     with ui.element('div').classes('mb-6'):
-#                         ui.label('GEOMETRY & MATERIALS').classes('text-xs font-bold text-gray-500 tracking-wide mb-3')
-#                         with ui.row().classes('gap-4 flex-wrap'):
-#                             # Pipe Dimensions
-#                             with ui.card().classes('p-4 flex-1 min-w-[280px]'):
-#                                 ui.label('Pipe Dimensions').classes('font-medium text-gray-700 mb-3')
-#                                 with ui.grid(columns=2).classes('gap-3'):
-#                                     sel('pipe_type', 
-#                                         ['Main Tube', 'Choke/Kill Line', 'Booster Line'],
-#                                         'Pipe Type').classes('col-span-2')
-#                                     num('external_diameter_in', 'External Ø', 'in', 0.125, 0)
-#                                     num('internal_diameter_in', 'Internal Ø', 'in', 0.125, 0)
-#                                     num('nominal_wall_in', 'Nominal Wall', 'in', 0.0625, 0)
-#                                     num('yield_capacity_psi', 'Yield', 'psi', 1000, 0)
-                            
-#                             # Corrosion Parameters
-#                             with ui.card().classes('p-4 flex-1 min-w-[280px]'):
-#                                 ui.label('Corrosion Parameters').classes('font-medium text-gray-700 mb-3')
-#                                 with ui.grid(columns=2).classes('gap-3'):
-#                                     num('corrosion_rate_lml_mm_per_yr', 'Corr. Rate', 'mm/yr', 0.001, 0)
-#                                     num('years_service', 'Years Service', 'yr', 0.5, 0)
-#                                     num('s_mm', 'Axial Spacing', 'mm', 0.5, 0)
-#                                     num('start_column', 'Start Column', '', 1, 1)
-
-#                     ui.separator()
-
-#                     # Row 2: Loads
-#                     with ui.element('div').classes('mb-6 mt-6'):
-#                         ui.label('DESIGN LOADS').classes('text-xs font-bold text-gray-500 tracking-wide mb-3')
-#                         with ui.row().classes('gap-4 flex-wrap'):
-#                             # Collapse Location
-#                             with ui.card().classes('p-4 flex-1 min-w-[240px]'):
-#                                 ui.label('Collapse Location').classes('font-medium text-gray-700 mb-3')
-#                                 with ui.column().classes('gap-3'):
-#                                     num('axial_tension_kips', 'Axial Tension', 'kips', 10, 0)
-#                                     num('bending_my_ft_kips', 'Bending M(y)', 'ft-kips', 10, 0)
-#                                     num('collapse_pressure_psi', 'Collapse Press.', 'psi', 50, 0)
-                            
-#                             # Top Location
-#                             with ui.card().classes('p-4 flex-1 min-w-[240px]'):
-#                                 ui.label('Top (von Mises)').classes('font-medium text-gray-700 mb-3')
-#                                 with ui.column().classes('gap-3'):
-#                                     num('von_mises_top_tension_kips', 'Tension', 'kips', 10, 0)
-#                                     num('von_mises_top_bending_ft_kips', 'Bending', 'ft-kips', 10, 0)
-#                                     num('top_internal_pressure_psi', 'Int. Press.', 'psi', 50, 0)
-                            
-#                             # Bottom Location
-#                             with ui.card().classes('p-4 flex-1 min-w-[240px]'):
-#                                 ui.label('Bottom (von Mises)').classes('font-medium text-gray-700 mb-3')
-#                                 with ui.column().classes('gap-3'):
-#                                     num('von_mises_bottom_tension_kips', 'Tension', 'kips', 10, 0)
-#                                     num('von_mises_bottom_bending_ft_kips', 'Bending', 'ft-kips', 10, 0)
-#                                     num('von_mises_bottom_pressure_psi', 'Int. Press.', 'psi', 50, 0)
-
-#                             # Hydrostatics
-#                             with ui.card().classes('p-4 flex-1 min-w-[240px]'):
-#                                 ui.label('Hydrostatics').classes('font-medium text-gray-700 mb-3')
-#                                 with ui.column().classes('gap-3'):
-#                                     num('internal_mud_ppg', 'Mud Weight', 'ppg', 0.1, 0)
-#                                     num('water_depth_ft', 'Water Depth', 'ft', 10, 0)
-#                                     num('rsfa', 'RSFa', '', 0.1, 0)
-
-#                     ui.separator()
-
-#                     # Row 3: Analysis Settings
-#                     with ui.element('div').classes('mt-6'):
-#                         ui.label('ANALYSIS SETTINGS').classes('text-xs font-bold text-gray-500 tracking-wide mb-3')
-#                         with ui.row().classes('gap-4 flex-wrap'):
-#                             # Analysis Selection
-#                             with ui.card().classes('p-4 flex-1 min-w-[280px]'):
-#                                 ui.label('Run Analyses').classes('font-medium text-gray-700 mb-3')
-#                                 with ui.grid(columns=2).classes('gap-2'):
-#                                     self.inputs['run_collapse'] = ui.checkbox(
-#                                         'Collapse', 
-#                                         value=current_values.get('run_collapse', True) if is_single_edit else True
-#                                     )
-#                                     self.inputs['run_burst'] = ui.checkbox(
-#                                         'Burst',
-#                                         value=current_values.get('run_burst', True) if is_single_edit else True
-#                                     )
-#                                     self.inputs['run_cf_bottom'] = ui.checkbox(
-#                                         'CF Bottom',
-#                                         value=current_values.get('run_cf_bottom', True) if is_single_edit else True
-#                                     )
-#                                     self.inputs['run_cf_top'] = ui.checkbox(
-#                                         'CF Top',
-#                                         value=current_values.get('run_cf_top', True) if is_single_edit else True
-#                                     )
-#                                     ui.separator().classes('col-span-2 my-1')
-#                                     self.inputs['run_cf_sensitivity'] = ui.checkbox(
-#                                         'Sensitivity Analysis',
-#                                         value=current_values.get('run_cf_sensitivity', False) if is_single_edit else False
-#                                     ).classes('text-orange-600 col-span-2')
-
-#                             # Analysis Mode
-#                             with ui.card().classes('p-4 flex-1 min-w-[280px]'):
-#                                 ui.label('Analysis Mode').classes('font-medium text-gray-700 mb-3')
-#                                 mode_value = 'Global' if current_values.get('analysis_mode') == 'global' else 'Local' if is_single_edit else 'Global'
-#                                 self.inputs['mode'] = sel('mode', ['Global', 'Local'], 'Mode', mode_value)
-#                                 ui.label('Affects window processing method').classes('text-xs text-gray-500 mt-2')
-
-#                 # Footer
-#                 with ui.element('div').classes('w-full px-6 py-4 border-t bg-gray-50'):
-#                     with ui.row().classes('w-full items-center justify-between'):
-#                         with ui.row().classes('gap-2 items-center'):
-#                             if not is_single_edit:
-#                                 ui.icon('info').classes('text-gray-500')
-#                                 ui.label('Only non-empty fields will be updated')\
-#                                     .classes('text-sm text-gray-600')
-                        
-#                         with ui.row().classes('gap-2'):
-#                             if is_single_edit:
-#                                 ui.button('Reset to Default', on_click=self.reset_fields).props('flat')
-                            
-#                             ui.button('Cancel', on_click=close_panel).props('flat')
-                            
-#                             btn_text = 'Apply Changes' if is_single_edit else f'Apply to {len(self.state.selected_items)} Files'
-#                             ui.button(
-#                                 btn_text,
-#                                 icon='save',
-#                                 on_click=self.apply_changes
-#                             ).props('unelevated').classes('bg-indigo-600')
-
 # app/screens/batch/components/bulk_edit.py
 from nicegui import ui
 from app.screens.components.preset_manager import show_preset_manager
@@ -292,35 +16,6 @@ class BulkEditPanel:
         self.selected_joint_type = 'Slick'
         self._last_mode = None
         self._count_label = None
-
-    # def refresh(self):
-    #     """Refresh bulk edit panel with smart pre-population."""
-    #     self.container.clear()
-    #     if not self.state.selected_items:
-    #         return
-        
-    #     # Get current values if single file selected
-    #     current_values = {}
-    #     is_single_edit = len(self.state.selected_items) == 1
-        
-     
-    #     if is_single_edit:
-    #         batch = self.ctx.batch_service.get_batch_session(self.state.batch_id)
-    #         item_id = list(self.state.selected_items)[0]
-    #         item = next((i for i in batch['items'] if i['id'] == item_id), None)
-            
-    #         if item:
-    #             current_values = self.ctx.batch_service.get_item_inputs(
-    #                 self.state.batch_id, 
-    #                 item_id
-    #             )
-    #             self.selected_model = current_values.get('config_base_model')
-    #             self.selected_pipe_type = current_values.get('config_base_pipe')
-    #             self.selected_joint_type = current_values.get('config_base_joint', 'Slick')
-    #     else:
-    #         self.selected_model = None
-    #         self.selected_pipe_type = None
-    #         self.selected_joint_type = 'Slick'
 
 
     def refresh(self):
@@ -370,7 +65,6 @@ class BulkEditPanel:
 
         def num(key, label, suffix=None, step=None, min_val=None, table_field=False):
             """Create number input with consistent width."""
-            # value = current_values.get(key) if is_single_edit else None
             value = None
             if is_single_edit:
                 raw_value = current_values.get(key)
@@ -421,7 +115,6 @@ class BulkEditPanel:
                 self.state.refresh_callback()
 
      
-
         with self.container:
             # Card - clean bordered style matching toolbar/stats
             with ui.element('div').classes(
@@ -441,9 +134,6 @@ class BulkEditPanel:
                                     filename = item.get('filename', 'Unknown') if item else 'Unknown'
                                     ui.label('Edit Configuration').classes('text-base font-semibold text-slate-800')
                                     ui.label(filename).classes('text-sm text-slate-500')
-                                # else:
-                                #     ui.label('Bulk Edit').classes('text-base font-semibold text-slate-800')
-                                #     ui.label(f'{len(self.state.selected_items)} files selected').classes('text-sm text-slate-500')
 
                                 else:
                                     ui.label('Bulk Edit').classes('text-base font-semibold text-slate-800')
@@ -573,12 +263,6 @@ class BulkEditPanel:
                                             with ui.element('div').style('width: 120px'):
                                                 num('von_mises_bottom_bending_ft_kips', '', 'ft-kips', 10, 0, table_field=True).style('width: 120px !important')
                                         
-                                        # with ui.row().classes('px-2 py-2 border-t items-center gap-2'):
-                                        #     ui.label('Int. Press.').classes('text-sm text-gray-700').style('width: 80px')
-                                        #     with ui.element('div').style('width: 120px'):
-                                        #         num('top_internal_pressure_psi', '', 'psi', 50, 0, table_field=True).style('width: 120px !important')
-                                        #     with ui.element('div').style('width: 120px'):
-                                        #         num('von_mises_bottom_pressure_psi', '', 'psi', 50, 0, table_field=True).style('width: 120px !important')
                                         with ui.row().classes('px-2 py-2 border-t items-center gap-2'):
                                             ui.label('Int. Press.').classes('text-sm text-gray-700').style('width: 80px')
                                             with ui.element('div').style('width: 120px'):
@@ -629,14 +313,6 @@ class BulkEditPanel:
                             num('internal_mud_ppg', 'Mud', 'ppg', 0.1, 0)
                             num('water_depth_ft', 'Depth', 'ft', 10, 0)
                             num('rsfa', 'RSFa', '', 0.1, 0)
-                        # with ui.element('div').style('display: none'):
-                        #     num('yield_capacity_psi', 'Yield', 'psi', 1000, 0)
-                        #     num('allowable_stress_psi', 'Allowable', 'psi', 1000, 0)
-                        #     num('weld_efficiency_ec', 'Weld Eff', '', 0.01, 0)
-                        #     num('internal_mud_ppg', 'Mud', 'ppg', 0.1, 0)
-                        #     num('water_depth_ft', 'Depth', 'ft', 10, 0)
-                        #     num('top_internal_pressure_psi', 'Top Int Press', 'psi', 50, 0)
-                        #     num('rsfa', 'RSFa', '', 0.1, 0)
 
                 # Footer - cleaner style
                 with ui.element('div').classes('w-full border-t border-slate-100 px-6 py-4'):
@@ -717,10 +393,6 @@ class BulkEditPanel:
         self.joint_container.clear()
         
         # Check if current pipe type requires joint selection
-        # if self.selected_pipe_type and requires_joint_selection(self.selected_pipe_type):
-        #     with self.joint_container:
-        #         self.joint_select = ui.select(
-        #             get_joint_types(),
         if self.selected_pipe_type and self.ctx.preset_service.requires_joint_selection(self.selected_pipe_type):
             with self.joint_container:
                 self.joint_select = ui.select(
@@ -884,7 +556,6 @@ class BulkEditPanel:
         self.status_label.set_text('Fields reset')
 
 
-    
     def apply_changes(self):
         """Apply bulk changes to selected items."""
         updates = {}
@@ -902,8 +573,6 @@ class BulkEditPanel:
         
         if self.selected_model and self.selected_pipe_type:
             # ✅ Check if values differ from original preset
-            # joint_type = self.selected_joint_type if self.selected_pipe_type == 'Main Tube' else None
-            # original_preset = get_preset(self.selected_model, self.selected_pipe_type, joint_type)
 
             joint_type = self.selected_joint_type if self.selected_pipe_type == 'Main Tube' else None
 
@@ -943,7 +612,6 @@ class BulkEditPanel:
             updates['config_display'] = config_display
         
     
-
         batch = self.ctx.batch_service.get_batch_session(self.state.batch_id)
         modified_count = 0
         
@@ -994,5 +662,3 @@ class BulkEditPanel:
         
         if hasattr(self.state, 'refresh_callback'):
             self.state.refresh_callback()
-
-

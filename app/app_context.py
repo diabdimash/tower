@@ -1,63 +1,3 @@
-# # app/app_context.py
-# from dataclasses import dataclass
-# from pathlib import Path
-# from app.services.database import DatabaseCore
-# from app.services.core.analysis_registry import AnalysisRegistry
-# from app.services.core.analysis_service import AnalysisService
-# from app.services.core.session_service import SessionService
-# from app.services.core.input_service import InputService  # Add this
-# from app.services.dataset_store import DatasetStore
-# from app.services.parallel_calc_executor import ParallelCalcExecutor  # Add this
-# from app.services.calc_engine import CalcEngine  # Keep for legacy
-# from app.analyses.corrosion_lml import CorrosionLMLEngine
-
-# @dataclass
-# class AppContext:
-#     # Core services
-#     db: DatabaseCore
-#     registry: AnalysisRegistry
-#     analysis_service: AnalysisService  # Changed from 'analysis' to match our code
-#     session_service: SessionService    # Changed from 'sessions' to match our code
-#     input_service: InputService        # Added
-#     datasets: DatasetStore
-#     parallel_executor: ParallelCalcExecutor  # Added
-    
-#     # Legacy (keep temporarily for backward compatibility)
-#     calc: CalcEngine
-
-# def build_context(data_root: Path):
-#     # Initialize database
-#     db = DatabaseCore(data_root / 'metadata.db')
-    
-#     # Initialize registry and register engines
-#     registry = AnalysisRegistry()
-#     registry.register(CorrosionLMLEngine())
-#     # Future: registry.register(FatigueEngine())
-#     # Future: registry.register(StressEngine())
-    
-#     # Initialize services
-#     analysis_service = AnalysisService(db, registry, data_root)
-#     session_service = SessionService(db)
-#     input_service = InputService(db)
-#     datasets = DatasetStore(root=data_root, db=db)
-#     parallel_executor = ParallelCalcExecutor()
-    
-#     # Legacy
-#     calc = CalcEngine()
-    
-#     return AppContext(
-#         db=db,
-#         registry=registry,
-#         analysis_service=analysis_service,
-#         session_service=session_service,
-#         input_service=input_service,
-#         datasets=datasets,
-#         parallel_executor=parallel_executor,
-#         calc=calc
-#     )
-
-
-
 # app/app_context.py
 from dataclasses import dataclass
 from pathlib import Path
@@ -137,14 +77,6 @@ def build_context(data_root: Path) -> AppContext:
     # Initialize analysis registry and register engines
     registry = AnalysisRegistry()
     registry.register(CorrosionLMLEngine())
-    # Register fatigue engine
-    # histogram_path = data_root / 'histograms'  # Or configure as needed
-    # fatigue_engine = FatigueEngine(histogram_base_path=histogram_path)
-    # registry.register(fatigue_engine)
-
-    # Future engines can be registered here:
-    # registry.register(FatigueEngine())
-    # registry.register(StressEngine())
     
     # Initialize analysis service with all dependencies
     analysis_service = AnalysisService(
@@ -177,7 +109,6 @@ def build_context(data_root: Path) -> AppContext:
     cleanliness_cache = CleanlinessCache(datasets)
 
     
-
     return AppContext(
         db=db,
         datasets=datasets,

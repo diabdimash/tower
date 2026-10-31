@@ -124,13 +124,6 @@ class FatigueRunner:
             control=session.get_analysis_control(),
         )
     
-    # def _get_paris_law(self, session: 'FatigueSession') -> ParisLawParams:
-    #     """Get Paris law parameters from session environment settings."""
-    #     return ParisLawParams.from_environment(
-    #         environment=Environment.from_string(session.environment),
-    #         in_weld=session.in_weld,
-    #         cathodic=CathodicProtection.from_string(session.cathodic_protection),
-    #     )
     def _get_paris_law(self, session: 'FatigueSession') -> ParisLawParams:
         """Get Paris law parameters from session (custom or derived)."""
         return session.get_paris_law()

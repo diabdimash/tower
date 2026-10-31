@@ -83,11 +83,6 @@ PRESET_COMPARABLE_FIELDS = [
     'environment',
     'in_weld',
     'cathodic_protection',
-    # 'water_depth_ft',
-    
-    # -------------------------------------------------------------------------
-    # Paris Law (custom values - NULL means derive from environment)
-    # -------------------------------------------------------------------------
     'paris_C1',
     'paris_m1',
     'paris_C2',
@@ -117,10 +112,6 @@ PRESET_COMPARABLE_FIELDS = [
     'n_increments',
     'bs7910_version',
     
-    # -------------------------------------------------------------------------
-    # Histogram
-    # -------------------------------------------------------------------------
-    # 'histogram_dataset_id',
 ]
 
 # Fields that are per-session and NOT part of preset comparison

@@ -1,4 +1,3 @@
-
 # app/screens/fatigue/shared/types.py
 """
 Fatigue module type definitions.
@@ -167,7 +166,6 @@ class Zone(Enum):
         raise ValueError(f"Invalid zone: {value}. Must be A-E or 1-5.")
 
 
-
 class Environment(Enum):
     """Environment for Paris law selection."""
     AIR = 'AIR'
@@ -299,8 +297,6 @@ class BS7910Version(Enum):
     def option(self) -> int:
         """MATLAB kLimit option number."""
         return 1 if self == BS7910Version.V2015 else 2
-
-
 
 
 class FailureMode(Enum):
@@ -585,9 +581,6 @@ class ParisLawParams:
     
     is_custom: bool = False
 
-    # @property
-    # def is_two_stage(self) -> bool:
-    #     return self.C2 is not None and self.m2 is not None and self.delta_K_transition is not None
 
     @property
     def is_two_stage(self) -> bool:
@@ -709,7 +702,6 @@ class ParisLawParams:
         env = environment.value
         cath = cathodic.value
         
-        # Default: MARINE + YES + -850
         params = cls(
             C1=2.1e-17, m1=5.10,
             C2=1.29e-11, m2=2.88,
@@ -1017,24 +1009,6 @@ class FatigueHistogram:
         load_array[:, 2] = self.cycle_counts            # N = cycles
         return load_array
     
-    # def to_dict(self) -> dict:
-    #     return {
-    #         'stress_ranges_mpa': self.stress_ranges_mpa.tolist(),
-    #         'cycle_counts': self.cycle_counts.tolist(),
-    #         'water_depth_ft': self.water_depth_ft,
-    #         'zone': self.zone.value,
-    #         'total_cycles': self.total_cycles,
-    #         'num_bins': self.num_bins
-    #     }
-    
-    # @classmethod
-    # def from_dict(cls, data: dict) -> 'FatigueHistogram':
-    #     return cls(
-    #         stress_ranges_mpa=np.array(data['stress_ranges_mpa']),
-    #         cycle_counts=np.array(data['cycle_counts']),
-    #         water_depth_ft=data['water_depth_ft'],
-    #         zone=Zone(data['zone'])
-    #     )
     def to_dict(self) -> dict:
         result = {
             'stress_ranges_mpa': self.stress_ranges_mpa.tolist(),
@@ -1507,13 +1481,6 @@ class FatigueSessionConfig:
             return self.scf_pipe_pipe
         return self.scf_pipe_flange
     
-    # def get_paris_law(self) -> ParisLawParams:
-    #     """Get Paris law parameters from environment settings."""
-    #     return ParisLawParams.from_environment(
-    #         self.environment,
-    #         self.in_weld,
-    #         self.cathodic_protection
-    #     )
     def get_paris_law(self) -> ParisLawParams:
         """
         Get Paris law parameters, checking for custom values first.
@@ -1880,13 +1847,11 @@ def compute_inputs_hash(config: 'FatigueSessionConfig', joint: 'JointDefinition'
         'od': config.geometry.outer_diameter_mm,
         'wt': config.geometry.wall_thickness_mm,
         
-        # Material (pipe-pipe)
         'pp_yield': config.material_pipe_pipe.yield_strength_mpa,
         'pp_uts': config.material_pipe_pipe.ultimate_strength_mpa,
         'pp_e': config.material_pipe_pipe.elastic_modulus_mpa,
         'pp_ctod': config.material_pipe_pipe.ctod_mm,
         
-        # Material (pipe-flange)  
         'pf_yield': config.material_pipe_flange.yield_strength_mpa,
         'pf_uts': config.material_pipe_flange.ultimate_strength_mpa,
         

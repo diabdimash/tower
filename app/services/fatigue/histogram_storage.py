@@ -33,7 +33,6 @@ class HistogramStorage:
         """
         if base_path is None:
             # Default to data/fatigue/sessions relative to project root
-            # base_path = Path('data/fatigue/sessions')
             if getattr(sys, 'frozen', False):
                 base_path = Path(os.environ.get('LOCALAPPDATA', '')) / 'Tower' / 'fatigue' / 'sessions'
             else:
@@ -248,8 +247,6 @@ class HistogramStorage:
             return None
         
         return FatigueHistogram(
-            # stress_ranges=data['stress_ranges'],
-            # cycles=data['cycles']
             stress_ranges_mpa=data['stress_ranges'],
             cycle_counts=data['cycles'],
             water_depth_ft=data.get('meta', {}).get('water_depth_ft', 0.0),

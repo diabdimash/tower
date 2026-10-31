@@ -1,71 +1,3 @@
-# # app/screens/fatigue/batch/components/progress_panel.py
-# """Progress panel component."""
-
-# from nicegui import ui
-# from typing import TYPE_CHECKING
-
-# if TYPE_CHECKING:
-#     from ..state import FatigueBatchState
-#     from ..handlers import FatigueBatchHandlers
-
-
-# class ProgressPanel:
-#     """Progress display during batch execution."""
-    
-#     def __init__(self, state: 'FatigueBatchState', handlers: 'FatigueBatchHandlers'):
-#         self.state = state
-#         self.handlers = handlers
-#         self._progress_bar = None
-#         self._label = None
-#         self._current_label = None
-#         self._container = None
-#         self._build()
-    
-#     def _build(self):
-#         self._container = ui.column().classes('w-full')
-#         self._rebuild()
-    
-#     def _rebuild(self):
-#         self._container.clear()
-        
-#         with self._container:
-#             if not self.state.is_running:
-#                 return
-            
-#             with ui.card().classes('w-full'):
-#                 ui.label('Batch Progress').classes('font-bold')
-                
-#                 self._progress_bar = ui.linear_progress(
-#                     value=self.state.progress_percent,
-#                     show_value=False
-#                 ).classes('w-full')
-                
-#                 with ui.row().classes('w-full justify-between'):
-#                     self._label = ui.label(
-#                         f'{self.state.progress_current} / {self.state.progress_total}'
-#                     ).classes('text-sm')
-                    
-#                     self._current_label = ui.label(
-#                         f'Processing: {self.state.current_joint_id or "..."}'
-#                     ).classes('text-sm text-grey')
-                
-#                 ui.button('Cancel', icon='stop',
-#                          on_click=self.handlers.on_cancel_batch).props('flat color=red')
-    
-#     def update(self):
-#         if self._progress_bar:
-#             self._progress_bar.set_value(self.state.progress_percent)
-#         if self._label:
-#             self._label.set_text(f'{self.state.progress_current} / {self.state.progress_total}')
-#         if self._current_label:
-#             self._current_label.set_text(f'Processing: {self.state.current_joint_id or "..."}')
-    
-#     def refresh(self):
-#         self._rebuild()
-
-
-
-
 # app/screens/fatigue/batch/components/progress_panel.py
 """Progress panel for batch execution."""
 
@@ -103,9 +35,6 @@ class ProgressPanel:
         self._container.classes(remove='hidden')
         
         with self._container:
-            # if not self.state.is_running:
-            #     # Show nothing when not running
-            #     return
             
             with ui.card().classes('w-full mb-2').props('flat bordered'):
                 with ui.row().classes('w-full items-center justify-between'):

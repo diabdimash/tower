@@ -13,7 +13,6 @@
 
 app/services/calc_engine.py
 app/services/corrosion_calculator.py
-app/services/vba_port.py
 app/analyses/corrosion_lml.py
 
 # ===========================================================================
@@ -27,7 +26,6 @@ app/services/pipeline_analysis/grid_operations.py
 app/services/pipeline_analysis/local_analysis.py
 app/services/pipeline_analysis/main.py
 app/services/pipeline_analysis/mode_runners.py
-app/services/pipeline_analysis/parallel_analysis.py
 app/services/pipeline_analysis/parameter_builders.py
 
 # ===========================================================================
@@ -35,7 +33,6 @@ app/services/pipeline_analysis/parameter_builders.py
 # ===========================================================================
 
 app/services/fatigue/fatigue_service.py
-app/services/fatigue/fatigue_engine.py
 app/services/fatigue/fatigue_runner.py
 app/services/fatigue/crack_growth_calculator.py
 app/services/fatigue/types.py
@@ -78,7 +75,6 @@ app/services/window_stats.py
 app/services/parallel_calc_executor.py
 app/services/grid_compression.py
 app/services/export_service.py
-app/services/exporters.py
 app/services/preset_service.py
 app/services/cleanliness_cache.py
 app/services/sharing_service.py
@@ -87,10 +83,6 @@ app/services/sharing_service.py
 # 3D VISUALIZATION SERVICES
 # ===========================================================================
 
-app/services/special/pipe_3d_visualizer.py
-app/services/special/pipe_pyvista_ssr.py
-app/services/special/pipe_pyvista_visualizer.py
-app/services/special/pyvista_ssr_api.py
 
 # ===========================================================================
 # SHARED UTILITIES

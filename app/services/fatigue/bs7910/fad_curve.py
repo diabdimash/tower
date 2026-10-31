@@ -36,7 +36,6 @@ class FADCalculator:
         self.E = self.material.elastic_modulus_mpa
         
         # Lr_max: plastic collapse limit (same for both versions)
-        # MATLAB: Lrmax = (Yield + Ultimate) / 2 / Yield
         self.Lr_max = (self.Y + self.U) / 2 / self.Y
         
         # Version-specific parameters
@@ -122,48 +121,6 @@ class FADCalculator:
         else:
             return self._calculate_2005(n_points)
     
-    # def _calculate_2015(self, n_points: int = 100) -> FADCurve:
-    #     """
-    #     Calculate BS7910:2015 Option 1 FAD curve.
-        
-    #     MATLAB structure:
-    #         lr1 = linspace(0,1,10)       - Region 1
-    #         lr2 = linspace(1,Lrmax,10)   - Region 2 (excluding endpoints)
-    #         lr3 = linspace(Lrmax,1.05*Lrmax,2)  - Beyond cutoff
-    #     """
-    #     Lr_values = []
-    #     Kr_values = []
-        
-    #     # Region 1: Lr from 0 to 1
-    #     n_region1 = int(n_points * 0.5)
-    #     for i in range(n_region1):
-    #         Lr = i / (n_region1 - 1) if n_region1 > 1 else 0
-    #         Lr_values.append(Lr)
-    #         Kr_values.append(self._calculate_f_2015(Lr))
-        
-    #     # Region 2: Lr from 1 to Lr_max (excluding 1.0 already added)
-    #     n_region2 = int(n_points * 0.4)
-    #     for i in range(1, n_region2 + 1):
-    #         Lr = 1.0 + i * (self.Lr_max - 1.0) / n_region2
-    #         if Lr < self.Lr_max:
-    #             Lr_values.append(Lr)
-    #             exponent = (self.N - 1) / (2 * self.N) if self.N > 0 else 0
-    #             Kr = self._f1 * (Lr ** exponent) if self.N > 0 else self._f1
-    #             Kr_values.append(Kr)
-        
-    #     # Region 3: At and beyond Lr_max (zeros)
-    #     Lr_values.append(self.Lr_max)
-    #     Kr_values.append(0.0)
-    #     Lr_values.append(1.05 * self.Lr_max)
-    #     Kr_values.append(0.0)
-        
-    #     return FADCurve(
-    #         Lr_values=np.array(Lr_values),
-    #         Kr_values=np.array(Kr_values),
-    #         Lr_max=self.Lr_max,
-    #         Y1=self._f1,
-    #         version=self.version
-    #     )
 
     def _calculate_2015(self, n_points: int = 100) -> FADCurve:
         """
@@ -205,11 +162,9 @@ class FADCalculator:
         
         MATLAB: lr = linspace(0, Lrmax, 100)
         """
-        # MATLAB: lr = linspace(0, Lrmax, 100)
         Lr_values = np.linspace(0, self.Lr_max, n_points)
         Kr_values = np.array([self._calculate_f_2005(Lr) for Lr in Lr_values])
         
-        # MATLAB: Kr(end) = 0
         Kr_values[-1] = 0.0
         
         return FADCurve(
@@ -220,18 +175,6 @@ class FADCalculator:
             version=self.version
         )
     
-    # def is_point_safe(self, Lr: float, Kr: float) -> bool:
-    #     """
-    #     Check if a point (Lr, Kr) is inside the safe region.
-    #     """
-    #     if Lr < 0 or Kr < 0:
-    #         return False
-        
-    #     if Lr >= self.Lr_max:
-    #         return False
-        
-    #     Kr_limit = self.evaluate_kr_limit(Lr)
-    #     return Kr <= Kr_limit
 
     def is_point_safe(self, Lr: float, Kr: float) -> bool:
         """

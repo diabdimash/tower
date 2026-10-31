@@ -100,7 +100,6 @@ def d1d(
     SsPm = 6 * e / (B1 * (1 - nu**2)) * (1 / (1 + (B2/B1)**1.5))
     
     # MATLAB line 24-25: ...but NOT USED! km is hardcoded
-    # km = 1 + SsPm  <-- This line is COMMENTED OUT in MATLAB
     km = 1.1  # from 2H report
     
     condition = 'OK-d1d'

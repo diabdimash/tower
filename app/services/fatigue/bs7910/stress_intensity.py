@@ -140,10 +140,6 @@ def _m734_external(
     # =======================================================================
     M = 1.0
     
-    # =======================================================================
-    # FINITE WIDTH CORRECTION fw
-    # MATLAB: fw = ( sec( (pi()*c/W)*(a/B)^0.5 ) )^0.5
-    # =======================================================================
     arg = (math.pi * c / W) * math.sqrt(a_over_B)
     if arg < math.pi / 2 * 0.95:
         fw = math.sqrt(1.0 / math.cos(arg))
@@ -219,11 +215,6 @@ def _m734_external(
         # Shape factor PHI (MATLAB line 98)
         Phi = math.sqrt(1 + 1.464 * 0.5 ** 1.65)
     
-    # =======================================================================
-    # MEMBRANE FACTORS Mm (MATLAB lines 100-101)
-    # Mmd = ( M1 + M2*(a/B)^2 + M3*(a/B)^4 ) * g(1) * fphi(1) / PHI  (90°)
-    # Mms = ( M1 + M2*(a/B)^2 + M3*(a/B)^4 ) * g(2) * fphi(2) / PHI  (0°)
-    # =======================================================================
     base = M1 + M2 * a_over_B**2 + M3 * a_over_B**4
     Mm90 = base * g_90 * fphi_90 / Phi
     Mm0 = base * g_0 * fphi_0 / Phi
@@ -258,12 +249,6 @@ def _m734_external(
         H2 = 1 + G1 * a_over_B + G2 * a_over_B**2
         q = 0.2 + 0.5 + 0.6 * a_over_B
     
-    # =======================================================================
-    # BENDING FACTORS Mb (MATLAB lines 140-141)
-    # H(1) = H2 (90° deepest), H(2) = H1 (0° surface)
-    # Mbd = H(1) * Mmd = H2 * Mm90
-    # Mbs = H(2) * Mms = H1 * Mm0
-    # =======================================================================
     Mb90 = H2 * Mm90
     Mb0 = H1 * Mm0
     
@@ -452,22 +437,6 @@ def _m732_internal(
     )
 
 
-# # BEFORE (calculated fw):
-# W_calc = W if W > 0 else 2 * math.pi * (ri + B / 2)
-# arg = (math.pi * c / W_calc) * math.sqrt(a_over_B)
-# if arg < math.pi / 2 * 0.95:
-#     fw = math.sqrt(1.0 / math.cos(arg))
-# else:
-#     fw = 5.0
-
-# # AFTER (matches MATLAB exactly):
-# M = 1.0
-# fw = 1.0  # MATLAB m732.m never calculates fw - it stays at 1.0
-
-# ===============================================================================
-# M.7.3.6 - EMBEDDED FLAW IN CYLINDER (uses M.4.3)
-# ===============================================================================
-
 def _m736_embedded(
     a: float,
     c: float,
@@ -494,9 +463,6 @@ def _m736_embedded(
     c = max(c, 0.001)
     B = max(B, 0.001)
     
-    # MATLAB line 36-38
-    # c = twoC/2;  (Python already receives c as half-length)
-    # a = a/2;
     a_half = a / 2
     two_a = 2 * a_half  # = a_original
     Bprime = two_a + 2 * p
@@ -521,10 +487,6 @@ def _m736_embedded(
     # =======================================================================
     M = 1.0
     
-    # =======================================================================
-    # FINITE WIDTH CORRECTION fw (MATLAB line 40)
-    # fw = ( sec( (pi()*c/W)*( (2*a)/Bprime)^0.5 ) )^0.5
-    # =======================================================================
     arg = (math.pi * c / W) * math.sqrt(two_a_over_Bp)
     if arg < math.pi / 2 * 0.95:
         fw = math.sqrt(1.0 / math.cos(arg))
@@ -574,12 +536,6 @@ def _m736_embedded(
         fphi_90 = math.sqrt(0.5)
         fphi_0 = 1.0
     
-    # =======================================================================
-    # g FACTORS (same formula for all regimes)
-    # MATLAB line 56, 67, 78
-    # g(1) = 1
-    # g(2) = 1 - ( ((2*a/Bprime)^4 * (2.6-(4*a/Bprime))^0.5 ) /(1+4*(a/c)) )
-    # =======================================================================
     g_90 = 1.0
     
     if four_a_over_Bp < 2.6:
@@ -589,11 +545,6 @@ def _m736_embedded(
         g_0 = 1.0
     g_0 = max(g_0, 0.1)  # Prevent negative/zero
     
-    # =======================================================================
-    # MEMBRANE FACTORS (MATLAB lines 80-81)
-    # Mm(1) = ( M1 + M2*(2*a/Bprime)^2 + M3*(2*a/Bprime)^4 ) * g(1) * fphi(1) / PHI
-    # Mm(2) = ( M1 + M2*(2*a/Bprime)^2 + M3*(2*a/Bprime)^4 ) * g(2) * fphi(2) / PHI
-    # =======================================================================
     base = M1 + M2 * two_a_over_Bp**2 + M3 * two_a_over_Bp**4
     Mm90 = base * g_90 * fphi_90 / Phi
     Mm0 = base * g_0 * fphi_0 / Phi
@@ -653,144 +604,6 @@ def _m41_plate_surface(
     """
     # Use external equations (equivalent for flat plate)
     return _m734_external(a, c, B, W, ro=1e9)
-
-
-# ===============================================================================
-# M.4.3 - EMBEDDED CRACK IN PLATE
-# ===============================================================================
-
-# def _m43_plate_embedded(
-#     a: float,
-#     c: float,
-#     B: float,
-#     W: float,
-#     p: float
-# ) -> SIFResult:
-#     """
-#     Embedded flaw in plate.
-    
-#     BS7910 M.4.3 - From MATLAB m43.m
-    
-#     CRITICAL DIFFERENCES FROM m736:
-#     - 'a' is NOT halved (unlike m736)
-#     - Bprime = 2*a + 2*c (uses c, not p!)
-#     """
-#     # Protect inputs
-#     c = max(c, 0.001)
-#     B = max(B, 0.001)
-#     W = max(W, 0.001)
-    
-#     # NOTE: Unlike m736, we do NOT halve 'a'!
-#     two_c = 2 * c
-    
-#     # CRITICAL: m43 uses Bprime = 2*a + 2*c (not 2*a + 2*p like m736!)
-#     Bprime = 2 * a + 2 * c
-#     Bprime = max(Bprime, 0.001)
-    
-#     # Dimensionless ratios (using full 'a', not halved)
-#     a_over_2c = a / two_c      # For regime selection
-#     a_over_c = a / c
-#     c_over_a = c / a if a > 0 else 1.0
-#     two_a_over_Bp = (2 * a) / Bprime
-#     four_a_over_Bp = (4 * a) / Bprime
-#     a_over_B = a / B
-#     p_over_B = p / B
-    
-#     # Bulging factor
-#     M = 1.0
-    
-#     # Finite width correction (MATLAB line 30)
-#     # fw = ( sec( (pi()*c/W)*(2*a/Bprime)^0.5 ) )^0.5
-#     arg = (math.pi * c / W) * math.sqrt(two_a_over_Bp)
-#     if arg < math.pi / 2 * 0.95:
-#         fw = math.sqrt(1.0 / math.cos(arg))
-#     else:
-#         fw = 5.0
-    
-#     # phi values for fphi calculations
-#     phi_90 = math.pi / 2  # 90 degrees
-#     phi_0 = 0.0           # 0 degrees
-    
-#     # =======================================================================
-#     # REGIME SELECTION (MATLAB lines 67-92)
-#     # =======================================================================
-    
-#     if a_over_2c > 0 and a_over_2c <= 0.5:
-#         # Regime 1
-#         M1 = 1.0
-#         # fphi(1) = ( (a/c)^2 * cos(phi(1))^2 + sin(phi(1))^2 )^0.25
-#         fphi_90 = ((a_over_c ** 2) * (math.cos(phi_90) ** 2) + (math.sin(phi_90) ** 2)) ** 0.25
-#         fphi_0 = ((a_over_c ** 2) * (math.cos(phi_0) ** 2) + (math.sin(phi_0) ** 2)) ** 0.25
-#         Phi = math.sqrt(1 + 1.464 * a_over_c ** 1.65)
-        
-#     elif a_over_2c > 0.5 and a_over_2c <= 1.0:
-#         # Regime 2
-#         M1 = math.sqrt(c_over_a)
-#         # fphi(1) = ( (c/a)^2 * sin(phi(1))^2 + cos(phi(1))^2 )^0.25
-#         fphi_90 = ((c_over_a ** 2) * (math.sin(phi_90) ** 2) + (math.cos(phi_90) ** 2)) ** 0.25
-#         fphi_0 = ((c_over_a ** 2) * (math.sin(phi_0) ** 2) + (math.cos(phi_0) ** 2)) ** 0.25
-#         Phi = math.sqrt(1 + 1.464 * c_over_a ** 1.65)
-        
-#     else:
-#         # Regime 3 (a/2c > 1)
-#         M1 = math.sqrt(0.5)
-#         fphi_90 = ((0.5 ** 2) * (math.sin(phi_90) ** 2) + (math.cos(phi_90) ** 2)) ** 0.25
-#         fphi_0 = ((0.5 ** 2) * (math.sin(phi_0) ** 2) + (math.cos(phi_0) ** 2)) ** 0.25
-#         Phi = math.sqrt(1 + 1.464 * 0.5 ** 1.65)
-    
-#     # M2, M3 (outside regime blocks in MATLAB, lines 93-95)
-#     M2 = 0.05 / (0.11 + a_over_c ** 1.5)
-#     M3 = 0.29 / (0.23 + a_over_c ** 1.5)
-    
-#     # g factors (MATLAB lines 97-98)
-#     # g(1) = 1 - ( ( (2*a/Bprime)^4 * ( 2.6 - (4*a/Bprime))^0.5 ) / ( 1+4*(a/c) ) ) * cos(phi(1))
-#     # g(2) = 1 - ( ( (2*a/Bprime)^4 * ( 2.6 - (4*a/Bprime))^0.5 ) / ( 1+4*(a/c) ) ) * cos(phi(2))
-#     if four_a_over_Bp < 2.6:
-#         g_term = (two_a_over_Bp ** 4) * math.sqrt(2.6 - four_a_over_Bp) / (1 + 4 * a_over_c)
-#         g_90 = 1 - g_term * math.cos(phi_90)  # cos(90°) = 0, so g_90 = 1
-#         g_0 = 1 - g_term * math.cos(phi_0)    # cos(0°) = 1
-#     else:
-#         g_90 = 1.0
-#         g_0 = 1.0
-    
-#     # Membrane factors (MATLAB lines 100-101)
-#     base = M1 + M2 * two_a_over_Bp ** 2 + M3 * two_a_over_Bp ** 4
-#     Mm90 = base * g_90 * fphi_90 / Phi
-#     Mm0 = base * g_0 * fphi_0 / Phi
-    
-#     # =======================================================================
-#     # BENDING (MATLAB lines 104-119)
-#     # Only for a/2c <= 0.5
-#     # =======================================================================
-#     Mbd = 1.0  # Default
-    
-#     if a_over_2c > 0 and a_over_2c <= 0.5:
-#         if p_over_B < 0.1841:
-#             l1, l2, l3, l4 = 1.044, -2.44, 0.0, -3.166
-#         elif p_over_B > 0.1841 and a_over_B <= 0.125:
-#             l1, l2, l3, l4 = 0.94, -1.875, -0.1146, -1.844
-#         elif p_over_B > 0.1841 and a_over_B > 0.125:
-#             l1, l2, l3, l4 = 1.06, -2.2, -0.6666, -0.6666
-#         else:
-#             l1, l2, l3, l4 = 1.044, -2.44, 0.0, -3.166
-        
-#         Phi_bend = math.sqrt(1 + 1.464 * a_over_c ** 1.65)
-        
-#         # MATLAB line 120: Mbd = (lambda1 + lambda2*(p/B) + lambda3*(a/B) + lambda4*(p*a/B*2)) / PHI
-#         # NOTE: MATLAB has p*a/B*2 which is likely a typo for p*a/B^2
-#         # We use p*a/B^2 to match m736 and BS7910 intent
-#         # Mbd = (l1 + l2 * p_over_B + l3 * a_over_B + l4 * (p * a / B ** 2)) / Phi_bend
-#         Mbd = (l1 + l2 * p_over_B + l3 * a_over_B + l4 * (p * a / B * 2)) / Phi_bend
-    
-#     Mb90 = Mbd
-#     Mb0 = Mbd
-    
-#     return SIFResult(
-#         M=M, fw=fw,
-#         Mm90=Mm90, Mb90=Mb90,
-#         Mm0=Mm0, Mb0=Mb0,
-#         Phi=Phi
-#     )
 
 
 def _m43_plate_embedded(
@@ -939,9 +752,6 @@ def _m43_plate_embedded(
     Mb0 = Mbd
     
     # if a_over_B > 0.12 and a_over_B < 0.13:  # Around threshold
-    #     logger.warning(f"DEBUG m43: a={a:.4f}, a/B={a_over_B:.4f}, p/B={p_over_B:.4f}")
-    #     logger.warning(f"  lambdas: l1={l1}, l2={l2}, l3={l3}, l4={l4}")
-    #     logger.warning(f"  Mbd={Mbd:.4f}, Mb90={Mbd:.4f}, Mb0={Mbd:.4f}")
         
     return SIFResult(
         M=M, fw=fw,
@@ -949,4 +759,3 @@ def _m43_plate_embedded(
         Mm0=Mm0, Mb0=Mb0,
         Phi=Phi
     )
-

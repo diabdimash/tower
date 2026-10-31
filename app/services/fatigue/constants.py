@@ -101,8 +101,6 @@ LIMITS = {
 }
 
 # Paris law parameters from BS7910 Table 11
-# Key: (environment, weld_condition, cathodic_protection)
-# Values: (C, m, C2, m2, delta_K_th, delta_K_transition)
 PARIS_LAW_TABLE: Dict[tuple, tuple] = {
     # AIR
     ('AIR', 'YES', 'FREE'): (5.21e-13, 2.88, None, None, 63.0, None),

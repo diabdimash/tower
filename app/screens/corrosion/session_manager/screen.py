@@ -96,13 +96,6 @@ def corrosion_session_manager(ctx: 'AppContext', initial_tab: Literal['sessions'
     render_left_panel_loading(state['left_panel'])
     render_preview_loading(state['preview_container'])
     
-    # =======================================================================
-    # ASYNC DATA LOADING
-    # =======================================================================
-    # async def load_and_render():
-    #     """Load data asynchronously then update UI."""
-    #     await load_data_async(ctx, state)
-    #     _refresh_all(ctx, state)
 
     async def load_and_render():
         """Load data asynchronously then update UI."""

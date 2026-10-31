@@ -87,7 +87,6 @@ __all__ = [
     'FADCurve',
     'CrackGrowthResult',
     
-    # BS7910 - FAD (kLimit.m)
     'calculate_fad_curve',
     'FADCalculator',
     # BS7910 - Stress intensity (m734.m, m732.m, m736.m, m43.m)
@@ -101,7 +100,6 @@ __all__ = [
     'check_geometry_limits',
     'check_through_wall',
     'check_aspect_ratio',
-    # BS7910 - Misalignment (d1d.m)
     'get_km_misalignment',
     'calculate_effective_bending',
     'd1d',

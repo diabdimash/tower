@@ -20,14 +20,12 @@ def from_calc_inputs_internal(calc_inputs, *, loss_mm_override=None, s_mm_overri
         rsfa=float(getattr(calc_inputs, "rsfa", 0.9)),
         s_long_grid_mm=s_mm_override if s_mm_override is not None else float(getattr(calc_inputs, "s_mm", 9.5)),
         t_min_req_mm=float(getattr(calc_inputs, "min_required_wt_mm", 19.5834)),
-        # sy_pa=float(getattr(calc_inputs, "allowable_stress_psi", 64000.0)) * PSI_TO_PA,
         sy_pa=float(getattr(calc_inputs, "yield_capacity_psi", 80000.0)) * PSI_TO_PA,  # Use yield, not allowable!
         inter_design_pressure_pa=float(getattr(calc_inputs, "von_mises_bottom_pressure_psi", 500.0)) * PSI_TO_PA,
         corrosion_rate_mm_per_yr=float(getattr(calc_inputs, "corrosion_rate_gml_mm_per_yr", 0.201)),
         corrosion_rate_ml_mm_per_yr=float(getattr(calc_inputs, "corrosion_rate_lml_mm_per_yr", 0.201)),
         years_max=1000
     )
-    # debug_print("PARAMS", f"Built InternalPressureParams with loss={params.lost_mm:.3f}mm")
     return params
 
 def from_calc_inputs_external(calc_inputs, total_length_mm, design_collapse_psi=None, *, 
@@ -62,7 +60,6 @@ def from_calc_inputs_external(calc_inputs, total_length_mm, design_collapse_psi=
         corrosion_rate_ml_in_per_yr=float(getattr(calc_inputs, "corrosion_rate_lml_mm_per_yr", 0.0)) / MM_PER_IN,
         years_max=21
     )
-    # debug_print("PARAMS", f"Built ExternalPressureParams with loss={loss_mm:.3f}mm")
     return params
 
 def from_calc_inputs_circ(calc_inputs, *, loss_mm: float, groove_depth_mm: float,
@@ -85,11 +82,6 @@ def from_calc_inputs_circ(calc_inputs, *, loss_mm: float, groove_depth_mm: float
         s_mm_override: Axial spacing override
         c_mm_override: Circumferential spacing override
     """
-    # theta_val = float(theta_deg_override) if theta_deg_override is not None \
-    #             else float(getattr(calc_inputs, "groove_angle_deg", 180.0))
-    
-    # For CF analysis, s and c might be used differently
-    # VBA uses these for calculating groove length and other geometry
     
     params = CircFlawParams(
         dnom_ext_mm=float(calc_inputs.external_diameter_in) * MM_PER_IN,
@@ -108,5 +100,4 @@ def from_calc_inputs_circ(calc_inputs, *, loss_mm: float, groove_depth_mm: float
         corrosion_rate_ml_mm_per_yr=float(getattr(calc_inputs, "corrosion_rate_lml_mm_per_yr", 0.201)),
         years_max=60,
     )
-    # debug_print("PARAMS", f"Built CircFlawParams: loss={loss_mm:.3f}, groove={groove_depth_mm:.3f}, theta={theta_deg_override:.1f}")
     return params

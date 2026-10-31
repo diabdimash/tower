@@ -68,7 +68,6 @@ def location_col_z0(crack_loc: str) -> str:
     
     d_svg, d_b = render_diamond(cx, d_y, d_r, AMBER, "Location?")
     layers.add_elem(d_svg)
-    # conn_line(layers, cx, q_b.bottom, d_b.top - GAP, BLUE)
     conn_arrow(layers, cx, q_b.bottom, d_b.top, BLUE)
 
     # Location pills row
@@ -83,7 +82,6 @@ def location_col_z0(crack_loc: str) -> str:
         layers.add_elem(p_svg)
         px += pill_w + 4
     
-    # conn_line(layers, cx, d_b.bottom, pills_y - GAP, BLUE)
 
     # 5-way split from diamond to pills
     selected_idx = locs.index(crack_loc) if crack_loc in locs else 0
@@ -91,7 +89,6 @@ def location_col_z0(crack_loc: str) -> str:
     
     res_svg, res_b = render_result(cx, res_y, res_w, res_h, BLUE, f"{formula} Formula", f"BS7910 Annex {annex}")
     layers.add_elem(res_svg)
-    # conn_arrow(layers, cx, pills_y + pill_h, res_b.top, BLUE)
     merge_n_from_positions(layers, cx, pills_y + pill_h, res_b.top, BLUE, pill_positions, selected_idx)
     
     d2_svg, d2_b = render_diamond(cx, d2_y, d2_r, AMBER, "Surface?")
@@ -143,7 +140,6 @@ def location_col_z1(crack_loc: str) -> str:
     
     d_svg, d_b = render_diamond(cx, d_y, d_r, AMBER, "Location?")
     layers.add_elem(d_svg)
-    # conn_line(layers, cx, q_b.bottom, d_b.top - GAP, BLUE)
     conn_arrow(layers, cx, q_b.bottom, d_b.top, BLUE)
     # Pills
     locs = ['EXT', 'INT', 'EMB', 'PLT', 'EPL']
@@ -157,17 +153,13 @@ def location_col_z1(crack_loc: str) -> str:
         layers.add_elem(p_svg)
         px += pill_w + 6
     
-    # conn_line(layers, cx, d_b.bottom, pills_y - GAP, BLUE)
 
     selected_idx = locs.index(crack_loc) if crack_loc in locs else 0
     split_n_to_positions(layers, cx, d_b.bottom, pills_y, BLUE, pill_positions, selected_idx)
 
 
-
-    
     form_svg, form_b = render_formula_box(cx, form_y, form_w, form_h, formula, annex)
     layers.add_elem(form_svg)
-    # conn_arrow(layers, cx, pills_y + pill_h, form_b.top, BLUE)
 
     merge_n_from_positions(layers, cx, pills_y + pill_h, form_b.top, BLUE, pill_positions, selected_idx)
     

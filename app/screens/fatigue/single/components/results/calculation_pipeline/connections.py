@@ -1,144 +1,3 @@
-# """
-# connections.py - Input Column -> Main Loop Block Connections
-# """
-
-# from .flow import (
-#     Layers, CONN_R, CORNER_R, ARROW_H,
-#     line_v, line_h, arrow_right,
-#     corner_dr, corner_dl, corner_ld, AMBER, PURPLE,
-# )
-# from .layout import (
-#     INPUT_COL2_X, INPUT_COL1_X, INPUT_COL_WIDTH,
-#     SECTION_INPUTS_Y, SECTION_MAIN_LOOP_Y,
-# )
-
-
-
-
-# # def draw_input_to_fad_connections(
-# #     static_load_left: int,
-# #     static_load_cy: int,
-# #     location_diamond_left: int,
-# #     location_diamond_cy: int,
-# #     main_loop_x: int,
-# #     is_z1: bool = False
-# # ) -> str:
-# #     """
-# #     Draw connection from Col② selected pill -> Location Diamond in FAD region.
-# #     """
-    
-# #     layers = Layers()
-    
-# #     # Column positions
-# #     col2_cx = INPUT_COL2_X + INPUT_COL_WIDTH // 2
-# #     col1_right = INPUT_COL1_X + INPUT_COL_WIDTH
-# #     col2_left = INPUT_COL2_X
-    
-# #     # Gap between col1 and col2
-# #     GAP_X = (col1_right + col2_left) // 2
-    
-# #     # Routing lane (far left, outside main loop)
-# #     LANE_X = 18
-    
-# #     if is_z1:
-# #         PILL_BOTTOM_Y = SECTION_INPUTS_Y + 80 + 285
-# #         TURN1_OFFSET = 14
-# #         TURN2_Y = SECTION_MAIN_LOOP_Y - 40  # Turn left BEFORE main loop
-# #         STROKE_W = 2
-# #         LABEL_W = 50
-# #         LABEL_H = 22
-# #         FONT_SIZE = 9
-# #     else:
-# #         PILL_BOTTOM_Y = SECTION_INPUTS_Y + 80 + 240
-# #         TURN1_OFFSET = 29 
-# #         TURN2_Y = SECTION_MAIN_LOOP_Y - 40  # Turn left BEFORE main loop
-# #         STROKE_W = 1.5
-# #         LABEL_W = 42
-# #         LABEL_H = 18
-# #         FONT_SIZE = 8
-    
-# #     R = CORNER_R
-    
-# #     # ===========================================================================
-# #     # Connection: Col② selected pill -> Location Diamond
-# #     # Path: pill -> down -> left (to gap) -> down (through gap) -> 
-# #     #       left (to lane, BEFORE main loop) -> down (beside main loop) -> 
-# #     #       right -> arrow into diamond
-# #     # ===========================================================================
-    
-# #     start_x = col2_cx
-# #     start_y = PILL_BOTTOM_Y
-    
-# #     # Turn points
-# #     turn1_y = start_y + TURN1_OFFSET                   # First turn (left into gap)
-# #     turn2_y = TURN2_Y                    # Second turn (left to lane, before main loop)
-    
-# #     # Target
-# #     end_x = location_diamond_left
-# #     end_y = location_diamond_cy
-    
-# #     # Label Y - middle of the vertical section along the lane
-# #     label_y = (turn2_y + end_y) // 2
-    
-# #     # Start dot
-    
-# #     # 1. Short vertical line down from pill
-# #     layers.add_conn(line_v(start_x, start_y + CONN_R, turn1_y - R, PURPLE), True)
-    
-# #     # 2. Corner: turn left
-# #     layers.add_conn(corner_dl(start_x, turn1_y, R, PURPLE), True)
-    
-# #     # 3. Horizontal line left (to gap between col1 & col2)
-# #     layers.add_conn(line_h(start_x - R, turn1_y, GAP_X + R, PURPLE), True)
-    
-# #     # 4. Corner: turn down
-# #     layers.add_conn(corner_ld(GAP_X, turn1_y, R, PURPLE), True)
-    
-# #     # 5. Vertical line down (through the gap, until before main loop)
-# #     layers.add_conn(line_v(GAP_X, turn1_y + R, turn2_y - R, PURPLE), True)
-    
-# #     # 6. Corner: turn left (to lane)
-# #     layers.add_conn(corner_dl(GAP_X, turn2_y, R, PURPLE), True)
-    
-# #     # 7. Horizontal line left to lane
-# #     layers.add_conn(line_h(GAP_X - R, turn2_y, LANE_X + R, PURPLE), True)
-    
-# #     # 8. Corner: turn down into lane
-# #     layers.add_conn(corner_ld(LANE_X, turn2_y, R, PURPLE), True)
-    
-# #     # 9. Vertical line down the lane (beside main loop)
-# #     layers.add_conn(line_v(LANE_X, turn2_y + R, end_y - R, PURPLE), True)
-    
-# #     # 10. Corner: turn right toward diamond
-# #     layers.add_conn(corner_dr(LANE_X, end_y, R, PURPLE), True)
-    
-# #     # 11. Horizontal line right to diamond
-# #     layers.add_conn(line_h(LANE_X + R, end_y, end_x - ARROW_H, PURPLE), True)
-    
-# #     # 12. Arrow into diamond
-# #     layers.add_conn(arrow_right(end_x, end_y, PURPLE), True)
-    
-# #     # Label in middle of vertical section along the lane
-# #     # Label on the horizontal section entering the main loop
-# #     label_x = (LANE_X + end_x) // 2  # Middle of horizontal line
-# #     label_y = end_y - LABEL_H - 8    # Just above the line
-    
-# #     layers.add_elem(f'''
-# # <rect x="{label_x - LABEL_W//2}" y="{label_y}" width="{LABEL_W}" height="{LABEL_H}" rx="4" 
-# #       fill="{PURPLE}20" stroke="{PURPLE}" stroke-dasharray="3,2"/>
-# # <text x="{label_x}" y="{label_y + LABEL_H//2 + 4}" fill="{PURPLE}" 
-# #       font-size="{FONT_SIZE}" text-anchor="middle" font-weight="600">Location</text>
-# # ''')
-    
-# #     return layers.render()
-
-
-
-
-
-
-
-
 """
 connections.py - Input Column -> Main Loop Block Connections
 """
@@ -178,7 +37,6 @@ def draw_input_to_fad_connections(
     col1_right = INPUT_COL1_X + INPUT_COL_WIDTH
     col2_left = INPUT_COL2_X
     GAP_X = (col1_right + col2_left) // 2
-    
     
     
     if is_z1:
@@ -280,7 +138,6 @@ def draw_input_to_fad_connections(
     return layers.render()
 
 
-
 def draw_col1_weld_connections(
     apply_scf_left: int,
     apply_scf_cy: int,
@@ -374,11 +231,6 @@ def draw_col1_weld_connections(
     
     layers.add_dot(kt_start_x, kt_start_y, AMBER)
     
-    # # Go UP first, then LEFT
-    # layers.add_conn(line_v(kt_start_x, kt_start_y - CONN_R, kt_up_y + R, AMBER), True)
-    # layers.add_conn(corner_dl(kt_start_x, kt_up_y, R, AMBER), True)
-    # layers.add_conn(line_h(kt_start_x - R, kt_up_y, LANE_KT + R, AMBER), True)
-    # layers.add_conn(corner_ld(LANE_KT, kt_up_y, R, AMBER), True)
 
     layers.add_conn(line_v(kt_start_x, kt_up_y + R, kt_start_y - CONN_R, AMBER), True)
     layers.add_conn(corner_ul(kt_start_x, kt_up_y, R, AMBER), True)
@@ -421,11 +273,6 @@ def draw_col1_weld_connections(
 ''')
     
     return layers.render()
-
-
-
-
-
 
 
 def draw_col34_geometry_connections(
@@ -688,9 +535,6 @@ def draw_col34_geometry_connections(
     return layers.render()
 
 
-
-
-
 def draw_col5_environment_connections(
     paris_right: int,
     paris_cy: int,
@@ -807,9 +651,6 @@ def draw_col5_environment_connections(
 ''')
     
     return layers.render()
-
-
-
 
 
 def draw_col6_histogram_connections(

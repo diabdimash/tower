@@ -63,7 +63,6 @@ class CircFlawParams:
                    f"theta={self.theta_deg:.1f}°, groove={self.groove_depth_mm:.2f}mm")
         
 
-
 @dataclass
 class IPSubsectionResult:
     """Internal Pressure subsection calculation result."""
@@ -223,6 +222,3 @@ class CircFlawWindowResult:
     axial_profile: List[float] = field(default_factory=list)
     circum_profile: List[float] = field(default_factory=list)
     sensitivity_result: Optional[CFSensitivityResult] = None
-
-
-

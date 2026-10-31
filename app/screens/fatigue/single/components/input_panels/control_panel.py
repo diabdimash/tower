@@ -1,192 +1,3 @@
-# # app/screens/fatigue/single/components/input_panels/control_panel.py
-# """Analysis control input panel component."""
-
-# from nicegui import ui
-# from typing import TYPE_CHECKING
-
-# from app.services.fatigue.types import BS7910Version
-# from app.screens.fatigue.shared.ui_rules import PM0_HARDCODED, PB0_HARDCODED
-# from app.screens.fatigue.shared.collapsible_card import CollapsibleCard
-
-# if TYPE_CHECKING:
-#     from ...state import FatigueSingleState
-#     from ...handlers import FatigueSingleHandlers
-
-
-# class ControlPanel:
-#     """
-#     Analysis control parameters panel.
-    
-#     MATLAB PARITY NOTES:
-#     - Pm0 = 444 MPa ALWAYS (hardcoded, not dependent on refPm ratios)
-#     - refPm ratios [0.8, 0.67] are for refLoad, not Pm0
-#     - Nblock and Nincrement from MATLAB
-#     """
-    
-#     def __init__(self, state: 'FatigueSingleState', handlers: 'FatigueSingleHandlers'):
-#         self.state = state
-#         self.handlers = handlers
-#         self._inputs = {}
-#         self._card = None
-#         self._build()
-    
-#     def _build(self):
-#         """Build the panel UI."""
-#         session = self.state.session
-#         control = session.get_analysis_control()
-#         loading = session.get_loading()
-        
-#         with CollapsibleCard(
-#             'Analysis Control',
-#             icon='tune',
-#             expanded=self.state.expanded_panels.get('control', False),
-#             on_toggle=lambda e: self.handlers.on_panel_expand('control', e)
-#         ) as self._card:
-            
-#             # ===========================================================
-#             # GENERAL SETTINGS
-#             # ===========================================================
-#             ui.label('GENERAL').classes('text-xs font-medium text-gray-400 tracking-wide')
-            
-#             # Max years
-#             with ui.column().classes('w-full gap-1'):
-#                 ui.label('Maximum Years').classes('text-sm font-medium text-gray-600')
-#                 self._inputs['max_years'] = ui.number(
-#                     value=control.max_years,
-#                     min=1, max=100, step=1,
-#                     suffix='years'
-#                 ).classes('w-full').props('outlined dense')
-#                 self._inputs['max_years'].on('blur',
-#                     lambda e: self.handlers.on_control_change('max_years', e.sender.value))
-
-#             # BS7910 version
-#             with ui.column().classes('w-full gap-1'):
-#                 ui.label('BS7910 Version').classes('text-sm font-medium text-gray-600')
-#                 self._inputs['version'] = ui.select(
-#                     options={2005: '2005', 2015: '2015'},
-#                     value=control.bs7910_version.value
-#                 ).classes('w-full').props('outlined dense')
-#                 self._inputs['version'].on('update:model-value',
-#                     lambda e: self.handlers.on_control_change('bs7910_version', e.args))
-            
-#             # Divider
-#             ui.element('div').classes('w-full h-px bg-gray-100 my-2')
-            
-#             # ===========================================================
-#             # STATIC FAD LOADS (Pm0, Pb0) - HARDCODED
-#             # ===========================================================
-#             ui.label('STATIC FAD LOADS').classes('text-xs font-medium text-gray-400 tracking-wide')
-
-#             with ui.card().classes('w-full bg-gray-50 border border-gray-100 mt-1').props('flat'):
-#                 with ui.column().classes('w-full gap-1').style('padding: 8px 10px;'):
-#                     with ui.row().classes('w-full items-center gap-4'):
-#                         ui.label(f'Pm₀ = {PM0_HARDCODED:.0f} MPa').classes('text-sm font-mono font-medium text-gray-700')
-#                         ui.label(f'Pb₀ = {PB0_HARDCODED:.0f} MPa').classes('text-sm font-mono font-medium text-gray-700')
-                    
-#                     with ui.row().classes('w-full items-center gap-1'):
-#                         ui.icon('lock', size='xs').classes('text-gray-400')
-#                         ui.label('Fixed per MATLAB (0.8 × 555 MPa)').classes('text-[10px] text-gray-400')
-            
-#             # Divider
-#             ui.element('div').classes('w-full h-px bg-gray-100 my-2')
-            
-#             # ===========================================================
-#             # REFERENCE LOAD RATIOS
-#             # ===========================================================
-#             with ui.row().classes('w-full items-center justify-between'):
-#                 ui.label('REF LOAD RATIOS').classes('text-xs font-medium text-gray-400 tracking-wide')
-#                 ui.icon('info', size='xs').classes('text-gray-400').tooltip(
-#                     'For refLoad calculation (not Pm₀)'
-#                 )
-            
-#             # Pipe-Pipe reference membrane ratio
-#             with ui.row().classes('w-full items-center gap-2'):
-#                 ui.label('Pipe-Pipe').classes('text-sm font-medium text-gray-600 w-24')
-#                 self._inputs['ref_membrane_pp'] = ui.number(
-#                     value=loading.ref_membrane_ratio_pp,
-#                     min=0, max=1.0, step=0.01,
-#                     format='%.2f'
-#                 ).classes('flex-grow').props('outlined dense')
-#                 self._inputs['ref_membrane_pp'].on('blur',
-#                     lambda e: self.handlers.on_loading_change('ref_membrane_ratio_pp', e.sender.value))
-            
-#             # Pipe-Flange reference membrane ratio
-#             with ui.row().classes('w-full items-center gap-2'):
-#                 ui.label('Pipe-Flange').classes('text-sm font-medium text-gray-600 w-24')
-#                 self._inputs['ref_membrane_pf'] = ui.number(
-#                     value=loading.ref_membrane_ratio_pf,
-#                     min=0, max=1.0, step=0.01,
-#                     format='%.2f'
-#                 ).classes('flex-grow').props('outlined dense')
-#                 self._inputs['ref_membrane_pf'].on('blur',
-#                     lambda e: self.handlers.on_loading_change('ref_membrane_ratio_pf', e.sender.value))
-            
-#             # Reference bending ratio
-#             with ui.column().classes('w-full gap-1'):
-#                 ui.label('Pb/σy Ratio (all welds)').classes('text-sm font-medium text-gray-600')
-#                 self._inputs['ref_bending'] = ui.number(
-#                     value=loading.ref_bending_ratio,
-#                     min=0, max=1.0, step=0.01,
-#                     format='%.2f'
-#                 ).classes('w-full').props('outlined dense')
-#                 self._inputs['ref_bending'].on('blur',
-#                     lambda e: self.handlers.on_loading_change('ref_bending_ratio', e.sender.value))
-            
-#             # Divider
-#             ui.element('div').classes('w-full h-px bg-gray-100 my-2')
-            
-#             # ===========================================================
-#             # NUMERICAL CONTROL
-#             # ===========================================================
-#             ui.label('NUMERICAL').classes('text-xs font-medium text-gray-400 tracking-wide')
-            
-#             # Two inputs side by side
-#             with ui.row().classes('w-full gap-2'):
-#                 with ui.column().classes('flex-1 gap-1'):
-#                     ui.label('Increments/Bin').classes('text-sm font-medium text-gray-600')
-#                     self._inputs['increments'] = ui.number(
-#                         value=control.n_increments,
-#                         min=1, max=1000, step=1
-#                     ).classes('w-full').props('outlined dense')
-#                     self._inputs['increments'].on('blur',
-#                         lambda e: self.handlers.on_control_change('n_increments', e.sender.value))
-                
-#                 with ui.column().classes('flex-1 gap-1'):
-#                     ui.label('Blocks/Year').classes('text-sm font-medium text-gray-600')
-#                     self._inputs['blocks'] = ui.number(
-#                         value=control.n_blocks,
-#                         min=1, max=12, step=1
-#                     ).classes('w-full').props('outlined dense')
-#                     self._inputs['blocks'].on('blur',
-#                         lambda e: self.handlers.on_control_change('n_blocks', e.sender.value))
-    
-#     def refresh(self):
-#         """Refresh inputs from state."""
-#         session = self.state.session
-#         if session is None:
-#             return
-        
-#         control = session.get_analysis_control()
-#         loading = session.get_loading()
-        
-#         if 'max_years' in self._inputs:
-#             self._inputs['max_years'].value = control.max_years
-#         if 'version' in self._inputs:
-#             self._inputs['version'].value = control.bs7910_version.value
-#         if 'ref_membrane_pp' in self._inputs:
-#             self._inputs['ref_membrane_pp'].value = loading.ref_membrane_ratio_pp
-#         if 'ref_membrane_pf' in self._inputs:
-#             self._inputs['ref_membrane_pf'].value = loading.ref_membrane_ratio_pf
-#         if 'ref_bending' in self._inputs:
-#             self._inputs['ref_bending'].value = loading.ref_bending_ratio
-#         if 'increments' in self._inputs:
-#             self._inputs['increments'].value = control.n_increments
-#         if 'blocks' in self._inputs:
-#             self._inputs['blocks'].value = control.n_blocks
-
-
-
-
 # app/screens/fatigue/single/components/input_panels/control_panel.py
 """
 Analysis control input panel component.
@@ -318,7 +129,6 @@ class ControlPanel:
                     on_change=lambda e: self._on_design_yield_change(e.value),
                 ).classes('w-full').props('outlined dense')
             
-            # Pm0 (read-only, calculated)
             with ui.column().classes('w-full gap-1'):
                 with ui.row().classes('items-center gap-1'):
                     ui.label('Pm₀ (membrane)').classes('text-sm font-medium text-gray-600')
@@ -329,7 +139,6 @@ class ControlPanel:
                     suffix='MPa',
                 ).classes('w-full bg-gray-50').props('outlined dense readonly')
             
-            # Pb0 (editable)
             with ui.column().classes('w-full gap-1'):
                 ui.label('Pb₀ (bending)').classes('text-sm font-medium text-gray-600')
                 self._inputs['primary_bending_mpa'] = ui.number(
@@ -340,7 +149,6 @@ class ControlPanel:
                     on_change=lambda e: self._on_fad_change('primary_bending_mpa', e.value),
                 ).classes('w-full').props('outlined dense')
             
-            # km (editable)
             with ui.column().classes('w-full gap-1'):
                 ui.label('km (misalignment)').classes('text-sm font-medium text-gray-600')
                 self._inputs['km_misalignment'] = ui.number(

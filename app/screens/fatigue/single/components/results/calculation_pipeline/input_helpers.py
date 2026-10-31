@@ -212,50 +212,6 @@ def render_paris(x: int, y: int, w: int, h: int, color: str,
     return svg, b
 
 
-# =======================================================================
-# EXPANDED ZOOM-2 COMPONENTS
-# =======================================================================
-
-# def render_material_box(x: int, y: int, w: int, h: int, is_pp: bool, 
-#                         sigma_y: float, sigma_u: float) -> Tuple[str, Bounds]:
-#     """Expanded material properties box."""
-#     b = Bounds(x - w // 2, y, w, h)
-#     typ = "PP (Pipe-Pipe)" if is_pp else "PF (Pipe-Flange)"
-#     hdr = HEADER_HEIGHT
-#     bw = max(10, int((w - 2*PAD - 20) * sigma_y / sigma_u)) if sigma_u > 0 else 50
-    
-#     svg = f'''<g transform="translate({b.x},{b.y})">
-# <rect width="{w}" height="{h}" rx="8" fill="white" stroke="{PURPLE}" stroke-width="2" filter="url(#shadow)"/>
-# <rect width="{w}" height="{hdr}" rx="8" fill="{PURPLE}"/>
-# <rect y="{hdr-8}" width="{w}" height="8" fill="{PURPLE}"/>
-# <text x="{w//2}" y="{hdr//2+5}" fill="white" font-size="9" text-anchor="middle" font-weight="600">{typ} Material</text>
-# <rect x="{PAD}" y="{hdr+PAD}" width="{w-2*PAD}" height="10" rx="2" fill="#e2e8f0"/>
-# <rect x="{PAD}" y="{hdr+PAD}" width="{bw}" height="10" rx="2" fill="{GREEN}"/>
-# <text x="{PAD}" y="{hdr+38}" fill="{GREEN}" font-size="8" font-weight="600">σy = {sigma_y:.0f} MPa</text>
-# <text x="{w-PAD}" y="{hdr+38}" fill="{AMBER}" font-size="8" text-anchor="end" font-weight="600">σu = {sigma_u:.0f} MPa</text>
-# <line x1="{PAD}" y1="{hdr+50}" x2="{w-PAD}" y2="{hdr+50}" stroke="#e2e8f0"/>
-# <text x="{PAD}" y="{hdr+66}" fill="#64748b" font-size="7">σy = Yield strength (elastic limit)</text>
-# <text x="{PAD}" y="{hdr+80}" fill="#64748b" font-size="7">σu = Ultimate strength (failure)</text>
-# </g>'''
-#     return svg, b
-
-
-# def render_lr_box(x: int, y: int, w: int, h: int, lr: float,
-#                   sigma_y: float, sigma_u: float) -> Tuple[str, Bounds]:
-#     """Expanded Lr_max calculation box."""
-#     b = Bounds(x - w // 2, y, w, h)
-    
-#     svg = f'''<g transform="translate({b.x},{b.y})">
-# <rect width="{w}" height="{h}" rx="8" fill="{GREEN}10" stroke="{GREEN}" stroke-width="1.5"/>
-# <text x="{w//2}" y="{PAD+18}" fill="{GREEN}" font-size="14" text-anchor="middle" font-weight="700">Lr_max = {lr:.4f}</text>
-# <text x="{w//2}" y="{PAD+38}" fill="#64748b" font-size="9" text-anchor="middle">Lr_max = (σy + σu) / (2 × σy)</text>
-# <text x="{w//2}" y="{PAD+54}" fill="#94a3b8" font-size="8" text-anchor="middle">= ({sigma_y:.0f} + {sigma_u:.0f}) / (2 × {sigma_y:.0f})</text>
-# <line x1="{PAD}" y1="{PAD+66}" x2="{w-PAD}" y2="{PAD+66}" stroke="#e2e8f0"/>
-# <text x="{w//2}" y="{PAD+82}" fill="#64748b" font-size="7" text-anchor="middle">Maximum load ratio on FAD curve</text>
-# </g>'''
-#     return svg, b
-
-
 def render_material_box(x: int, y: int, w: int, h: int, is_pp: bool, 
                         sigma_y: float, sigma_u: float) -> Tuple[str, Bounds]:
     """Expanded material properties box with strength visualization."""
@@ -322,25 +278,6 @@ def render_lr_box(x: int, y: int, w: int, h: int, lr: float,
 <text x="{w//2}" y="{PAD+122}" fill="#94a3b8" font-size="6" text-anchor="middle">Defines the cutoff for plastic collapse</text>
 </g>'''
     return svg, b
-
-
-# def render_formula_box(x: int, y: int, w: int, h: int, 
-#                        formula: str, annex: str) -> Tuple[str, Bounds]:
-#     """Expanded formula box."""
-#     b = Bounds(x - w // 2, y, w, h)
-#     hdr = HEADER_HEIGHT
-    
-#     svg = f'''<g transform="translate({b.x},{b.y})">
-# <rect width="{w}" height="{h}" rx="8" fill="white" stroke="{BLUE}" stroke-width="2" filter="url(#shadow)"/>
-# <rect width="{w}" height="{hdr}" rx="8" fill="{BLUE}"/>
-# <rect y="{hdr-8}" width="{w}" height="8" fill="{BLUE}"/>
-# <text x="{w//2}" y="{hdr//2+5}" fill="white" font-size="9" text-anchor="middle" font-weight="600">{formula} Formula</text>
-# <text x="{PAD}" y="{hdr+22}" fill="#334155" font-size="9" font-weight="600">BS7910 Annex {annex}</text>
-# <line x1="{PAD}" y1="{hdr+35}" x2="{w-PAD}" y2="{hdr+35}" stroke="#e2e8f0"/>
-# <text x="{PAD}" y="{hdr+54}" fill="#64748b" font-size="7" font-style="italic">K = Yσ√(πa) × geometry factors</text>
-# <text x="{PAD}" y="{hdr+70}" fill="#94a3b8" font-size="7">Includes curvature correction Mm, Mb</text>
-# </g>'''
-#     return svg, b
 
 
 def render_formula_box(x: int, y: int, w: int, h: int, 
@@ -658,8 +595,6 @@ def bypass_elbow(layers: Layers, x1: int, y1: int, cx: int, y2: int,
 def merge2_corner_to(layers: Layers, cx: int, y1: int, spread: int, 
                      tgt_x: int, tgt_y: int, color: str, left_sel: bool, right_sel: bool):
     """Merge two branches, then corner to different X."""
-    # bar_y = y1 + 30
-    # corner_y = tgt_y - 40
     total_space = tgt_y - y1
     bar_y = y1 + total_space // 4    # 25% of available space
     corner_y = tgt_y - total_space // 3  # 33% from target
@@ -734,9 +669,6 @@ def merge_n_from_positions(layers: Layers, cx: int, y1: int, y2: int,
                 line_h(cx + CORNER_R, bar_y, pos - CORNER_R, c),
                 corner_ld(cx, bar_y, CORNER_R, c),
             ]), sel)
-        # else:
-        #     # Center - straight down to bar
-        #     layers.add_conn(line_v(pos, y1 + CONN_R, bar_y, c), sel)
         else:
             layers.add_conn('\n'.join([
                 line_v(cx, y1 + CONN_R, y2 - ARROW_H, c),  # Goes all the way
@@ -748,4 +680,3 @@ def merge_n_from_positions(layers: Layers, cx: int, y1: int, y2: int,
         line_v(cx, bar_y + CORNER_R, y2 - ARROW_H, color),
         arrow_down(cx, y2, color),
     ]), True)
-

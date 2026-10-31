@@ -89,7 +89,6 @@ from .misalignment import (
 
 
 __all__ = [
-    # FAD (kLimit.m)
     'calculate_fad_curve',
     'FADCalculator',
     
@@ -108,7 +107,6 @@ __all__ = [
     'check_through_wall',
     'check_aspect_ratio',
     
-    # Misalignment (d1d.m)
     'get_km_misalignment',
     'calculate_effective_bending',
     'd1d',

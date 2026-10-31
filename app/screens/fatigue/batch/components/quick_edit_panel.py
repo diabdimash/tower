@@ -1,933 +1,3 @@
-# # app/screens/fatigue/batch/components/quick_edit_panel.py
-# """Quick edit panel for focused session."""
-
-# from nicegui import ui
-# from typing import TYPE_CHECKING
-
-# if TYPE_CHECKING:
-#     from ..state import FatigueBatchState
-#     from ..handlers import FatigueBatchHandlers
-
-
-# class QuickEditPanel:
-#     """
-#     Panel for quickly editing the focused session.
-    
-#     Shows session details and allows inline editing of key fields.
-#     """
-    
-#     def __init__(self, state: 'FatigueBatchState', handlers: 'FatigueBatchHandlers'):
-#         self.state = state
-#         self.handlers = handlers
-#         self._container = None
-#         self._inputs = {}
-#         self._build()
-    
-#     def _build(self):
-#         self._container = ui.column().classes('w-full')
-#         self._rebuild()
-    
-#     def _rebuild(self):
-#         self._container.clear()
-#         self._inputs.clear()
-        
-#         with self._container:
-#             item = self.state.get_focused_session()
-            
-#             if not item:
-#                 # No session focused
-#                 with ui.column().classes('w-full items-center py-8'):
-#                     ui.icon('touch_app', size='2rem', color='grey')
-#                     ui.label('Click a row to edit').classes('text-gray-400')
-#                 return
-            
-#             session = item.session
-#             analysis = item.analysis
-            
-#             # ===============================================================
-#             # HEADER
-#             # ===============================================================
-#             with ui.row().classes('w-full items-center justify-between mb-2'):
-#                 ui.label(session.name).classes('font-bold text-lg truncate')
-                
-#                 # Status badge
-#                 if analysis is None:
-#                     ui.badge('Pending', color='grey').props('outline')
-#                 elif item.needs_recalc:
-#                     ui.badge('Stale', color='orange').props('outline')
-#                 else:
-#                     ui.badge('Complete', color='green').props('outline')
-            
-#             # Save status indicator
-#             save_status = self.state.session_save_status.get(session.id, 'idle')
-#             if save_status == 'saving':
-#                 with ui.row().classes('items-center gap-1 mb-2'):
-#                     ui.spinner(size='xs')
-#                     ui.label('Saving...').classes('text-xs text-gray-400')
-#             elif save_status == 'saved':
-#                 with ui.row().classes('items-center gap-1 mb-2'):
-#                     ui.icon('check', size='xs', color='positive')
-#                     ui.label('Saved').classes('text-xs text-green-600')
-            
-#             ui.separator()
-            
-#             # ===============================================================
-#             # CRACK PARAMETERS (main editable section)
-#             # ===============================================================
-#             ui.label('Crack Parameters').classes('text-xs font-bold text-gray-500 uppercase mt-2')
-            
-#             with ui.row().classes('w-full gap-2'):
-#                 self._inputs['weld_type'] = ui.select(
-#                     label='Weld Type',
-#                     options={'B': 'Pipe-Pipe', 'A': 'Box', 'C': 'Pin'},
-#                     value=session.weld_type
-#                 ).classes('flex-grow').props('dense')
-#                 self._inputs['weld_type'].on(
-#                     'update:model-value',
-#                     lambda e: self._on_change('weld_type', e.args)
-#                 )
-                
-#                 self._inputs['zone'] = ui.select(
-#                     label='Zone',
-#                     options={'A': 'A', 'B': 'B', 'C': 'C', 'D': 'D', 'E': 'E'},
-#                     value=session.zone
-#                 ).classes('w-16').props('dense')
-#                 self._inputs['zone'].on(
-#                     'update:model-value',
-#                     lambda e: self._on_change('zone', e.args)
-#                 )
-            
-#             self._inputs['crack_location'] = ui.select(
-#                 label='Crack Location',
-#                 options={
-#                     'EXT': 'External',
-#                     'INT': 'Internal',
-#                     'EMB': 'Embedded',
-#                     'PLT': 'Plate',
-#                     'EPL': 'Emb. Plate'
-#                 },
-#                 value=session.crack_location
-#             ).classes('w-full').props('dense')
-#             self._inputs['crack_location'].on(
-#                 'update:model-value',
-#                 lambda e: self._on_change('crack_location', e.args)
-#             )
-            
-#             with ui.row().classes('w-full gap-2'):
-#                 self._inputs['initial_a'] = ui.number(
-#                     label='a (mm)',
-#                     value=session.initial_a_mm,
-#                     format='%.3f',
-#                     step=0.1
-#                 ).classes('flex-grow').props('dense')
-#                 self._inputs['initial_a'].on(
-#                     'update:model-value',
-#                     lambda e: self._on_change('initial_a_mm', e.args)
-#                 )
-                
-#                 self._inputs['initial_2c'] = ui.number(
-#                     label='2c (mm)',
-#                     value=session.initial_2c_mm,
-#                     format='%.3f',
-#                     step=0.1
-#                 ).classes('flex-grow').props('dense')
-#                 self._inputs['initial_2c'].on(
-#                     'update:model-value',
-#                     lambda e: self._on_change('initial_2c_mm', e.args)
-#                 )
-            
-#             # Embedment (for embedded cracks)
-#             if session.crack_location in ('EMB', 'EPL'):
-#                 self._inputs['embedment'] = ui.number(
-#                     label='Embedment p (mm)',
-#                     value=session.embedment_p_mm,
-#                     format='%.3f',
-#                     step=0.1
-#                 ).classes('w-full').props('dense')
-#                 self._inputs['embedment'].on(
-#                     'update:model-value',
-#                     lambda e: self._on_change('embedment_p_mm', e.args)
-#                 )
-            
-#             ui.separator()
-            
-#             # ===============================================================
-#             # RESULTS (if available)
-#             # ===============================================================
-#             if analysis:
-#                 ui.label('Results').classes('text-xs font-bold text-gray-500 uppercase mt-2')
-                
-#                 # Life with color coding
-#                 life = analysis.remaining_life_years
-#                 life_color = 'text-red-600' if life < 10 else 'text-orange-600' if life < 25 else 'text-green-600'
-                
-#                 with ui.row().classes('w-full items-baseline gap-1'):
-#                     ui.label(f'{life:.1f}').classes(f'text-2xl font-bold {life_color}')
-#                     ui.label('years').classes('text-gray-500')
-                
-#                 # Failure mode
-#                 with ui.row().classes('w-full gap-4 mt-2'):
-#                     with ui.column().classes('gap-0'):
-#                         ui.label('Failure Mode').classes('text-xs text-gray-400')
-#                         ui.label(analysis.failure_mode).classes('font-mono')
-                    
-#                     with ui.column().classes('gap-0'):
-#                         ui.label('Cycles').classes('text-xs text-gray-400')
-#                         ui.label(f'{analysis.cycles_to_failure:,}').classes('font-mono')
-                
-#                 # Final crack size
-#                 with ui.row().classes('w-full gap-4 mt-2'):
-#                     with ui.column().classes('gap-0'):
-#                         ui.label('Final a').classes('text-xs text-gray-400')
-#                         ui.label(f'{analysis.final_a_mm:.2f} mm').classes('font-mono')
-                    
-#                     with ui.column().classes('gap-0'):
-#                         ui.label('Final 2c').classes('text-xs text-gray-400')
-#                         ui.label(f'{analysis.final_2c_mm:.2f} mm').classes('font-mono')
-                
-#                 # FAD position
-#                 with ui.row().classes('w-full gap-4 mt-2'):
-#                     with ui.column().classes('gap-0'):
-#                         ui.label('Kr').classes('text-xs text-gray-400')
-#                         ui.label(f'{analysis.final_Kr:.3f}').classes('font-mono')
-                    
-#                     with ui.column().classes('gap-0'):
-#                         ui.label('Lr').classes('text-xs text-gray-400')
-#                         ui.label(f'{analysis.final_Lr:.3f}').classes('font-mono')
-                    
-#                     with ui.column().classes('gap-0'):
-#                         ui.label('a/WT').classes('text-xs text-gray-400')
-#                         ui.label(f'{analysis.a_over_B:.1%}').classes('font-mono')
-                
-#                 if item.needs_recalc:
-#                     ui.label('! Results may be outdated').classes(
-#                         'text-xs text-orange-600 mt-2'
-#                     )
-            
-#             ui.separator()
-            
-#             # ===============================================================
-#             # ACTIONS
-#             # ===============================================================
-#             with ui.row().classes('w-full justify-between mt-2'):
-#                 ui.button('Run', icon='play_arrow',
-#                          on_click=lambda: self._run_session(session.id)
-#                 ).props('flat dense color=primary')
-                
-#                 ui.button('Open Details', icon='open_in_new',
-#                          on_click=lambda: self.handlers.on_open_session_detail(session.id)
-#                 ).props('flat dense')
-    
-#     def _on_change(self, field: str, value):
-#         """Handle field change."""
-#         if isinstance(value, (list, tuple)):
-#             value = value[0] if value else None
-        
-#         item = self.state.get_focused_session()
-#         if item:
-#             self.handlers.on_session_field_change(item.session.id, field, value)
-    
-#     def _run_session(self, session_id: str):
-#         """Run single session."""
-#         import asyncio
-#         asyncio.create_task(self.handlers.on_run_single(session_id))
-    
-#     def refresh(self):
-#         """Refresh panel."""
-#         self._rebuild()
-
-
-
-
-
-
-# # app/screens/fatigue/batch/components/quick_edit_panel.py
-# """Quick edit panel for focused session or bulk editing selected sessions."""
-
-# from nicegui import ui
-# from typing import TYPE_CHECKING
-
-# if TYPE_CHECKING:
-#     from ..state import FatigueBatchState
-#     from ..handlers import FatigueBatchHandlers
-
-
-# class QuickEditPanel:
-#     """
-#     Panel for quickly editing sessions.
-    
-#     Modes:
-#     - No selection: "Click a row to edit"
-#     - 1 session: Show session details with edit fields
-#     - 2+ sessions: Show bulk edit panel for shared settings
-#     """
-    
-#     def __init__(self, state: 'FatigueBatchState', handlers: 'FatigueBatchHandlers'):
-#         self.state = state
-#         self.handlers = handlers
-#         self._container = None
-#         self._inputs = {}
-#         self._build()
-    
-#     def _build(self):
-#         self._container = ui.column().classes('w-full')
-#         self._rebuild()
-    
-#     def _rebuild(self):
-#         self._container.clear()
-#         self._inputs.clear()
-        
-#         with self._container:
-#             selected_count = len(self.state.selected_session_ids)
-            
-#             if selected_count > 1:
-#                 # BULK EDIT MODE - multiple selected
-#                 self._build_bulk_edit_panel(selected_count)
-#             elif selected_count == 1 or self.state.focused_session_id:
-#                 # SINGLE EDIT MODE
-#                 self._build_single_edit_panel()
-#             else:
-#                 # NO SELECTION
-#                 self._build_empty_state()
-    
-#     def _build_empty_state(self):
-#         """Show empty state when nothing selected."""
-#         with ui.column().classes('w-full items-center py-8'):
-#             ui.icon('touch_app', size='2rem', color='grey')
-#             ui.label('Click a row to edit').classes('text-gray-400')
-#             ui.label('or select multiple for bulk edit').classes('text-xs text-gray-400')
-    
-#     def _build_bulk_edit_panel(self, count: int):
-#         """Build bulk edit panel for multiple selected sessions."""
-        
-#         # Header
-#         with ui.row().classes('w-full items-center justify-between mb-3'):
-#             with ui.row().classes('items-center gap-2'):
-#                 ui.icon('edit_note', color='primary')
-#                 ui.label('Bulk Edit').classes('font-bold text-lg')
-#             ui.badge(f'{count} selected', color='primary')
-        
-#         ui.label('Changes apply to all selected sessions').classes('text-xs text-gray-500 mb-3')
-        
-#         ui.separator()
-        
-#         # ===============================================================
-#         # APPLY PRESET
-#         # ===============================================================
-#         presets = self.handlers.get_presets()
-#         if presets:
-#             with ui.row().classes('w-full items-end gap-2 mb-2'):
-#                 preset_options = {p['id']: p['name'] for p in presets}
-#                 preset_select = ui.select(
-#                     label='Apply Preset',
-#                     options=preset_options
-#                 ).classes('flex-grow').props('dense')
-                
-#                 ui.button('Apply', icon='check',
-#                          on_click=lambda: self._apply_preset_to_selected(preset_select.value)
-#                 ).props('flat dense color=primary')
-        
-#         ui.separator()
-
-#         # ===============================================================
-#         # GEOMETRY (shared)
-#         # ===============================================================
-#         ui.label('Geometry').classes('text-xs font-bold text-gray-500 uppercase mt-3')
-        
-#         with ui.row().classes('w-full gap-2'):
-#             self._inputs['outer_diameter_mm'] = ui.number(
-#                 label='OD (mm)',
-#                 value=self.state.shared_defaults.get('outer_diameter_mm', 323.85),
-#                 format='%.2f'
-#             ).classes('flex-grow').props('dense')
-            
-#             self._inputs['wall_thickness_mm'] = ui.number(
-#                 label='WT (mm)',
-#                 value=self.state.shared_defaults.get('wall_thickness_mm', 31.75),
-#                 format='%.2f'
-#             ).classes('flex-grow').props('dense')
-        
-#         ui.separator()
-        
-#         # ===============================================================
-#         # CRACK PARAMETERS (can bulk edit)
-#         # ===============================================================
-#         ui.label('Crack Parameters').classes('text-xs font-bold text-gray-500 uppercase mt-2')
-        
-#         with ui.row().classes('w-full gap-2'):
-#             self._inputs['weld_type'] = ui.select(
-#                 label='Weld Type',
-#                 options={'': '(keep)', 'B': 'Pipe-Pipe', 'A': 'Box', 'C': 'Pin'},
-#                 value=''
-#             ).classes('flex-grow').props('dense')
-            
-#             self._inputs['zone'] = ui.select(
-#                 label='Zone',
-#                 options={'': '(keep)', 'A': 'A', 'B': 'B', 'C': 'C', 'D': 'D', 'E': 'E'},
-#                 value=''
-#             ).classes('w-20').props('dense')
-        
-#         self._inputs['crack_location'] = ui.select(
-#             label='Crack Location',
-#             options={
-#                 '': '(keep)',
-#                 'EXT': 'External',
-#                 'INT': 'Internal',
-#                 'EMB': 'Embedded',
-#             },
-#             value=''
-#         ).classes('w-full').props('dense')
-        
-#         with ui.row().classes('w-full gap-2'):
-#             self._inputs['initial_a_mm'] = ui.number(
-#                 label='a (mm)',
-#                 value=None,
-#                 format='%.3f',
-#                 step=0.1
-#             ).classes('flex-grow').props('dense clearable')
-            
-#             self._inputs['initial_2c_mm'] = ui.number(
-#                 label='2c (mm)',
-#                 value=None,
-#                 format='%.3f',
-#                 step=0.1
-#             ).classes('flex-grow').props('dense clearable')
-        
-#         ui.separator()
-        
-#         # # ===============================================================
-#         # # ENVIRONMENT (shared)
-#         # # ===============================================================
-#         # ui.label('Environment').classes('text-xs font-bold text-gray-500 uppercase mt-2')
-        
-#         # with ui.row().classes('w-full gap-2'):
-#         #     self._inputs['environment'] = ui.select(
-#         #         label='Environment',
-#         #         options={'AIR': 'Air', 'MARINE': 'Marine'},
-#         #         value=self.state.shared_defaults.get('environment', 'MARINE')
-#         #     ).classes('flex-grow').props('dense')
-            
-#         #     self._inputs['cathodic_protection'] = ui.select(
-#         #         label='CP',
-#         #         options={'FREE': 'Free', '-850': '-850mV', '-1100': '-1100mV'},
-#         #         value=self.state.shared_defaults.get('cathodic_protection', '-850')
-#         #     ).classes('flex-grow').props('dense')
-        
-#         # ui.separator()
-        
-#         # # ===============================================================
-#         # # ANALYSIS (shared)
-#         # # ===============================================================
-#         # ui.label('Analysis').classes('text-xs font-bold text-gray-500 uppercase mt-2')
-        
-#         # with ui.row().classes('w-full gap-2'):
-#         #     self._inputs['max_years'] = ui.number(
-#         #         label='Max Years',
-#         #         value=self.state.shared_defaults.get('max_years', 60),
-#         #         min=1, max=200
-#         #     ).classes('flex-grow').props('dense')
-        
-
-#         # ===============================================================
-#         # ENVIRONMENT (collapsible)
-#         # ===============================================================
-#         with ui.expansion('Environment', icon='water_drop', value=False).classes('w-full'):
-#             with ui.column().classes('w-full gap-2 p-1'):
-#                 with ui.row().classes('w-full gap-2'):
-#                     self._inputs['environment'] = ui.select(
-#                         label='Environment',
-#                         options={'AIR': 'Air', 'MARINE': 'Marine'},
-#                         value=self.state.shared_defaults.get('environment', 'MARINE')
-#                     ).classes('flex-grow').props('dense')
-                    
-#                     self._inputs['cathodic_protection'] = ui.select(
-#                         label='CP Level',
-#                         options={'FREE': 'Free Corrosion', '-850': '-850mV', '-1100': '-1100mV'},
-#                         value=self.state.shared_defaults.get('cathodic_protection', '-850')
-#                     ).classes('flex-grow').props('dense')
-                
-#                 self._inputs['water_depth_ft'] = ui.number(
-#                     label='Water Depth (ft)',
-#                     value=self.state.shared_defaults.get('water_depth_ft', 5000),
-#                     min=0, step=100
-#                 ).classes('w-full').props('dense')
-        
-#         # ===============================================================
-#         # ANALYSIS (collapsible)
-#         # ===============================================================
-#         with ui.expansion('Analysis', icon='settings', value=False).classes('w-full'):
-#             with ui.column().classes('w-full gap-2 p-1'):
-#                 self._inputs['max_years'] = ui.number(
-#                     label='Maximum Years',
-#                     value=self.state.shared_defaults.get('max_years', 60),
-#                     min=1, max=200
-#                 ).classes('w-full').props('dense')
-                
-#                 with ui.row().classes('w-full gap-2'):
-#                     self._inputs['n_increments'] = ui.number(  # FIXED
-#                         label='Increments/Bin',
-#                         value=self.state.shared_defaults.get('n_increments', 50),
-#                         min=1, max=500
-#                     ).classes('flex-grow').props('dense')
-                    
-#                     self._inputs['n_blocks'] = ui.number(  # FIXED
-#                         label='Blocks/Year',
-#                         value=self.state.shared_defaults.get('n_blocks', 1),
-#                         min=1, max=100
-#                     ).classes('flex-grow').props('dense')
-
-#         ui.separator()
-        
-#         # ===============================================================
-#         # APPLY BUTTON
-#         # ===============================================================
-#         with ui.row().classes('w-full justify-between mt-4'):
-#             ui.button('Clear Selection', icon='close',
-#                      on_click=lambda: self._clear_selection()
-#             ).props('flat dense color=grey')
-            
-#             ui.button(f'Apply to {count}', icon='check',
-#                      on_click=lambda: self._apply_bulk_changes()
-#             ).props('unelevated dense color=primary')
-    
-#     def _clear_selection(self):
-#         """Clear all selections."""
-#         self.state.deselect_all()
-#         self.handlers._refresh_table()
-#         self.handlers._refresh_toolbar()
-#         self.refresh()
-    
-#     async def _apply_bulk_changes(self):
-#         """Apply changes to all selected sessions."""
-#         # Collect non-empty values
-#         changes = {}
-        
-#         for field, input_widget in self._inputs.items():
-#             value = input_widget.value
-            
-#             # Skip empty values (means "keep current")
-#             if value is None or value == '':
-#                 continue
-            
-#             changes[field] = value
-        
-#         if not changes:
-#             ui.notify('No changes to apply', type='info')
-#             return
-        
-#         # Apply to all selected
-#         count = 0
-#         for session_id in self.state.selected_session_ids:
-#             try:
-#                 self.handlers._service.update_session(session_id, **changes)
-#                 count += 1
-#             except Exception as e:
-#                 ui.notify(f'Error updating session: {e}', type='warning')
-        
-#         ui.notify(f'Applied changes to {count} sessions', type='positive')
-
-#         # Refresh
-#         self.handlers._refresh_sessions_from_db()
-#         self.handlers._refresh_all()
-    
-#     def _build_single_edit_panel(self):
-#         """Build single session edit panel."""
-#         # Get the session to edit
-#         if len(self.state.selected_session_ids) == 1:
-#             session_id = list(self.state.selected_session_ids)[0]
-#             item = self.state.get_session(session_id)
-#         else:
-#             item = self.state.get_focused_session()
-        
-#         if not item:
-#             self._build_empty_state()
-#             return
-        
-#         session = item.session
-#         analysis = item.analysis
-        
-#         # ===============================================================
-#         # HEADER
-#         # ===============================================================
-#         with ui.row().classes('w-full items-center justify-between mb-2'):
-#             ui.label(session.name).classes('font-bold text-lg truncate')
-            
-#             # Status badge
-#             if analysis is None:
-#                 ui.badge('Pending', color='grey').props('outline')
-#             elif item.needs_recalc:
-#                 ui.badge('Stale', color='orange').props('outline')
-#             else:
-#                 ui.badge('Complete', color='green').props('outline')
-        
-#         # # Save status indicator
-#         # save_status = self.state.session_save_status.get(session.id, 'idle')
-#         # if save_status == 'saving':
-#         #     with ui.row().classes('items-center gap-1 mb-2'):
-#         #         ui.spinner(size='xs')
-#         #         ui.label('Saving...').classes('text-xs text-gray-400')
-#         # elif save_status == 'saved':
-#         #     with ui.row().classes('items-center gap-1 mb-2'):
-#         #         ui.icon('check', size='xs', color='positive')
-#         #         ui.label('Saved').classes('text-xs text-green-600')
-        
-#         # ===============================================================
-#         # SAVE STATUS (refreshable)
-#         # ===============================================================
-#         current_session_id = session.id  # Capture for closure
-        
-#         @ui.refreshable
-#         def save_status():
-#             status = self.state.session_save_status.get(current_session_id, 'idle')
-#             with ui.row().classes('items-center gap-1 h-6'):
-#                 if status == 'saving':
-#                     ui.spinner(size='xs')
-#                     ui.label('Saving...').classes('text-xs text-gray-400')
-#                 elif status == 'saved':
-#                     ui.icon('check', size='xs', color='positive')
-#                     ui.label('Saved').classes('text-xs text-green-600')
-#                 elif status == 'error':
-#                     ui.icon('error', size='xs', color='negative')
-#                     ui.label('Error').classes('text-xs text-red-600')
-#                 # idle = show nothing
-        
-#         save_status()
-        
-#         # Store refresh function for handlers to call
-#         self.state.components['save_status_refresh'] = save_status.refresh
-
-#         ui.separator()
-        
-#         # ===============================================================
-#         # APPLY PRESET
-#         # ===============================================================
-#         presets = self.handlers.get_presets()
-#         if presets:
-#             with ui.row().classes('w-full items-end gap-2'):
-#                 preset_options = {p['id']: p['name'] for p in presets}
-#                 preset_select = ui.select(
-#                     label='Apply Preset',
-#                     options=preset_options
-#                 ).classes('flex-grow').props('dense')
-                
-#                 ui.button('Apply', icon='check',
-#                          on_click=lambda: self._apply_preset_to_single(preset_select.value, session.id)
-#                 ).props('flat dense color=primary')
-        
-#         ui.separator()
-
-#         # ===============================================================
-#         # CRACK PARAMETERS
-#         # ===============================================================
-#         ui.label('Crack Parameters').classes('text-xs font-bold text-gray-500 uppercase mt-2')
-        
-#         with ui.row().classes('w-full gap-2'):
-#             self._inputs['weld_type'] = ui.select(
-#                 label='Weld Type',
-#                 options={'B': 'Pipe-Pipe', 'A': 'Box', 'C': 'Pin'},
-#                 value=session.weld_type
-#             ).classes('flex-grow').props('dense')
-#             self._inputs['weld_type'].on(
-#                 'update:model-value',
-#                 lambda e: self._on_change(session.id, 'weld_type', e.args)
-#             )
-            
-#             self._inputs['zone'] = ui.select(
-#                 label='Zone',
-#                 options={'A': 'A', 'B': 'B', 'C': 'C', 'D': 'D', 'E': 'E'},
-#                 value=session.zone
-#             ).classes('w-16').props('dense')
-#             self._inputs['zone'].on(
-#                 'update:model-value',
-#                 lambda e: self._on_change(session.id, 'zone', e.args)
-#             )
-        
-#         self._inputs['crack_location'] = ui.select(
-#             label='Crack Location',
-#             options={
-#                 'EXT': 'External',
-#                 'INT': 'Internal',
-#                 'EMB': 'Embedded',
-#                 'PLT': 'Plate',
-#                 'EPL': 'Emb. Plate'
-#             },
-#             value=session.crack_location
-#         ).classes('w-full').props('dense')
-#         self._inputs['crack_location'].on(
-#             'update:model-value',
-#             lambda e: self._on_change(session.id, 'crack_location', e.args)
-#         )
-        
-#         with ui.row().classes('w-full gap-2'):
-#             self._inputs['initial_a'] = ui.number(
-#                 label='a (mm)',
-#                 value=session.initial_a_mm,
-#                 format='%.3f',
-#                 step=0.1
-#             ).classes('flex-grow').props('dense')
-#             self._inputs['initial_a'].on(
-#                 'update:model-value',
-#                 lambda e: self._on_change(session.id, 'initial_a_mm', e.args)
-#             )
-            
-#             self._inputs['initial_2c'] = ui.number(
-#                 label='2c (mm)',
-#                 value=session.initial_2c_mm,
-#                 format='%.3f',
-#                 step=0.1
-#             ).classes('flex-grow').props('dense')
-#             self._inputs['initial_2c'].on(
-#                 'update:model-value',
-#                 lambda e: self._on_change(session.id, 'initial_2c_mm', e.args)
-#             )
-        
-#         # Embedment (for embedded cracks)
-#         if session.crack_location in ('EMB', 'EPL'):
-#             self._inputs['embedment'] = ui.number(
-#                 label='Embedment p (mm)',
-#                 value=session.embedment_p_mm,
-#                 format='%.3f',
-#                 step=0.1
-#             ).classes('w-full').props('dense')
-#             self._inputs['embedment'].on(
-#                 'update:model-value',
-#                 lambda e: self._on_change(session.id, 'embedment_p_mm', e.args)
-#             )
-        
-#         ui.separator()
-        
-#         # ===============================================================
-#         # RESULTS (if available)
-#         # ===============================================================
-#         if analysis:
-#             ui.label('Results').classes('text-xs font-bold text-gray-500 uppercase mt-2')
-            
-#             # Life with color coding
-#             life = analysis.remaining_life_years
-#             life_color = 'text-red-600' if life < 10 else 'text-orange-600' if life < 25 else 'text-green-600'
-            
-#             with ui.row().classes('w-full items-baseline gap-1'):
-#                 ui.label(f'{life:.1f}').classes(f'text-2xl font-bold {life_color}')
-#                 ui.label('years').classes('text-gray-500')
-            
-#             # Failure mode
-#             with ui.row().classes('w-full gap-4 mt-2'):
-#                 with ui.column().classes('gap-0'):
-#                     ui.label('Failure Mode').classes('text-xs text-gray-400')
-#                     ui.label(analysis.failure_mode).classes('font-mono')
-                
-#                 with ui.column().classes('gap-0'):
-#                     ui.label('Cycles').classes('text-xs text-gray-400')
-#                     ui.label(f'{analysis.cycles_to_failure:,}').classes('font-mono')
-            
-#             # Final crack size
-#             with ui.row().classes('w-full gap-4 mt-2'):
-#                 with ui.column().classes('gap-0'):
-#                     ui.label('Final a').classes('text-xs text-gray-400')
-#                     ui.label(f'{analysis.final_a_mm:.2f} mm').classes('font-mono')
-                
-#                 with ui.column().classes('gap-0'):
-#                     ui.label('Final 2c').classes('text-xs text-gray-400')
-#                     ui.label(f'{analysis.final_2c_mm:.2f} mm').classes('font-mono')
-            
-#             # FAD position
-#             with ui.row().classes('w-full gap-4 mt-2'):
-#                 with ui.column().classes('gap-0'):
-#                     ui.label('Kr').classes('text-xs text-gray-400')
-#                     ui.label(f'{analysis.final_Kr:.3f}').classes('font-mono')
-                
-#                 with ui.column().classes('gap-0'):
-#                     ui.label('Lr').classes('text-xs text-gray-400')
-#                     ui.label(f'{analysis.final_Lr:.3f}').classes('font-mono')
-                
-#                 with ui.column().classes('gap-0'):
-#                     ui.label('a/WT').classes('text-xs text-gray-400')
-#                     ui.label(f'{analysis.a_over_B:.1%}').classes('font-mono')
-            
-#             if item.needs_recalc:
-#                 ui.label('! Results may be outdated').classes(
-#                     'text-xs text-orange-600 mt-2'
-#                 )
-        
-#         ui.separator()
-        
-#         # ===============================================================
-#         # ENVIRONMENT (collapsible)
-#         # ===============================================================
-#         with ui.expansion('Environment', icon='water_drop', value=False).classes('w-full'):
-#             with ui.column().classes('w-full gap-2 p-1'):
-#                 with ui.row().classes('w-full gap-2'):
-#                     self._inputs['environment'] = ui.select(
-#                         label='Environment',
-#                         options={'AIR': 'Air', 'MARINE': 'Marine'},
-#                         value=getattr(session, 'environment', 'MARINE')
-#                     ).classes('flex-grow').props('dense')
-#                     self._inputs['environment'].on(
-#                         'update:model-value',
-#                         lambda e: self._on_change(session.id, 'environment', e.args)
-#                     )
-                    
-#                     self._inputs['cathodic_protection'] = ui.select(
-#                         label='CP Level',
-#                         options={'FREE': 'Free Corrosion', '-850': '-850mV', '-1100': '-1100mV'},
-#                         value=getattr(session, 'cathodic_protection', '-850')
-#                     ).classes('flex-grow').props('dense')
-#                     self._inputs['cathodic_protection'].on(
-#                         'update:model-value',
-#                         lambda e: self._on_change(session.id, 'cathodic_protection', e.args)
-#                     )
-                
-#                 self._inputs['water_depth_ft'] = ui.number(
-#                     label='Water Depth (ft)',
-#                     value=getattr(session, 'water_depth_ft', 5000),
-#                     min=0, step=100
-#                 ).classes('w-full').props('dense')
-#                 self._inputs['water_depth_ft'].on(
-#                     'update:model-value',
-#                     lambda e: self._on_change(session.id, 'water_depth_ft', e.args)
-#                 )
-        
-#         # ===============================================================
-#         # ANALYSIS (collapsible)
-#         # ===============================================================
-#         with ui.expansion('Analysis', icon='settings', value=False).classes('w-full'):
-#             with ui.column().classes('w-full gap-2 p-1'):
-#                 self._inputs['max_years'] = ui.number(
-#                     label='Maximum Years',
-#                     value=getattr(session, 'max_years', 60),
-#                     min=1, max=200
-#                 ).classes('w-full').props('dense')
-#                 self._inputs['max_years'].on(
-#                     'update:model-value',
-#                     lambda e: self._on_change(session.id, 'max_years', e.args)
-#                 )
-                
-#                 with ui.row().classes('w-full gap-2'):
-#                     self._inputs['n_increments'] = ui.number(
-#                         label='Increments/Bin',
-#                         value=getattr(session, 'n_increments', 50),
-#                         min=1, max=500
-#                     ).classes('flex-grow').props('dense')
-#                     self._inputs['n_increments'].on(
-#                         'update:model-value',
-#                         lambda e: self._on_change(session.id, 'n_increments', e.args)
-#                     )
-                    
-#                     self._inputs['n_blocks'] = ui.number(
-#                         label='Blocks/Year',
-#                         value=getattr(session, 'n_blocks', 1),
-#                         min=1, max=100
-#                     ).classes('flex-grow').props('dense')
-#                     self._inputs['n_blocks'].on(
-#                         'update:model-value',
-#                         lambda e: self._on_change(session.id, 'n_blocks', e.args)
-#                     )
-
-#         # ===============================================================
-#         # ACTIONS
-#         # ===============================================================
-#         # with ui.row().classes('w-full justify-between mt-2'):
-#         #     ui.button('Run', icon='play_arrow',
-#         #              on_click=lambda: self._run_session(session.id)
-#         #     ).props('flat dense color=primary')
-            
-#         #     ui.button('Open Details', icon='open_in_new',
-#         #              on_click=lambda: self.handlers.on_open_session_detail(session.id)
-#         #     ).props('flat dense')
-
-#         with ui.row().classes('w-full justify-between mt-2'):
-#             # Capture session.id with default argument to avoid closure issue
-#             ui.button('Run', icon='play_arrow',
-#                     on_click=lambda e, sid=session.id: self._run_session(sid)
-#             ).props('flat dense color=primary')
-            
-#             ui.button('Open Details', icon='open_in_new',
-#                     on_click=lambda e, sid=session.id: self.handlers.on_open_session_detail(sid)
-#             ).props('flat dense')
-    
-#     def _on_change(self, session_id: str, field: str, value):
-#         """Handle field change."""
-#         if isinstance(value, (list, tuple)):
-#             value = value[0] if value else None
-        
-#         self.handlers.on_session_field_change(session_id, field, value)
-    
-#     # def _run_session(self, session_id: str):
-#     #     """Run single session."""
-#     #     import asyncio
-#     #     asyncio.create_task(self.handlers.on_run_single(session_id))
-#     async def _run_session(self, session_id: str):
-#         """Run single session."""
-#         await self.handlers.on_run_single(session_id)
-    
-#     # def _apply_preset_to_selected(self, preset_id: str):
-#     #     """Apply preset to all selected sessions."""
-#     #     if not preset_id:
-#     #         ui.notify('Select a preset first', type='warning')
-#     #         return
-        
-#     #     import asyncio
-#     #     asyncio.create_task(
-#     #         self.handlers.on_apply_preset_to_sessions(
-#     #             preset_id,
-#     #             list(self.state.selected_session_ids)
-#     #         )
-#     #     )
-
-#     # def _apply_preset_to_single(self, preset_id: str, session_id: str):
-#     #     """Apply preset to single session."""
-#     #     if not preset_id:
-#     #         ui.notify('Select a preset first', type='warning')
-#     #         return
-        
-#     #     import asyncio
-#     #     asyncio.create_task(
-#     #         self.handlers.on_apply_preset_to_sessions(preset_id, [session_id])
-#     #     )
-
-#     async def _apply_preset_to_selected(self, preset_id: str):
-#         """Apply preset to all selected sessions."""
-#         if not preset_id:
-#             ui.notify('Select a preset first', type='warning')
-#             return
-        
-#         await self.handlers.on_apply_preset_to_sessions(
-#             preset_id,
-#             list(self.state.selected_session_ids)
-#         )
-
-#     async def _apply_preset_to_single(self, preset_id: str, session_id: str):
-#         """Apply preset to single session."""
-#         if not preset_id:
-#             ui.notify('Select a preset first', type='warning')
-#             return
-        
-#         await self.handlers.on_apply_preset_to_sessions(preset_id, [session_id])
-
-#     def refresh(self):
-#         """Refresh panel."""
-#         self._rebuild()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # app/screens/fatigue/batch/components/quick_edit_panel.py
 """Quick edit panel for focused session or bulk editing selected sessions."""
 
@@ -1026,16 +96,6 @@ class QuickEditPanel:
             ui.label('Geometry').classes('text-xs font-bold text-gray-500 uppercase')
             
             with ui.row().classes('w-full gap-2 mt-2'):
-                # self._inputs['outer_diameter_mm'] = ui.number(
-                #     label='OD (mm)',
-                #     value=self.state.shared_defaults.get('outer_diameter_mm', 546.1),
-                #     format='%.2f'
-                # ).classes('flex-grow').props('dense outlined')
-                
-                # self._inputs['wall_thickness_mm'] = ui.number(
-                #     label='WT (mm)',
-                #     value=self.state.shared_defaults.get('wall_thickness_mm', 25.4),
-                #     format='%.2f'
                 # ).classes('flex-grow').props('dense outlined')
                 self._inputs['outer_diameter_mm'] = ui.number(
                     label='OD (mm)',
@@ -1056,29 +116,6 @@ class QuickEditPanel:
             ui.label('Crack Parameters').classes('text-xs font-bold text-gray-500 uppercase')
             
             with ui.column().classes('w-full gap-2 mt-2'):
-                # with ui.row().classes('w-full gap-2'):
-                #     self._inputs['weld_type'] = ui.select(
-                #         label='Weld Type',
-                #         options={'': '(keep)', 'B': 'Pipe-Pipe', 'A': 'Box', 'C': 'Pin'},
-                #         value=''
-                #     ).classes('flex-grow').props('dense outlined')
-                    
-                #     self._inputs['zone'] = ui.select(
-                #         label='Zone',
-                #         options={'': '(keep)', 'A': 'A', 'B': 'B', 'C': 'C', 'D': 'D', 'E': 'E'},
-                #         value=''
-                #     ).classes('w-20').props('dense outlined')
-                
-                # self._inputs['crack_location'] = ui.select(
-                #     label='Crack Location',
-                #     options={
-                #         '': '(keep)',
-                #         'EXT': 'External',
-                #         'INT': 'Internal',
-                #         'EMB': 'Embedded',
-                #     },
-                #     value=''
-                # ).classes('w-full').props('dense outlined')
 
                 with ui.row().classes('w-full gap-2'):
                     weld_type_options = {'': '(keep)'}
@@ -1144,16 +181,6 @@ class QuickEditPanel:
             with ui.expansion('Environment', icon='water_drop', value=False).classes('w-full'):
                 with ui.column().classes('w-full gap-2'):
                     with ui.row().classes('w-full gap-2'):
-                        # self._inputs['environment'] = ui.select(
-                        #     label='Environment',
-                        #     options={'AIR': 'Air', 'MARINE': 'Marine'},
-                        #     value=self.state.shared_defaults.get('environment', 'MARINE')
-                        # ).classes('flex-grow').props('dense outlined')
-                        
-                        # self._inputs['cathodic_protection'] = ui.select(
-                        #     label='CP Level',
-                        #     options={'FREE': 'Free Corrosion', '-850': '-850mV', '-1100': '-1100mV'},
-                        #     value=self.state.shared_defaults.get('cathodic_protection', '-850')
                         # ).classes('flex-grow').props('dense outlined')
                         env_options = {'': '(keep)'}
                         env_options.update({'AIR': 'Air', 'MARINE': 'Marine'})
@@ -1171,36 +198,9 @@ class QuickEditPanel:
                             value=''
                         ).classes('flex-grow').props('dense outlined')
                     
-                    # self._inputs['water_depth_ft'] = ui.number(
-                    #     label='Water Depth (ft)',
-                    #     value=self.state.shared_defaults.get('water_depth_ft', 5000),
-                    #     min=0, step=100
-                    # ).classes('w-full').props('dense outlined')
-        
-        # ===============================================================
-        # ANALYSIS CARD (collapsible)
-        # ===============================================================
         with ui.card().classes('w-full').props('flat bordered'):
             with ui.expansion('Analysis', icon='settings', value=False).classes('w-full'):
                 with ui.column().classes('w-full gap-2'):
-                    # self._inputs['max_years'] = ui.number(
-                    #     label='Maximum Years',
-                    #     value=self.state.shared_defaults.get('max_years', 60),
-                    #     min=1, max=200
-                    # ).classes('w-full').props('dense outlined')
-                    
-                    # with ui.row().classes('w-full gap-2'):
-                    #     self._inputs['n_increments'] = ui.number(
-                    #         label='Increments/Bin',
-                    #         value=self.state.shared_defaults.get('n_increments', 1),
-                    #         min=1, max=500
-                    #     ).classes('flex-grow').props('dense outlined')
-                        
-                    #     self._inputs['n_blocks'] = ui.number(
-                    #         label='Blocks/Year',
-                    #         value=self.state.shared_defaults.get('n_blocks', 1),
-                    #         min=1, max=100
-                    #     ).classes('flex-grow').props('dense outlined')
                     self._inputs['max_years'] = ui.number(
                         label='Maximum Years',
                         value=None,
@@ -1318,8 +318,6 @@ class QuickEditPanel:
                         options=preset_options
                     ).classes('flex-grow').props('dense outlined')
                     
-                    # ui.button('Apply', icon='check',
-                    #          on_click=lambda: self._apply_preset_to_single(preset_select.value, session.id)
                     # ).props('flat dense color=primary')
                     ui.button('Apply', icon='check',
                             on_click=lambda sid=session.id: self._apply_preset_to_single(preset_select.value, sid)
@@ -1340,7 +338,6 @@ class QuickEditPanel:
                     ).classes('flex-grow').props('dense outlined')
                     self._inputs['weld_type'].on(
                         'update:model-value',
-                        # lambda e: self._on_change(session.id, 'weld_type', e.args)
                         lambda e, sid=session.id: self._on_change(sid, 'weld_type', e.args)
                     )
                     
@@ -1351,7 +348,6 @@ class QuickEditPanel:
                     ).classes('w-16').props('dense outlined')
                     self._inputs['zone'].on(
                         'update:model-value',
-                        # lambda e: self._on_change(session.id, 'zone', e.args)
                         lambda e, sid=session.id: self._on_change(sid, 'zone', e.args)
                     )
                 
@@ -1362,7 +358,6 @@ class QuickEditPanel:
                 ).classes('w-full').props('dense outlined')
                 self._inputs['crack_location'].on(
                     'update:model-value',
-                    # lambda e: self._on_change(session.id, 'crack_location', e.args)
                     lambda e, sid=session.id: self._on_change(sid, 'crack_location', e.args)
                 )
                 
@@ -1390,17 +385,6 @@ class QuickEditPanel:
                     )
                 
                 # Embedment (for embedded cracks)
-                # if session.crack_location in ('EMB', 'EPL'):
-                #     self._inputs['embedment'] = ui.number(
-                #         label='Embedment p (mm)',
-                #         value=session.embedment_p_mm,
-                #         format='%.3f',
-                #         step=0.1
-                #     ).classes('w-full').props('dense outlined')
-                #     self._inputs['embedment'].on(
-                #         'update:model-value',
-                #         lambda e: self._on_change(session.id, 'embedment_p_mm', e.args)
-                #     )
                 embedment_row = ui.row().classes('w-full')
                 embedment_row.set_visibility(session.crack_location in ('EMB', 'EPL'))
                 with embedment_row:
@@ -1485,7 +469,6 @@ class QuickEditPanel:
                         ).classes('flex-grow').props('dense outlined')
                         self._inputs['environment'].on(
                             'update:model-value',
-                            # lambda e: self._on_change(session.id, 'environment', e.args)
                             lambda e, sid=session.id: self._on_change(sid, 'environment', e.args)
                         )
                         
@@ -1499,19 +482,6 @@ class QuickEditPanel:
                             lambda e, sid=session.id: self._on_change(sid, 'cathodic_protection', e.args)
                         )
                     
-                    # self._inputs['water_depth_ft'] = ui.number(
-                    #     label='Water Depth (ft)',
-                    #     value=getattr(session, 'water_depth_ft', 5000),
-                    #     min=0, step=100
-                    # ).classes('w-full').props('dense outlined')
-                    # self._inputs['water_depth_ft'].on(
-                    #     'update:model-value',
-                    #     lambda e, sid=session.id: self._on_change(sid, 'water_depth_ft', e.args)
-                    # )
-        
-        # ===============================================================
-        # ANALYSIS CARD (collapsible)
-        # ===============================================================
         with ui.card().classes('w-full').props('flat bordered'):
             with ui.expansion('Analysis', icon='settings', value=False).classes('w-full'):
                 with ui.column().classes('w-full gap-2'):
@@ -1522,7 +492,6 @@ class QuickEditPanel:
                     ).classes('w-full').props('dense outlined')
                     self._inputs['max_years'].on(
                         'update:model-value',
-                        # lambda e: self._on_change(session.id, 'max_years', e.args)
                         lambda e, sid=session.id: self._on_change(sid, 'max_years', e.args)
                     )
                     
@@ -1534,7 +503,6 @@ class QuickEditPanel:
                         ).classes('flex-grow').props('dense outlined')
                         self._inputs['n_increments'].on(
                             'update:model-value',
-                            # lambda e: self._on_change(session.id, 'n_increments', e.args)
                             lambda e, sid=session.id: self._on_change(sid, 'n_increments', e.args)
                         )
                         
@@ -1601,12 +569,6 @@ class QuickEditPanel:
         self.handlers._refresh_sessions_from_db()
         self.handlers._refresh_all()
     
-    # def _on_change(self, session_id: str, field: str, value):
-    #     """Handle field change."""
-    #     if isinstance(value, (list, tuple)):
-    #         value = value[0] if value else None
-        
-    #     self.handlers.on_session_field_change(session_id, field, value)
 
     def _on_change(self, session_id: str, field: str, value):
         """Handle field change."""
@@ -1635,24 +597,6 @@ class QuickEditPanel:
         """Run single session."""
         await self.handlers.on_run_single(session_id)
     
-    # async def _apply_preset_to_selected(self, preset_id: str):
-    #     """Apply preset to all selected sessions."""
-    #     if not preset_id:
-    #         ui.notify('Select a preset first', type='warning')
-    #         return
-        
-    #     await self.handlers.on_apply_preset_to_sessions(
-    #         preset_id,
-    #         list(self.state.selected_session_ids)
-    #     )
-
-    # async def _apply_preset_to_single(self, preset_id: str, session_id: str):
-    #     """Apply preset to single session."""
-    #     if not preset_id:
-    #         ui.notify('Select a preset first', type='warning')
-    #         return
-        
-    #     await self.handlers.on_apply_preset_to_sessions(preset_id, [session_id])
 
     async def _apply_preset_to_selected(self, preset_id: str):
         """Apply preset to all selected sessions."""
@@ -1706,8 +650,6 @@ class QuickEditPanel:
             session: FatigueSession to show info for
         """
         # Skip if no preset applied
-        # if not session.applied_preset_id:
-        #     return
         if not getattr(session, 'applied_preset_id', None):
             return
         

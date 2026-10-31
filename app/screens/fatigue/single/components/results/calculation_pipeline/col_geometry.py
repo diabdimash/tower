@@ -1,5 +1,3 @@
-
-
 """
 Column 4: GEOMETRY
 Pipe dimensional inputs -> calculated values -> B (wall thickness)
@@ -249,13 +247,6 @@ def geometry_col_z0(data: Dict) -> str:
     conn_arrow(layers, cx, od_b.bottom, calc.top, BLUE)
     y = calc.bottom + 30
     
-    # Output
-    # svg, out = render_output_box(cx, y, 140, 55, GREEN, "B = Wall Thickness", f"{wt:.2f} mm", "-> Used in crack sizing")
-    # layers.add_elem(svg)
-    # conn_arrow(layers, cx, calc.bottom, out.top, GREEN)
-    
-    # end_y = out.bottom + 40
-    # add_dot(layers, cx, out.bottom, GREEN)
 
     end_y = calc.bottom + 40
     add_dot(layers, cx, calc.bottom, BLUE)
@@ -342,22 +333,6 @@ def geometry_col_z1(data: Dict) -> str:
     conn_arrow(layers, cx, od_b.bottom, calc_b.top, BLUE)
     y = calc_b.bottom + 40
     
-#     # Output with explanation
-#     out_w = 165
-#     out_h = 80
-#     ox = cx - out_w // 2
-    
-#     out_svg = f'''<g transform="translate({ox},{y})">
-# <rect width="{out_w}" height="{out_h}" rx="8" fill="{GREEN}15" stroke="{GREEN}" stroke-width="2"/>
-# <text x="{out_w//2}" y="22" fill="{GREEN}" font-size="15" text-anchor="middle" font-weight="700">B = {wt:.2f} mm</text>
-# <text x="{out_w//2}" y="40" fill="#64748b" font-size="8" text-anchor="middle">Wall Thickness</text>
-# <line x1="10" y1="50" x2="{out_w - 10}" y2="50" stroke="#e2e8f0"/>
-# <text x="{out_w//2}" y="64" fill="#94a3b8" font-size="6" text-anchor="middle">B defines through-wall extent</text>
-# <text x="{out_w//2}" y="74" fill="#94a3b8" font-size="6" text-anchor="middle">a/B = crack depth ratio (0->1)</text>
-# </g>'''
-#     layers.add_elem(out_svg)
-#     out_b = Bounds(ox, y, out_w, out_h)
-    # conn_arrow(layers, cx, calc_b.bottom, out_b.top, GREEN)
     
     end_y = calc_b.bottom + 45
     add_dot(layers, cx, calc_b.bottom, BLUE)

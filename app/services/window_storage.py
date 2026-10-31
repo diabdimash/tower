@@ -47,7 +47,6 @@ class WindowStorage:
         
         return metadata
     
-    # def load_windows(self, analysis_id: str, window_type: Optional[str] = None) -> dict:
     def load_windows(self, analysis_id: str, window_type: Optional[str] = None):
         """
         Load windows from Parquet. Uses cache for repeated access.
@@ -89,9 +88,6 @@ class WindowStorage:
         
         # Cache for this session
         self._cache[cache_key] = result
-        # import sys
-        # size_mb = sys.getsizeof(str(self._cache)) / 1024 / 1024
-        # print(f"WindowStorage cache: {len(self._cache)} keys, ~{size_mb:.1f}MB")
         return result
     
     def _convert_numpy_to_python(self, obj):
@@ -109,5 +105,4 @@ class WindowStorage:
     
     def clear_cache(self):
         """Clear memory cache (call when switching analyses)."""
-        # print("Clearing window storage cache!!!!!!!!!!!!")
         self._cache.clear()

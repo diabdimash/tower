@@ -92,16 +92,6 @@ class JointLoader:
         if not filepath.exists():
             raise FileNotFoundError(f"File not found: {filepath}")
         
-        # Read Excel file
-        # try:
-        #     df = pd.read_excel(
-        #         filepath,
-        #         sheet_name=self.sheet_name,
-        #         header=None,
-        #         skiprows=self.header_rows
-        #     )
-        # except Exception as e:
-        #     raise ValueError(f"Failed to read Excel file: {e}")
         # Read Excel file - try different sheet name cases
         try:
             # Try exact name first

@@ -157,7 +157,6 @@ def render_crack_diagram_z1(cx: int, y: int, a: float, c2: float, p: float, is_e
         crack_bot = crack_cy + crack_a_px / 2
         crack_svg = f'<ellipse cx="{wall_cx}" cy="{crack_cy}" rx="{crack_c_px}" ry="{crack_a_px/2}" fill="{color}20" stroke="{color}" stroke-width="2"/>'
     else:
-        # Surface: semi-ellipse
         crack_cy = wall_y
         crack_top = wall_y
         crack_bot = wall_y + crack_a_px

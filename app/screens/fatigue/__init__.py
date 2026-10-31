@@ -1,14 +1,3 @@
-# # app/screens/fatigue/__init__.py
-# """Fatigue fracture mechanics analysis screens."""
-
-# from .single.screen import fatigue_single_screen
-# from .batch.screen import fatigue_batch_screen
-
-# __all__ = [
-#     'fatigue_single_screen',
-#     'fatigue_batch_screen',
-# ]
-
 # app/screens/fatigue/__init__.py
 """Fatigue fracture mechanics analysis screens."""
 

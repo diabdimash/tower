@@ -42,7 +42,6 @@ class CollapsibleCard:
             'w-full items-center justify-between cursor-pointer select-none hover:bg-gray-50 flex-nowrap'
         ).style('padding: 10px 14px;').on('click', self._toggle):
             
-            # Left: icon + title + badge
             with ui.row().classes('items-center gap-2 min-w-0 flex-1 flex-nowrap'):
                 if self.icon:
                     ui.icon(self.icon, size='xs').classes('text-gray-500 flex-shrink-0')
@@ -56,7 +55,6 @@ class CollapsibleCard:
                         'text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600 font-medium flex-shrink-0'
                     )
             
-            # Right: chevron
             self._chevron = ui.icon(
                 'expand_less' if self._expanded else 'expand_more',
                 size='xs'

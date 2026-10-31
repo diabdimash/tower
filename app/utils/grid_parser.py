@@ -22,22 +22,6 @@ def _split_numeric_and_row_labels_simple(df_all: pd.DataFrame):
     # (0,0) is the row-label header; row 0 are column headers; col 0 are row labels
     
     
-    # debug_dir = "debug_output"
-    # if not os.path.exists(debug_dir):
-    #     os.makedirs(debug_dir)
-    
-    # timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    # debug_file = os.path.join(debug_dir, f"split_debug_{timestamp}.txt")
-    
-    # with open(debug_file, 'w') as f:
-    #     f.write("SPLIT FUNCTION DEBUG\n")
-    #     f.write("=" * 80 + "\n")
-    #     f.write(f"df_all shape: {df_all.shape}\n")
-    #     f.write(f"First 5x5 of df_all:\n{df_all.iloc[:5, :5]}\n")
-    #     f.write(f"\nRow 0 (should be headers): {df_all.iloc[0, :10].tolist()}\n")
-    #     f.write(f"Col 0 (should be row labels): {df_all.iloc[:10, 0].tolist()}\n")
-            
-
     row_label_name = 'Position'  # or extract from df_all.iat[0,0] if present
 
     # Get headers from row 0 (skip the first cell which is the corner)

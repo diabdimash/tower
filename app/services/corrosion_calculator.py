@@ -19,8 +19,6 @@ class CalculationStatus(Enum):
     ERROR = "error"
 
 
-
-
 @dataclass
 class CalculationResult:
     """Result of a single corrosion rate calculation."""
@@ -40,21 +38,6 @@ class CalculationResult:
     reason: Optional[str] = None
     error: Optional[str] = None
 
-# @dataclass
-# class CalculationResult:
-#     """Result of a single corrosion rate calculation."""
-#     status: CalculationStatus
-#     item_id: str
-#     filename: str
-    
-#     # Success fields
-#     rate: Optional[float] = None
-#     t_min: Optional[float] = None
-#     nominal: Optional[float] = None
-    
-#     # Skip/error fields
-#     reason: Optional[str] = None
-#     error: Optional[str] = None
     
     def to_dict(self) -> dict:
         """Convert to dictionary for UI consumption."""
@@ -63,12 +46,6 @@ class CalculationResult:
             'file': self.filename,
             'item_id': self.item_id,
         }
-        # if self.status == CalculationStatus.SUCCESS:
-        #     result.update({
-        #         'rate': self.rate,
-        #         't_min': self.t_min,
-        #         'nominal': self.nominal,
-        #     })
 
         if self.status == CalculationStatus.SUCCESS:
             result.update({
@@ -250,7 +227,6 @@ class CorrosionCalculator:
                 )
             
             # Apply update to batch item
-            # self._apply_calculated_rate(batch_id, item_id, item, preset, calculated_rate)
             pipe_type = preset.get('pipe_type', '')
             floor_rate = self.FLOOR_RATES.get(pipe_type, 0)
             floored = calculated_rate < floor_rate
@@ -261,14 +237,6 @@ class CorrosionCalculator:
             
             logger.debug(f"Calculated rate for {filename}: {calculated_rate:.4f} mm/yr")
             
-            # return CalculationResult(
-            #     status=CalculationStatus.SUCCESS,
-            #     item_id=item_id,
-            #     filename=filename,
-            #     rate=calculated_rate,
-            #     t_min=t_min_measured,
-            #     nominal=nominal_wall_mm
-            # )
             return CalculationResult(
                 status=CalculationStatus.SUCCESS,
                 item_id=item_id,
