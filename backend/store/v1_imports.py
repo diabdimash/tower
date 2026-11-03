@@ -25,6 +25,15 @@ class V1ImportStore:
                     chunk)}
         return found
 
+    def scan_ids(self) -> List[str]:
+        """Every imported scan, in batch order where it has one."""
+        with self.db.read() as conn:
+            rows = conn.execute(
+                'SELECT v.scan_id FROM v1_scans v LEFT JOIN batch_scans s ON s.scan_id = v.scan_id '
+                'LEFT JOIN batches b ON b.id = s.batch_id GROUP BY v.scan_id '
+                'ORDER BY MIN(b.created_at) IS NULL, MIN(b.created_at), MIN(s.position), v.imported_at').fetchall()
+        return [r['scan_id'] for r in rows]
+
     def record(self, source: V1Scan, results: Sequence[V1Result], batches: Sequence[Tuple[str, int]]) -> None:
         """
         The scan's v1 results, its batch places, and where it came from, in

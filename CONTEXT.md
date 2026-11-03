@@ -40,6 +40,10 @@ _Avoid_: histogram file, load data
 One evaluation of one scan with one set of inputs by one engine version. Once made it never changes; re-running makes a new assessment.
 _Avoid_: analysis, calculation, result
 
+**Headline answer**:
+An assessment's worst remaining life for each check (collapse, burst, CF bottom, CF top, and the CF sensitivity study when it was asked for), with where along the scan it falls. It is what a report states and what v1 and v2 are compared on.
+_Avoid_: summary, min RL
+
 **Window**:
 An axial slice of a scan, a fixed number of readings long, assessed on its own; a scan's remaining life is the worst over its windows.
 _Avoid_: section, segment
@@ -73,3 +77,7 @@ _Avoid_: template, config
 **v1 result**:
 The headline results of an assessment made by v1, imported read-only with the inputs it was made with. Never treated as an assessment: it has no windows and can't be rebuilt.
 _Avoid_: legacy assessment, old analysis
+
+**Superseded v1 result**:
+A v1 result that v1's own code, as it stood when v2 was extracted, no longer gives for the same readings and inputs: it was made by an earlier v1. Its difference from v2 is not a v2 change.
+_Avoid_: stale (that is an assessment whose scan or inputs changed), wrong result

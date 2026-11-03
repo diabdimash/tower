@@ -12,6 +12,7 @@ from typing import Optional
 
 from backend.jobs.runner import JobRunner
 from backend.services.assessments import AssessmentService
+from backend.services.v1_comparison import V1ComparisonService
 from backend.services.v1_import import V1ImportService
 from backend.store.assessments import AssessmentStore
 from backend.store.batches import BatchStore
@@ -20,6 +21,7 @@ from backend.store.jobs import JobStore
 from backend.store.migrations import migrate
 from backend.store.presets import PresetStore
 from backend.store.scans import ScanStore
+from backend.store.v1_comparisons import V1ComparisonStore
 from backend.store.v1_imports import V1ImportStore
 
 APP_FOLDER = 'Tower2'
@@ -61,11 +63,15 @@ class Backend:
     # Built last: job tasks are given this backend, and the import starts jobs
     jobs: JobRunner = field(init=False)
     v1_import: V1ImportService = field(init=False)
+    v1_comparison: V1ComparisonService = field(init=False)
 
     def __post_init__(self):
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
+        imports = V1ImportStore(self.db)
         object.__setattr__(self, 'v1_import', V1ImportService(
-            self.data_root, self.scans, self.batches, self.presets, V1ImportStore(self.db), self.jobs))
+            self.data_root, self.scans, self.batches, self.presets, imports, self.jobs))
+        object.__setattr__(self, 'v1_comparison', V1ComparisonService(
+            self.scans, self.assessments, imports, V1ComparisonStore(self.db), self.batches, self.jobs))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:

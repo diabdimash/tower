@@ -44,7 +44,14 @@ def known_inputs(v1_inputs: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     fields = AssessmentInputs.model_fields
     known = {k: v for k, v in v1_inputs.items() if k in fields}
     other = sorted(set(v1_inputs) - set(fields) - V1_DROPPED_INPUTS)
-    return known, ([f'v1 inputs not carried over: {", ".join(other)}'] if other else [])
+    notes = [f'v1 inputs not carried over: {", ".join(other)}'] if other else []
+    # v1's batch runs set analysis_mode from the screen's mode key when it was present
+    mode = str(v1_inputs.get('mode') or '').lower()
+    if mode in ('global', 'local') and mode != str(known.get('analysis_mode', 'global')).lower():
+        notes.append(f"v1's mode ({mode}) and analysis_mode ({known.get('analysis_mode')}) disagree; "
+                     f"{mode} is used, as v1's batch runs did")
+        known['analysis_mode'] = mode
+    return known, notes
 
 
 def convert_inputs(v1_inputs: Dict[str, Any]) -> Tuple[Optional[AssessmentInputs], List[str]]:

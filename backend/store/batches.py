@@ -3,7 +3,7 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from backend.domain.batch import Batch
 from backend.store.database import Database
@@ -44,6 +44,16 @@ class BatchStore:
             rows = conn.execute('SELECT scan_id FROM batch_scans WHERE batch_id = ? ORDER BY position, scan_id',
                                 (batch_id,)).fetchall()
         return [r['scan_id'] for r in rows]
+
+    def names_by_scan(self) -> Dict[str, List[str]]:
+        """The names of the batches each scan is in."""
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT s.scan_id, b.name FROM batch_scans s JOIN batches b ON b.id = s.batch_id '
+                                'ORDER BY b.created_at, b.id').fetchall()
+        names: Dict[str, List[str]] = {}
+        for r in rows:
+            names.setdefault(r['scan_id'], []).append(r['name'])
+        return names
 
     def add_scan(self, batch_id: str, scan_id: str, position: Optional[int] = None) -> None:
         """Put the scan in the batch (last, unless a position is given); already there changes nothing."""

@@ -57,7 +57,34 @@ def assess(
     filtered, _ = apply_cleanliness_filter(grid, **reading_limits(inputs))
     calc_inputs = CalcInputs.from_dict(inputs)
     run_analyses = {check: bool(inputs.get(f'run_{check}', True)) for check in CHECKS}
-    return CalcEngine().compute(
+    result = CalcEngine().compute(
         calc_inputs, filtered, calc_inputs.s_mm, circumferential_spacing_mm(inputs, grid),
         progress, run_analyses, only_window=only_window,
     )
+    if inputs.get('run_cf_sensitivity'):
+        _add_sensitivity_headline(result)
+    return result
+
+
+def _add_sensitivity_headline(result: Dict[str, Any]) -> None:
+    """
+    min_rl_cf_<check>_sens_years / _pos_mm: the lowest critical remaining life
+    in the circumferential flaw sensitivity study over the windows (the first
+    window, on a tie). v1 worked this out in its analysis service after the
+    engine ran, so it was left behind when the engine was extracted.
+    """
+    for check in ('cf_bottom', 'cf_top'):
+        found = []
+        for window in result.get('windows', {}).get(check) or []:
+            sensitivity = window.get('sensitivity')
+            if not sensitivity:
+                continue
+            value = (sensitivity.get('critical_remaining_life') if isinstance(sensitivity, dict)
+                     else getattr(sensitivity, 'critical_remaining_life', None))
+            if value is not None:
+                found.append((value, window.get('position_mm')))
+        if found:
+            values = [v for v, _ in found]
+            value, position = found[values.index(min(values))]
+            result[f'min_rl_{check}_sens_years'] = value
+            result[f'min_rl_{check}_sens_pos_mm'] = position

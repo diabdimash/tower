@@ -223,3 +223,11 @@ def test_an_interrupted_scan_import_completes_without_a_second_copy(backend, v1)
 def test_only_a_v1_folder_is_imported_from(backend, tmp_path):
     with pytest.raises(NotAV1DataFolder):
         backend.v1_import.plan(tmp_path / 'v2')
+
+
+def test_v1s_mode_key_decides_the_analysis_mode_when_they_disagree():
+    from backend.domain.v1_import import convert_inputs
+    inputs, notes = convert_inputs({**BATCH_INPUTS, 'mode': 'Local', 'analysis_mode': 'global'})
+    assert inputs.analysis_mode == 'local' and any('disagree' in n for n in notes)
+    inputs, notes = convert_inputs({**BATCH_INPUTS, 'mode': 'Global', 'analysis_mode': 'global'})
+    assert inputs.analysis_mode == 'global' and notes == []

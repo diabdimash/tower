@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, List, Optional
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from backend.domain.assessment import CHECKS, Assessment, WindowSummary
+from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, WindowSummary
 from backend.store.assessments import AssessmentStore, to_json
 from backend.store.scans import ScanStore
 from engine import ENGINE_VERSION
@@ -75,6 +75,11 @@ class AssessmentService:
         )
         self.store.save(assessment, _window_summaries(result))
         return assessment
+
+    def evaluate(self, scan_id: str, inputs: AssessmentInputs) -> Dict[str, Any]:
+        """The scalar results of assessing the scan with these inputs, without storing an assessment."""
+        grid = self.scans.grid(scan_id)
+        return _plain(_scalars(engine_assess(grid.as_engine_grid(), inputs.to_engine())))
 
     def get(self, assessment_id: str) -> Assessment:
         return self.store.get(assessment_id)

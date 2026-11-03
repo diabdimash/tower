@@ -160,6 +160,23 @@ MIGRATIONS: Tuple[Migration, ...] = (
         """,
         'CREATE INDEX idx_v1_results_scan ON v1_results (scan_id)',
     )),
+    Migration(5, 'v1 comparisons', (
+        """
+        CREATE TABLE v1_comparisons (
+            v1_result_id         TEXT NOT NULL REFERENCES v1_results(id) ON DELETE CASCADE,
+            engine_version       TEXT NOT NULL,
+            scan_id              TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+            compared_at          TEXT NOT NULL,
+            basis                TEXT NOT NULL,
+            not_compared_because TEXT,
+            assessment_id        TEXT REFERENCES assessments(id) ON DELETE SET NULL,
+            v1_c_mm              REAL,
+            v2_c_mm              REAL,
+            differences_json     TEXT NOT NULL,
+            PRIMARY KEY (v1_result_id, engine_version)
+        )
+        """,
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

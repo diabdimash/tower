@@ -145,7 +145,8 @@ a = Analysis(
             'backend.jobs.worker', 'backend.jobs.memory', 'backend.jobs.assess', 'backend.jobs.import_v1',
             'backend.domain.batch', 'backend.domain.preset', 'backend.domain.v1_import', 'backend.store.batches',
             'backend.store.presets', 'backend.store.v1_folder', 'backend.store.v1_imports',
-            'backend.services.v1_import',
+            'backend.services.v1_import', 'backend.services.v1_comparison', 'backend.store.v1_comparisons',
+            'backend.domain.v1_comparison', 'backend.jobs.compare_v1',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',
