@@ -44,8 +44,12 @@ class AssessmentService:
         self.scans = scans
         self.store = store
 
-    def assess(self, scan_id: str, progress: Optional[Callable[..., None]] = None) -> Assessment:
-        """Assess the scan with its current inputs and store the result."""
+    def assess(self, scan_id: str, progress: Optional[Callable[..., None]] = None,
+               assessment_id: Optional[str] = None) -> Assessment:
+        """
+        Assess the scan with its current inputs and store the result. A job
+        passes the id, so it can tell whether an item was already saved.
+        """
         inputs = self.scans.inputs(scan_id)
         if inputs is None:
             raise NoInputs(scan_id)
@@ -59,7 +63,7 @@ class AssessmentService:
         seconds = time.perf_counter() - started
 
         assessment = Assessment(
-            id=uuid.uuid4().hex,
+            id=assessment_id or uuid.uuid4().hex,
             scan_id=scan_id,
             created_at=datetime.now(timezone.utc),
             engine_version=ENGINE_VERSION,
@@ -74,6 +78,9 @@ class AssessmentService:
 
     def get(self, assessment_id: str) -> Assessment:
         return self.store.get(assessment_id)
+
+    def exists(self, assessment_id: str) -> bool:
+        return self.store.exists(assessment_id)
 
     def latest(self, scan_id: str) -> Optional[Assessment]:
         return self.store.latest(scan_id)

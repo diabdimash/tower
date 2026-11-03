@@ -6,13 +6,15 @@ assembled (ADR 0007).
 
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from backend.jobs.runner import JobRunner
 from backend.services.assessments import AssessmentService
 from backend.store.assessments import AssessmentStore
 from backend.store.database import DATABASE_FILE, Database
+from backend.store.jobs import JobStore
 from backend.store.migrations import migrate
 from backend.store.scans import ScanStore
 
@@ -50,6 +52,10 @@ class Backend:
     db: Database
     scans: ScanStore
     assessments: AssessmentService
+    jobs: JobRunner = field(init=False)   # its tasks are given this backend, so it is built last
+
+    def __post_init__(self):
+        object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:

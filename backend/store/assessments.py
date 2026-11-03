@@ -68,6 +68,10 @@ class AssessmentStore:
             raise AssessmentNotFound(assessment_id)
         return _assessment(row)
 
+    def exists(self, assessment_id: str) -> bool:
+        with self.db.read() as conn:
+            return conn.execute('SELECT 1 FROM assessments WHERE id = ?', (assessment_id,)).fetchone() is not None
+
     def for_scan(self, scan_id: str) -> List[Assessment]:
         """Oldest first."""
         with self.db.read() as conn:

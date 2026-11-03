@@ -66,6 +66,37 @@ MIGRATIONS: Tuple[Migration, ...] = (
         )
         """,
     )),
+    Migration(3, 'jobs', (
+        """
+        CREATE TABLE jobs (
+            id           TEXT PRIMARY KEY,
+            kind         TEXT NOT NULL,
+            name         TEXT,
+            state        TEXT NOT NULL,
+            created_at   TEXT NOT NULL,
+            started_at   TEXT,
+            finished_at  TEXT,
+            heartbeat_at TEXT,
+            runner_pid   INTEGER
+        )
+        """,
+        """
+        CREATE TABLE job_items (
+            job_id      TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+            position    INTEGER NOT NULL,
+            item_key    TEXT NOT NULL,
+            state       TEXT NOT NULL,
+            attempts    INTEGER NOT NULL DEFAULT 0,
+            result      TEXT,
+            error       TEXT,
+            seconds     REAL,
+            peak_mb     REAL,
+            finished_at TEXT,
+            PRIMARY KEY (job_id, position),
+            UNIQUE (job_id, item_key)
+        )
+        """,
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

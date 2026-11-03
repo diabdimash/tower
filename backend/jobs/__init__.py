@@ -1,0 +1,19 @@
+# backend/jobs/__init__.py
+"""
+The job runner: long work run item by item in worker processes.
+
+A task is a module with two functions:
+
+    size(backend, key) -> int     readings the item works on, for the memory estimate
+    run(backend, job_id, key) -> str
+        does the item and returns its result (e.g. an assessment id). It must
+        be safe to run twice for the same job and key: an item that was running
+        when a process stopped is run again on resume.
+
+TASKS maps a job kind to its task module. Workers import the module by name,
+so tasks must live in importable modules.
+"""
+
+TASKS = {
+    'assess': 'backend.jobs.assess',
+}
