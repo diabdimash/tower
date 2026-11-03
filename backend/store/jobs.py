@@ -4,10 +4,11 @@ Jobs and their items. Only the process running a job writes to it; workers
 never touch these tables.
 """
 
+import json
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 import psutil
 
@@ -39,13 +40,14 @@ class JobStore:
     def __init__(self, db: Database):
         self.db = db
 
-    def create(self, kind: str, keys: Iterable[str], name: Optional[str] = None) -> Job:
+    def create(self, kind: str, keys: Iterable[str], name: Optional[str] = None,
+               params: Optional[Dict[str, Any]] = None) -> Job:
         """A queued job with one pending item per distinct key, in the given order."""
         keys = list(dict.fromkeys(keys))
         job_id = uuid.uuid4().hex
         with self.db.transaction() as conn:
-            conn.execute("INSERT INTO jobs (id, kind, name, state, created_at) VALUES (?, ?, ?, 'queued', ?)",
-                         (job_id, kind, name, _now()))
+            conn.execute("INSERT INTO jobs (id, kind, name, state, created_at, params_json) "
+                         "VALUES (?, ?, ?, 'queued', ?, ?)", (job_id, kind, name, _now(), json.dumps(params or {})))
             conn.executemany("INSERT INTO job_items (job_id, position, item_key, state) VALUES (?, ?, ?, 'pending')",
                              [(job_id, i, key) for i, key in enumerate(keys)])
         return self.get(job_id)
@@ -56,6 +58,13 @@ class JobStore:
         if row is None:
             raise JobNotFound(job_id)
         return _job(row)
+
+    def params(self, job_id: str) -> Dict[str, Any]:
+        with self.db.read() as conn:
+            row = conn.execute('SELECT params_json FROM jobs WHERE id = ?', (job_id,)).fetchone()
+        if row is None:
+            raise JobNotFound(job_id)
+        return json.loads(row['params_json'] or '{}')
 
     def list(self, states: Optional[Iterable[JobState]] = None) -> List[Job]:
         """Newest first."""

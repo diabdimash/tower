@@ -23,7 +23,7 @@ import time
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
-from typing import Callable, Deque, Dict, Iterable, List, Mapping, Optional, Protocol
+from typing import Any, Callable, Deque, Dict, Iterable, List, Mapping, Optional, Protocol
 
 from backend.domain.job import Job, JobEvent, JobItem
 from backend.jobs import TASKS, memory, worker
@@ -52,13 +52,15 @@ class JobRunner:
         self.tasks = dict(tasks)
         self.max_workers = max_workers
 
-    def create(self, kind: str, keys: Iterable[str], name: Optional[str] = None) -> Job:
+    def create(self, kind: str, keys: Iterable[str], name: Optional[str] = None,
+               params: Optional[Dict[str, Any]] = None) -> Job:
+        """params: plain JSON values the task reads with store.params(job_id)."""
         if kind not in self.tasks:
             raise UnknownJobKind(kind)
         keys = list(keys)
         if not keys:
             raise ValueError('a job needs at least one item')
-        return self.store.create(kind, keys, name)
+        return self.store.create(kind, keys, name, params)
 
     def get(self, job_id: str) -> Job:
         return self.store.get(job_id)

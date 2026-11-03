@@ -35,9 +35,11 @@ class ScanStore:
     def _path(self, scan_id: str) -> Path:
         return self.folder / f'{scan_id}.parquet'
 
-    def add(self, name: str, grid: ScanGrid, source_filename: Optional[str] = None) -> Scan:
+    def add(self, name: str, grid: ScanGrid, source_filename: Optional[str] = None,
+            scan_id: Optional[str] = None) -> Scan:
+        """A new scan; an import passes the id, so it can tell whether a scan was already added."""
         scan = Scan(
-            id=uuid.uuid4().hex,
+            id=scan_id or uuid.uuid4().hex,
             name=name,
             source_filename=source_filename,
             n_rows=grid.shape[0],
@@ -65,6 +67,10 @@ class ScanStore:
         if row is None:
             raise ScanNotFound(scan_id)
         return Scan(**dict(row))
+
+    def exists(self, scan_id: str) -> bool:
+        with self.db.read() as conn:
+            return conn.execute('SELECT 1 FROM scans WHERE id = ?', (scan_id,)).fetchone() is not None
 
     def list(self) -> List[Scan]:
         with self.db.read() as conn:

@@ -1,0 +1,112 @@
+# backend/store/v1_folder.py
+"""
+Read-only access to a v1 data folder (ADR 0004). The database is opened with
+mode=ro and readings are only ever read, so v1 stays exactly as it was and
+stays usable.
+"""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, Optional
+
+import pandas as pd
+
+from backend.domain.scan import ScanGrid
+
+V1_DATABASE = 'metadata.db'
+
+
+class NotAV1DataFolder(Exception):
+    pass
+
+
+class V1Folder:
+    def __init__(self, root: Path):
+        self.root = Path(root).resolve()
+        if not (self.root / V1_DATABASE).is_file():
+            raise NotAV1DataFolder(f'{self.root} has no {V1_DATABASE}')
+
+    @contextmanager
+    def _read(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect((self.root / V1_DATABASE).as_uri() + '?mode=ro', uri=True, timeout=30)
+        conn.row_factory = sqlite3.Row
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def _rows(self, sql: str, *args) -> List[Dict[str, Any]]:
+        with self._read() as conn:
+            return [dict(r) for r in conn.execute(sql, args).fetchall()]
+
+    # ------------------------------------------------------------ whole folder
+    def datasets(self) -> List[Dict[str, Any]]:
+        return self._rows('SELECT id, source_filename, row_count, col_count, grid_hash FROM datasets')
+
+    def sessions(self) -> List[Dict[str, Any]]:
+        return self._rows('SELECT id, name, dataset_id, source_batch_item_id, current_inputs, updated_at FROM sessions')
+
+    def batches(self) -> List[Dict[str, Any]]:
+        return self._rows('SELECT id, name, description, created_at FROM batch_sessions ORDER BY created_at, id')
+
+    def batch_items(self) -> List[Dict[str, Any]]:
+        return self._rows('SELECT b.id, b.batch_session_id, b.dataset_id, b.filename, b.display_order '
+                          'FROM batch_items b JOIN batch_sessions s ON s.id = b.batch_session_id '
+                          'ORDER BY s.created_at, s.id, b.display_order, b.created_at, b.id')
+
+    def presets(self) -> List[Dict[str, Any]]:
+        return self._rows('SELECT * FROM presets ORDER BY category, name')
+
+    def fatigue_counts(self) -> Dict[str, int]:
+        with self._read() as conn:
+            return {table: conn.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
+                    for table in ('fatigue_sessions', 'fatigue_batch_sessions', 'fatigue_presets')}
+
+    def has_readings(self, dataset_id: str) -> bool:
+        return (self.root / 'datasets' / dataset_id / 'data.parquet').is_file()
+
+    # ------------------------------------------------------------ one dataset
+    def dataset(self, dataset_id: str) -> Dict[str, Any]:
+        rows = self._rows('SELECT * FROM datasets WHERE id = ?', dataset_id)
+        if not rows:
+            raise KeyError(f'v1 dataset {dataset_id}')
+        return rows[0]
+
+    def sessions_for(self, dataset_id: str) -> List[Dict[str, Any]]:
+        """Most recently changed first."""
+        return self._rows('SELECT * FROM sessions WHERE dataset_id = ? ORDER BY updated_at DESC, id', dataset_id)
+
+    def batch_items_for(self, dataset_id: str) -> List[Dict[str, Any]]:
+        return self._rows('SELECT * FROM batch_items WHERE dataset_id = ? ORDER BY created_at, id', dataset_id)
+
+    def analysis(self, analysis_id: Optional[str]) -> Optional[Dict[str, Any]]:
+        rows = self._rows("SELECT * FROM analyses WHERE id = ? AND status = 'complete'", analysis_id)
+        return rows[0] if rows else None
+
+    def latest_batch_analysis(self, batch_item_id: str) -> Optional[Dict[str, Any]]:
+        """The latest batch run v1 tagged with the item (older batch runs were not always tagged)."""
+        return self._latest('batch_item_id = ? AND session_id IS NULL', batch_item_id)
+
+    def latest_session_analysis(self, session_id: str) -> Optional[Dict[str, Any]]:
+        return self._latest('session_id = ?', session_id)
+
+    def _latest(self, where: str, *args) -> Optional[Dict[str, Any]]:
+        rows = self._rows(f"SELECT * FROM analyses WHERE {where} AND status = 'complete' "
+                          'ORDER BY COALESCE(completed_at, started_at, created_at) DESC, id LIMIT 1', *args)
+        return rows[0] if rows else None
+
+    def grid(self, dataset_id: str) -> ScanGrid:
+        """
+        v1 keeps a scan as data.parquet: the first column is the row labels
+        (axial positions), the rest one column per circumferential position.
+        """
+        frame = pd.read_parquet(self.root / 'datasets' / dataset_id / 'data.parquet')
+        frame = frame[[c for c in frame.columns if not str(c).startswith('_')]]   # v1's row ids, if any
+        return ScanGrid.build(frame.iloc[:, 0], frame.columns[1:],
+                              frame.iloc[:, 1:].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float))
+
+
+def loads(value: Optional[str]) -> Optional[Dict[str, Any]]:
+    return json.loads(value) if value else None

@@ -97,6 +97,69 @@ MIGRATIONS: Tuple[Migration, ...] = (
         )
         """,
     )),
+    Migration(4, 'batches, presets and v1 imports', (
+        # What a job's task needs beyond its item keys, e.g. the folder an import reads
+        'ALTER TABLE jobs ADD COLUMN params_json TEXT',
+        """
+        CREATE TABLE batches (
+            id          TEXT PRIMARY KEY,
+            name        TEXT NOT NULL,
+            description TEXT,
+            created_at  TEXT NOT NULL,
+            v1_id       TEXT UNIQUE
+        )
+        """,
+        """
+        CREATE TABLE batch_scans (
+            batch_id TEXT NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+            scan_id  TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            PRIMARY KEY (batch_id, scan_id)
+        )
+        """,
+        'CREATE INDEX idx_batch_scans_scan ON batch_scans (scan_id)',
+        """
+        CREATE TABLE presets (
+            id           TEXT PRIMARY KEY,
+            name         TEXT NOT NULL UNIQUE,
+            description  TEXT,
+            category     TEXT,
+            manufacturer TEXT,
+            pipe_type    TEXT,
+            joint_type   TEXT,
+            inputs_json  TEXT NOT NULL,
+            created_at   TEXT NOT NULL,
+            v1_id        TEXT UNIQUE
+        )
+        """,
+        # Where an imported scan came from in v1; written last, so its presence
+        # means the scan's import is complete.
+        """
+        CREATE TABLE v1_scans (
+            scan_id         TEXT PRIMARY KEY REFERENCES scans(id) ON DELETE CASCADE,
+            v1_dataset_id   TEXT NOT NULL UNIQUE,
+            v1_session_ids  TEXT NOT NULL,
+            v1_batch_items  TEXT NOT NULL,
+            imported_at     TEXT NOT NULL,
+            notes_json      TEXT NOT NULL
+        )
+        """,
+        # v1's headline results, read-only and never treated as v2 assessments
+        """
+        CREATE TABLE v1_results (
+            id               TEXT PRIMARY KEY,
+            scan_id          TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+            made_for         TEXT NOT NULL,
+            shown_by_v1      INTEGER NOT NULL,
+            made_at          TEXT,
+            readings_changed INTEGER NOT NULL,
+            v1_inputs_json   TEXT NOT NULL,
+            inputs_json      TEXT,
+            results_json     TEXT NOT NULL
+        )
+        """,
+        'CREATE INDEX idx_v1_results_scan ON v1_results (scan_id)',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

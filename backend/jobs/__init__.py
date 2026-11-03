@@ -11,9 +11,11 @@ A task is a module with two functions:
         when a process stopped is run again on resume.
 
 TASKS maps a job kind to its task module. Workers import the module by name,
-so tasks must live in importable modules.
+so tasks must live in importable modules. What a task needs beyond its key
+(e.g. the folder an import reads) is in the job's params.
 """
 
 TASKS = {
     'assess': 'backend.jobs.assess',
+    'import_v1': 'backend.jobs.import_v1',
 }

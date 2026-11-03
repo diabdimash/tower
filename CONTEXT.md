@@ -56,6 +56,20 @@ _Avoid_: outdated, needs recalc
 Assessing one scan with its own inputs, from the calc screen.
 _Avoid_: session calc
 
+**Batch**:
+A named, ordered set of scans assessed together. Each scan in it keeps its own inputs, often set alike from a preset.
+_Avoid_: batch session, project
+
 **Batch run**:
-Assessing many scans with shared inputs. A batch run is a single run repeated per scan; it never assesses a scan differently.
+Assessing every scan in a batch, each with its own inputs. A batch run is a single run repeated per scan; it never assesses a scan differently.
 _Avoid_: bulk run, parallel run
+
+**Preset**:
+Named values for some of the inputs — typically one riser model's pipe and load figures — applied over a scan's inputs.
+_Avoid_: template, config
+
+### Coming from v1
+
+**v1 result**:
+The headline results of an assessment made by v1, imported read-only with the inputs it was made with. Never treated as an assessment: it has no windows and can't be rebuilt.
+_Avoid_: legacy assessment, old analysis

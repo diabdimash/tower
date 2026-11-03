@@ -12,11 +12,15 @@ from typing import Optional
 
 from backend.jobs.runner import JobRunner
 from backend.services.assessments import AssessmentService
+from backend.services.v1_import import V1ImportService
 from backend.store.assessments import AssessmentStore
+from backend.store.batches import BatchStore
 from backend.store.database import DATABASE_FILE, Database
 from backend.store.jobs import JobStore
 from backend.store.migrations import migrate
+from backend.store.presets import PresetStore
 from backend.store.scans import ScanStore
+from backend.store.v1_imports import V1ImportStore
 
 APP_FOLDER = 'Tower2'
 DATA_ROOT_ENV = 'TOWER2_DATA_ROOT'   # not DATA_ROOT, which points the old app/ at v1-format data
@@ -52,10 +56,16 @@ class Backend:
     db: Database
     scans: ScanStore
     assessments: AssessmentService
-    jobs: JobRunner = field(init=False)   # its tasks are given this backend, so it is built last
+    batches: BatchStore
+    presets: PresetStore
+    # Built last: job tasks are given this backend, and the import starts jobs
+    jobs: JobRunner = field(init=False)
+    v1_import: V1ImportService = field(init=False)
 
     def __post_init__(self):
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
+        object.__setattr__(self, 'v1_import', V1ImportService(
+            self.data_root, self.scans, self.batches, self.presets, V1ImportStore(self.db), self.jobs))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:
@@ -68,4 +78,5 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     migrate(db)
     scans = ScanStore(db, root / 'scans')
     return Backend(data_root=root, db=db, scans=scans,
-                   assessments=AssessmentService(scans, AssessmentStore(db)))
+                   assessments=AssessmentService(scans, AssessmentStore(db)),
+                   batches=BatchStore(db), presets=PresetStore(db))

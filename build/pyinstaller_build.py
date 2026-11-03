@@ -142,7 +142,10 @@ a = Analysis(
             'backend.store.assessments', 'backend.domain.assessment', 'backend.services', 'backend.services.assessments',
             # Workers import task modules by name, so the analyser can't see them
             'backend.domain.job', 'backend.store.jobs', 'backend.jobs', 'backend.jobs.runner',
-            'backend.jobs.worker', 'backend.jobs.memory', 'backend.jobs.assess',
+            'backend.jobs.worker', 'backend.jobs.memory', 'backend.jobs.assess', 'backend.jobs.import_v1',
+            'backend.domain.batch', 'backend.domain.preset', 'backend.domain.v1_import', 'backend.store.batches',
+            'backend.store.presets', 'backend.store.v1_folder', 'backend.store.v1_imports',
+            'backend.services.v1_import',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',
