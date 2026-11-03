@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from backend.domain.assessment import AssessmentInputs
 from backend.domain.job import Job
 from backend.domain.preset import Preset
 from backend.domain.v1_import import (ImportPlan, V1Result, V1Scan, convert_inputs, known_inputs, v2_id)
@@ -103,20 +104,13 @@ class V1ImportService:
         items = folder.batch_items_for(dataset_id)
         notes: List[str] = []
 
-        # The session's inputs win: it is where an engineer took a batch scan for a closer look
-        if sessions:
-            name, current = sessions[0]['name'], loads(sessions[0]['current_inputs'])
-            if len(sessions) > 1:
-                notes.append(f'{len(sessions)} v1 sessions used these readings; inputs are from the '
-                             f'most recently changed, "{name}"')
-        else:
-            name, current = items[0]['filename'], loads(items[0]['inputs'])
-        inputs = None
-        if current is None:
-            notes.append('no inputs in v1')
-        else:
-            inputs, input_notes = convert_inputs(current)
-            notes += input_notes
+        if len(sessions) > 1:
+            notes.append(f'{len(sessions)} v1 sessions used these readings; the most recently changed, '
+                         f'"{sessions[0]["name"]}", is the one compared with the batch item')
+        name = items[0]['filename'] if items else sessions[0]['name']
+        inputs, input_notes = _current_inputs(items[0] if items else None, sessions[0] if sessions else None,
+                                              folder.latest_analysis_on(dataset_id))
+        notes += input_notes
         for item in items:
             if item['is_compressed']:
                 notes.append(f"v1 dropped columns at import: {item['original_grid_size']} -> "
@@ -130,14 +124,16 @@ class V1ImportService:
         # What v1 showed: a batch item's last_analysis_id (a run in a session opened
         # from the item moves it to the session's result) and each session's latest
         # run. Also each item's latest tagged batch run, so the batch's own answer
-        # is kept when a session run replaced it.
-        shown = ([folder.analysis(i['last_analysis_id']) for i in items]
-                 + [folder.latest_session_analysis(s['id']) for s in sessions])
-        also = [folder.latest_batch_analysis(i['id']) for i in items]
+        # is kept when a session run replaced it. Kept for the record that showed
+        # it: v1 tags runs with session and item ids inconsistently, so where a run
+        # was made can't be told.
+        shown = ([('batch item', folder.analysis(i['last_analysis_id'])) for i in items]
+                 + [('session', folder.latest_session_analysis(s['id'])) for s in sessions])
+        also = [('batch item', folder.latest_batch_analysis(i['id'])) for i in items]
         results: Dict[str, V1Result] = {}
-        for analysis, was_shown in [(a, True) for a in shown] + [(a, False) for a in also]:
+        for (kept_for, analysis), was_shown in [(a, True) for a in shown] + [(a, False) for a in also]:
             if analysis is not None and analysis['id'] not in results:
-                results[analysis['id']] = _v1_result(scan_id, analysis, was_shown, dataset, notes)
+                results[analysis['id']] = _v1_result(scan_id, kept_for, analysis, was_shown, dataset, notes)
 
         self.imports.record(
             V1Scan(scan_id=scan_id, v1_dataset_id=dataset_id, v1_session_ids=[s['id'] for s in sessions],
@@ -149,20 +145,62 @@ class V1ImportService:
         return scan_id
 
 
-def _v1_result(scan_id: str, analysis: Dict[str, Any], shown: bool, dataset: Dict[str, Any],
+def _current_inputs(item: Optional[Dict[str, Any]], session: Optional[Dict[str, Any]],
+                    newest_run: Optional[Dict[str, Any]]) -> Tuple[Optional[AssessmentInputs], List[str]]:
+    """
+    v1 kept a batch scan's inputs twice, on the batch item and on a session
+    opened from it, and the copies drift: every session save wrote both, but
+    batch edits (bulk edit, presets, auto corrosion rate) wrote only the item.
+    So the item's copy is current, unless the session was changed after the
+    newest run on the scan to inputs that run didn't use - an edit made in the
+    session since.
+    """
+    item_raw = loads(item['inputs']) if item else None
+    session_raw = loads(session['current_inputs']) if session else None
+    if item_raw is None and session_raw is None:
+        return None, ['no inputs in v1']
+    if item_raw is None or session_raw is None:
+        return convert_inputs(item_raw if item_raw is not None else session_raw)
+
+    item_inputs, notes = convert_inputs(item_raw)
+    session_inputs, session_notes = convert_inputs(session_raw)
+    item_values = item_inputs.model_dump() if item_inputs else known_inputs(item_raw)[0]
+    session_values = session_inputs.model_dump() if session_inputs else known_inputs(session_raw)[0]
+    differ = sorted(k for k in set(item_values) | set(session_values)
+                    if item_values.get(k) != session_values.get(k))
+    if not differ:
+        return item_inputs, notes
+
+    run_values = convert_inputs(loads(newest_run['inputs']) or {})[0] if newest_run else None
+    edited_since = (newest_run is not None and (session['updated_at'] or '') > _run_time(newest_run)
+                    and (run_values is None or run_values.model_dump() != session_values))
+    chosen = 'session' if edited_since else 'batch item'
+    why = ('the session was changed after the newest run' if edited_since
+           else "v1's batch edits only ever updated the batch item")
+    conflict = (f"v1's batch item and session inputs differ ({'; '.join(f'{k}: batch item {item_values.get(k)!r}, session {session_values.get(k)!r}' for k in differ)}); "
+                f"the {chosen}'s are current because {why}")
+    if edited_since:
+        return session_inputs, session_notes + [conflict]
+    return item_inputs, notes + [conflict]
+
+
+def _run_time(analysis: Dict[str, Any]) -> str:
+    return analysis['completed_at'] or analysis['started_at'] or analysis['created_at'] or ''
+
+
+def _v1_result(scan_id: str, kept_for: str, analysis: Dict[str, Any], shown: bool, dataset: Dict[str, Any],
                notes: List[str]) -> V1Result:
-    made_for = 'session' if analysis['session_id'] else 'batch item'
     v1_inputs = json.loads(analysis['inputs'])
     inputs, input_notes = convert_inputs(v1_inputs)
     for note in input_notes:
-        notes.append(f'v1 result for the {made_for}: {note}')
+        notes.append(f'v1 result for the {kept_for}: {note}')
     results = json.loads(analysis['results'])
     summary = loads(analysis['summary']) or {}
     headline = {k: v for k, v in results.items() if not isinstance(v, (list, dict))}
     headline['min_remaining_life'] = summary.get('min_remaining_life')
     return V1Result(
-        id=analysis['id'], scan_id=scan_id, made_for=made_for, shown_by_v1=shown,
-        made_at=analysis['completed_at'] or analysis['started_at'] or analysis['created_at'],
+        id=analysis['id'], scan_id=scan_id, kept_for=kept_for, shown_by_v1=shown,
+        made_at=_run_time(analysis) or None,
         readings_changed=analysis['grid_hash'] != dataset['grid_hash'],
         v1_inputs=v1_inputs, inputs=inputs, results=headline)
 

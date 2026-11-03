@@ -149,7 +149,7 @@ MIGRATIONS: Tuple[Migration, ...] = (
         CREATE TABLE v1_results (
             id               TEXT PRIMARY KEY,
             scan_id          TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
-            made_for         TEXT NOT NULL,
+            kept_for         TEXT NOT NULL,
             shown_by_v1      INTEGER NOT NULL,
             made_at          TEXT,
             readings_changed INTEGER NOT NULL,

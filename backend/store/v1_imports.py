@@ -32,9 +32,9 @@ class V1ImportStore:
         """
         with self.db.transaction() as conn:
             conn.executemany(
-                'INSERT OR REPLACE INTO v1_results (id, scan_id, made_for, shown_by_v1, made_at, readings_changed, '
+                'INSERT OR REPLACE INTO v1_results (id, scan_id, kept_for, shown_by_v1, made_at, readings_changed, '
                 'v1_inputs_json, inputs_json, results_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [(r.id, r.scan_id, r.made_for, int(r.shown_by_v1), r.made_at.isoformat() if r.made_at else None,
+                [(r.id, r.scan_id, r.kept_for, int(r.shown_by_v1), r.made_at.isoformat() if r.made_at else None,
                   int(r.readings_changed),
                   to_json(r.v1_inputs), r.inputs.model_dump_json() if r.inputs else None, to_json(r.results))
                  for r in results])
@@ -60,7 +60,7 @@ class V1ImportStore:
         with self.db.read() as conn:
             rows = conn.execute('SELECT * FROM v1_results WHERE scan_id = ? ORDER BY made_at DESC, id',
                                 (scan_id,)).fetchall()
-        return [V1Result(id=r['id'], scan_id=r['scan_id'], made_for=r['made_for'],
+        return [V1Result(id=r['id'], scan_id=r['scan_id'], kept_for=r['kept_for'],
                          shown_by_v1=bool(r['shown_by_v1']), made_at=r['made_at'],
                          readings_changed=bool(r['readings_changed']), v1_inputs=json.loads(r['v1_inputs_json']),
                          inputs=json.loads(r['inputs_json']) if r['inputs_json'] else None,

@@ -5,8 +5,10 @@ v2's.
 
 A v1 dataset becomes one v2 scan. When a v1 single session was opened from a
 batch item, both used the same readings: they become one scan, kept in its
-batch, with the session's inputs as current. Each v1 result keeps the inputs
-it was made with.
+batch. v1 held that scan's inputs twice, and the copies can differ; the
+batch item's are current unless the session was edited after the newest run
+(services/v1_import.py::_current_inputs). Each v1 result keeps the inputs it
+was made with.
 """
 
 import uuid
@@ -64,8 +66,8 @@ class V1Result(BaseModel):
 
     id: str                                   # v1's analysis id
     scan_id: str
-    made_for: Literal['batch item', 'session']   # where the run was made
-    shown_by_v1: bool                         # what v1 showed for its batch item or session
+    kept_for: Literal['batch item', 'session']   # the v1 record it was kept for (where it was made is unknown)
+    shown_by_v1: bool                         # what v1 showed for that record
     made_at: Optional[datetime]
     readings_changed: bool                    # the readings were edited in v1 after this result was made
     v1_inputs: Dict[str, Any]                 # exactly as v1 stored them

@@ -89,6 +89,10 @@ class V1Folder:
         """The latest batch run v1 tagged with the item (older batch runs were not always tagged)."""
         return self._latest('batch_item_id = ? AND session_id IS NULL', batch_item_id)
 
+    def latest_analysis_on(self, dataset_id: str) -> Optional[Dict[str, Any]]:
+        """The newest run on these readings, whatever v1 tagged it with."""
+        return self._latest('dataset_id = ?', dataset_id)
+
     def latest_session_analysis(self, session_id: str) -> Optional[Dict[str, Any]]:
         return self._latest('session_id = ?', session_id)
 
