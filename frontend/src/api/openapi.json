@@ -8,6 +8,25 @@
             "title": "Check",
             "type": "string"
           },
+          "level": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "red",
+                    "amber",
+                    "ok"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Level",
+            "type": "array"
+          },
           "position_mm": {
             "items": {
               "anyOf": [
@@ -48,7 +67,8 @@
           "check",
           "window_num",
           "position_mm",
-          "remaining_life_years"
+          "remaining_life_years",
+          "level"
         ],
         "title": "AlongScan",
         "type": "object"
@@ -1336,6 +1356,29 @@
         "title": "Problem",
         "type": "object"
       },
+      "Reading": {
+        "properties": {
+          "col": {
+            "title": "Col",
+            "type": "integer"
+          },
+          "mm": {
+            "title": "Mm",
+            "type": "number"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "col",
+          "mm"
+        ],
+        "title": "Reading",
+        "type": "object"
+      },
       "ReadingLimits": {
         "additionalProperties": false,
         "description": "The inputs that decide which readings are valid; the same fields as AssessmentInputs.",
@@ -1736,6 +1779,78 @@
         "title": "SensitivityAnswer",
         "type": "object"
       },
+      "SensitivityStudy": {
+        "description": "A CF window's sensitivity study: the remaining life over a sweep of metal loss.",
+        "properties": {
+          "critical_loss_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical Loss Mm"
+          },
+          "critical_remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical Remaining Life Years"
+          },
+          "iterations": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Iterations",
+            "type": "array"
+          },
+          "max_stress_mpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Stress Mpa"
+          }
+        },
+        "required": [
+          "critical_loss_mm",
+          "critical_remaining_life_years",
+          "max_stress_mpa",
+          "iterations"
+        ],
+        "title": "SensitivityStudy",
+        "type": "object"
+      },
       "SingleRun": {
         "properties": {
           "assessment_id": {
@@ -1906,6 +2021,276 @@
         ],
         "title": "WhatChanged",
         "type": "object"
+      },
+      "WindowReadings": {
+        "description": "The readings the window covers, from the readings version the assessment\nwas made from, row by row along the scan (rows) and around it (columns).",
+        "properties": {
+          "axial_mm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Axial Mm",
+            "type": "array"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/BandCount"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "circumferential_mm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Circumferential Mm",
+            "type": "array"
+          },
+          "class_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Class Names",
+            "type": "object"
+          },
+          "classes": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "column_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Column Labels",
+            "type": "array"
+          },
+          "first_row": {
+            "title": "First Row",
+            "type": "integer"
+          },
+          "row_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Row Labels",
+            "type": "array"
+          },
+          "thinnest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first_row",
+          "row_labels",
+          "column_labels",
+          "axial_mm",
+          "circumferential_mm",
+          "values",
+          "classes",
+          "class_names",
+          "bands",
+          "thinnest"
+        ],
+        "title": "WindowReadings",
+        "type": "object"
+      },
+      "WindowView": {
+        "properties": {
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "axial_profile": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Axial Profile",
+            "type": "array"
+          },
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "circumferential_profile": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Circumferential Profile",
+            "type": "array"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "position_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Mm"
+          },
+          "readings": {
+            "$ref": "#/components/schemas/WindowReadings"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SensitivityStudy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tables": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "title": "Tables",
+            "type": "object"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "window_count": {
+            "title": "Window Count",
+            "type": "integer"
+          },
+          "window_num": {
+            "title": "Window Num",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "check",
+          "window_num",
+          "window_count",
+          "position_mm",
+          "remaining_life_years",
+          "level",
+          "values",
+          "readings",
+          "axial_profile",
+          "circumferential_profile",
+          "tables",
+          "sensitivity"
+        ],
+        "title": "WindowView",
+        "type": "object"
       }
     }
   },
@@ -2029,6 +2414,93 @@
           }
         },
         "summary": "Get Assessment Results",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/api/assessments/{assessment_id}/windows/{check}/{window_num}": {
+      "get": {
+        "description": "One window's detail, rebuilt (ADR 0003): its results, the readings it\ncovers in thickness bands, its profiles and year-by-year tables. 409\nDetailUnavailable when the readings it was made from are no longer kept or\nit no longer reproduces its stored results.",
+        "operationId": "get_window",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "check",
+            "required": true,
+            "schema": {
+              "enum": [
+                "collapse",
+                "burst",
+                "cf_bottom",
+                "cf_top"
+              ],
+              "title": "Check",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "window_num",
+            "required": true,
+            "schema": {
+              "title": "Window Num",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WindowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Window",
         "tags": [
           "assessments"
         ]

@@ -66,6 +66,7 @@ def test_along_the_scan_is_window_by_window(backend, scan):
         assert along.window_num == [w.window_num for w in windows] == sorted(along.window_num)
         assert along.position_mm == [w.position_mm for w in windows]
         assert along.remaining_life_years == [w.remaining_life_years for w in windows]
+        assert along.level == [results.limits.level(w.remaining_life_years) for w in windows]
 
 
 def test_a_check_not_run_says_so(backend, scan):

@@ -72,6 +72,10 @@ _Avoid_: profile (that is a window's readings), series
 An axial slice of a scan, a fixed number of readings long, assessed on its own; a scan's remaining life is the worst over its windows.
 _Avoid_: section, segment
 
+**Axial profile** / **Circumferential profile**:
+A window's thinnest valid reading at each position along the scan / around the pipe. The two cross at the window's thinnest reading.
+_Avoid_: row minimums, column minimums
+
 **Window detail**:
 The working behind one window's results — its profiles and year-by-year tables — rebuilt on request rather than kept with the assessment.
 _Avoid_: window data, drill-down data

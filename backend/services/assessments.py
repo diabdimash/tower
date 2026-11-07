@@ -19,13 +19,18 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict
 
 from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, AssessmentState, WindowSummary
+from backend.domain.reading_view import BandCount
 from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
 from backend.domain.results import (AlongScan, AssessmentResults, CheckAnswer,
                                     SensitivityAnswer, WhatChanged, input_changes)
+from backend.domain.window_view import Reading, SensitivityStudy, WindowReadings, WindowView
 from backend.store.assessments import AssessmentStore, to_json
 from backend.store.scans import ReadingsVersionNotFound, ScanStore
 from engine import ENGINE_VERSION
+from engine.corrosion import bands
 from engine.corrosion.assessment import assess as engine_assess
+from engine.corrosion.assessment import circumferential_spacing_mm, window_rows
+from engine.corrosion.cleanliness import reading_limits
 
 
 class NoInputs(Exception):
@@ -154,13 +159,80 @@ class AssessmentService:
             checks=[_answer(assessment, check, windows[check]) for check in CHECKS],
             along=[AlongScan(check=check, window_num=[w.window_num for w in rows],
                              position_mm=[_number(w.position_mm) for w in rows],
-                             remaining_life_years=[_number(w.remaining_life_years) for w in rows])
+                             remaining_life_years=[_number(w.remaining_life_years) for w in rows],
+                             level=[REMAINING_LIFE_LIMITS.level(w.remaining_life_years) for w in rows])
                    for check, rows in windows.items() if _ran(assessment, check)],
             derived={k: v for k, v in assessment.results.items() if k in DERIVED},
             changed=changed)
 
     def window_detail(self, assessment_id: str, check: str, window_num: int) -> WindowDetail:
         """Rebuild one window's detail and check it reproduces the stored summary."""
+        _, summary, _, detail = self._rebuild(assessment_id, check, window_num)
+        return WindowDetail(summary=summary, detail=detail)
+
+    def window(self, assessment_id: str, check: str, window_num: int) -> WindowView:
+        """
+        One window as its detail screen shows it: rebuilt, checked against its
+        stored results, with the readings it covers in thickness bands. Refused
+        (DetailUnavailable) unless the readings found are exactly those the
+        engine assessed.
+        """
+        assessment, summary, grid, detail = self._rebuild(assessment_id, check, window_num)
+        inputs = assessment.inputs.to_engine()
+        span = window_rows(inputs, grid.shape[0], window_num)
+        if span is None:
+            raise DetailUnavailable(f"window {window_num} is not one of this scan's windows")
+        first, end = span
+        values = np.asarray(grid.readings[first:end], dtype=np.float64)
+        limits = reading_limits(inputs)
+        found = bands.classify(values, **limits)
+        valid = found.codes >= bands.VALID_UNBANDED
+        assessed = np.array([[np.nan if v is None else v for v in row] for row in detail.get('window_grid') or []],
+                            dtype=np.float64).T
+        shown = np.where(valid, values, np.nan)
+        if assessed.shape != shown.shape or not np.array_equal(np.where(assessed == 0, np.nan, assessed), shown,
+                                                                 equal_nan=True):
+            raise DetailUnavailable(f'the readings window {window_num} covers are not those it was assessed on')
+
+        s_mm = assessment.inputs.s_mm
+        c_mm = circumferential_spacing_mm(inputs, grid.as_engine_grid())
+        thinnest = None
+        if valid.any():
+            at = np.unravel_index(np.argmin(np.where(valid, values, np.inf)), values.shape)
+            thinnest = Reading(row=int(at[0]), col=int(at[1]), mm=float(values[at]))
+        nominal = limits['nominal_mm']
+        readings = WindowReadings(
+            first_row=first,
+            row_labels=list(grid.row_labels[first:end]), column_labels=list(grid.column_labels),
+            axial_mm=[round(r * s_mm, 6) for r in range(first, end)],
+            circumferential_mm=[round(c * c_mm, 6) for c in range(values.shape[1])],
+            values=[[None if math.isnan(v) else float(v) for v in row] for row in values],
+            classes=found.codes.tolist(), class_names=bands.CLASS_NAMES,
+            bands=[BandCount(code=bands.FIRST_BAND + i, name=band.name, low_pct=band.low * 100,
+                             high_pct=band.high * 100, low_mm=low, high_mm=high,
+                             count=found.counts.get(bands.FIRST_BAND + i, 0))
+                   for i, (band, (low, high)) in enumerate(zip(bands.BANDS, bands.band_ranges_mm(nominal)))],
+            thinnest=thinnest)
+        sensitivity = detail.get('sensitivity')
+        tables = {k: v for k, v in detail.items()
+                  if k in WINDOW_TABLES and isinstance(v, list) and all(isinstance(r, dict) for r in v)}
+        return WindowView(
+            assessment_id=assessment_id, check=check, window_num=window_num,
+            window_count=len(self.store.windows(assessment_id, check)), position_mm=summary.position_mm,
+            remaining_life_years=_number(summary.remaining_life_years),
+            level=REMAINING_LIFE_LIMITS.level(summary.remaining_life_years),
+            values=summary.values, readings=readings,
+            axial_profile=[_number(v) for v in detail.get('axial_profile') or []],
+            circumferential_profile=[_number(v) for v in detail.get('circum_profile') or []],
+            tables=tables,
+            sensitivity=None if not isinstance(sensitivity, dict) else SensitivityStudy(
+                critical_loss_mm=_number(sensitivity.get('critical_loss_mm')),
+                critical_remaining_life_years=_number(sensitivity.get('critical_remaining_life')),
+                max_stress_mpa=_number(sensitivity.get('max_stress_found')),
+                iterations=sensitivity.get('iterations') or []))
+
+    def _rebuild(self, assessment_id: str, check: str, window_num: int):
+        """The assessment, the window's stored row, the readings it was made from, and the window rebuilt."""
         assessment = self.store.get(assessment_id)
         summary = self.store.window(assessment_id, check, window_num)
         try:   # the readings it was made from, even if the scan has been edited since (ADR 0008)
@@ -174,7 +246,11 @@ class AssessmentService:
                 f'window {window_num} ({check}) no longer reproduces its stored results '
                 f'(made by engine {assessment.engine_version}, this is {ENGINE_VERSION})')
         detail = {k: v for k, v in rebuilt[0].items() if not isinstance(v, SCALAR_TYPES)}
-        return WindowDetail(summary=summary, detail=_plain(detail))
+        return assessment, summary, grid, _plain(detail)
+
+
+# The year-by-year tables a window's detail carries, by the engine's names
+WINDOW_TABLES = ('year_progression', 'point_details', 'year_summaries', 'subsection_details', 'year_results')
 
 
 SCALAR_TYPES = (bool, int, float, str, type(None), np.generic)

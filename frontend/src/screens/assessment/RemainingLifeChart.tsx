@@ -16,8 +16,9 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 
-import type { RemainingLifeLimits } from "@/api/client";
+import type { CheckName, RemainingLifeLimits } from "@/api/client";
 
+import { onSchemeChange, tokens } from "./chartColors";
 import type { chartRows } from "./results";
 
 echarts.use([
@@ -34,32 +35,6 @@ const SLIDER = 34;    // a zoom slider once there are many windows
 const MANY = 80;
 
 const oneDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-// ECharts paints on a canvas, which takes plain colours: the theme's tokens, resolved
-function tokens() {
-  const css = getComputedStyle(document.documentElement);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  const rgb = (name: string, alpha = 1) => {
-    ctx.clearRect(0, 0, 1, 1);
-    ctx.fillStyle = css.getPropertyValue(name).trim() || "#888";
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  };
-  return {
-    text: rgb("--foreground"),
-    muted: rgb("--muted-foreground"),
-    grid: rgb("--border"),
-    surface: rgb("--surface"),
-    series: rgb("--series-1"),
-    red: rgb("--rl-red-soft"),
-    amber: rgb("--rl-amber-soft"),
-    redInk: rgb("--rl-red"),
-    amberInk: rgb("--rl-amber"),
-  };
-}
 
 function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOption {
   const t = tokens();
@@ -183,24 +158,59 @@ export function chartHeight(rows: Rows): number {
   return rows.length * (STRIP + TITLE) + AXIS + (many ? SLIDER : 0);
 }
 
-export default function RemainingLifeChart({ rows, limits }: { rows: Rows; limits: RemainingLifeLimits }) {
+/** The window nearest a position along the scan. */
+function nearest(points: Rows[number]["points"], position: number): number | null {
+  let best: { window: number; distance: number } | null = null;
+  for (const p of points) {
+    if (p.position === null) continue;
+    const distance = Math.abs(p.position - position);
+    if (!best || distance < best.distance) best = { window: p.window, distance };
+  }
+  return best?.window ?? null;
+}
+
+type Props = { rows: Rows; limits: RemainingLifeLimits; onPick?: (check: CheckName, window: number) => void };
+
+export default function RemainingLifeChart({ rows, limits, onPick }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const pick = useRef(onPick);
+  pick.current = onPick;
   useEffect(() => {
     const el = box.current;
     if (!el || rows.length === 0) return;
     const chart = echarts.init(el, undefined, { renderer: "canvas" });
     const draw = () => chart.setOption(option(rows, limits), { notMerge: true });
     draw();
+    // A click anywhere in a check's strip opens the window nearest it (points may be too many to show)
+    const zr = chart.getZr();
+    const stripAt = (x: number, y: number) => rows.findIndex((_, i) => chart.containPixel({ gridIndex: i }, [x, y]));
+    zr.on("click", (e: { offsetX: number; offsetY: number }) => {
+      const i = stripAt(e.offsetX, e.offsetY);
+      const row = rows[i];
+      if (!row || !pick.current) return;
+      const [position] = chart.convertFromPixel({ gridIndex: i }, [e.offsetX, e.offsetY]) as number[];   // [x, y] in that strip
+      const window = position === undefined ? null : nearest(row.points, position);
+      if (window !== null) pick.current(row.check as CheckName, window);
+    });
+    zr.on("mousemove", (e: { offsetX: number; offsetY: number }) => {
+      zr.setCursorStyle(pick.current && stripAt(e.offsetX, e.offsetY) >= 0 ? "pointer" : "default");
+    });
     const resized = new ResizeObserver(() => chart.resize());
     resized.observe(el);
-    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    scheme.addEventListener("change", draw);
+    const stopWatching = onSchemeChange(draw);
     return () => {
-      scheme.removeEventListener("change", draw);
+      stopWatching();
       resized.disconnect();
       chart.dispose();
     };
   }, [rows, limits]);
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">No check was run.</p>;
-  return <div ref={box} role="img" aria-label="Remaining life along the scan, per check" style={{ height: chartHeight(rows) }} />;
+  return (
+    <div
+      ref={box}
+      role="img"
+      aria-label="Remaining life along the scan, per check; choose a position to open that window"
+      style={{ height: chartHeight(rows) }}
+    />
+  );
 }

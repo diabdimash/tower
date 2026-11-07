@@ -8,7 +8,7 @@ spacing c from the scan, and runs the window analysis.
 """
 
 import math
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from engine.corrosion.calc_engine import CalcEngine, CalcInputs
 from engine.corrosion.cleanliness import apply_cleanliness_filter, reading_limits
@@ -43,6 +43,34 @@ def circumferential_spacing_for_shape(inputs: dict, n_rows: int, n_cols: int) ->
     if readings <= 0 or d_in_mm <= 0:
         return 0.0
     return round(math.pi * d_in_mm / readings, 3)
+
+
+def window_rows(inputs: dict, n_rows: int, window_num: int) -> Optional[Tuple[int, int]]:
+    """
+    The scan rows (0-based, end exclusive) global window window_num (1-based)
+    covers, as pipeline_analysis.mode_runners.run_global_mode slices them:
+    the first global_start_col_points rows are skipped (unless that leaves
+    none), then windows of global_window_points rows (at most the scan's
+    length, counted before the skip) every global_window_step_points. None if
+    there is no such window.
+    """
+    if n_rows <= 0:
+        return None
+    calc_inputs = CalcInputs.from_dict(inputs)   # the same defaults the run uses
+    width = int(getattr(calc_inputs, 'global_window_points', 30))
+    step = int(getattr(calc_inputs, 'global_window_step_points', 15))
+    offset = int(getattr(calc_inputs, 'global_start_col_points', 0))
+    width = n_rows if width <= 0 else min(width, n_rows)   # capped before the skipped rows go, as the run does
+    if step <= 0:
+        step = max(1, width // 2)
+    if not 0 < offset < n_rows:
+        offset = 0
+    n = n_rows - offset
+    starts = range(0, n - width + 1, step)
+    if not 1 <= window_num <= len(starts):
+        return None
+    first = offset + starts[window_num - 1]
+    return first, first + width
 
 
 def assess(

@@ -1,15 +1,19 @@
 // An assessment's results: the headline answer per check, each check's
 // remaining life along the scan, and the scan's assessments to choose from,
 // each saying whether it is stale or by an older engine. A stale one says
-// what has changed since it was made.
-import { CircleAlert, CircleCheck, History, TriangleAlert } from "lucide-react";
+// what has changed since it was made. Any window opens in detail, from the
+// chart, its check's card, or the list of each check's windows.
+import { CircleAlert, History, PanelRightOpen } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
-import { fetchAssessmentResults, type AssessmentResults, type AssessmentState, type CheckAnswer, type RemainingLifeLimits } from "@/api/client";
+import { fetchAssessmentResults, type AlongScan, type AssessmentResults, type AssessmentState, type CheckAnswer, type CheckName, type RemainingLifeLimits } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { CHECK_LABELS, chartRows, describeChanged, levelText, mm, olderEngine, shownValues, where, worst, years } from "./results";
+import { Level, LEVEL_STYLE } from "./RemainingLife";
+import { WindowDetail } from "./WindowDetail";
+import { lowestFirst, type OpenWindow } from "./windows";
+import { CHECK_LABELS, chartRows, describeChanged, mm, olderEngine, shownValues, where, worst, years } from "./results";
 
 const RemainingLifeChart = lazy(() => import("./RemainingLifeChart"));
 
@@ -20,9 +24,11 @@ type Props = {
   states: AssessmentState[] | null;   // newest first; null while loading
   chosen: string | null;              // the assessment asked for; null for the newest
   onChoose: (assessmentId: string | null) => void;
+  openWindow: OpenWindow | null;      // the window open in detail
+  onOpenWindow: (window: OpenWindow | null) => void;
 };
 
-export function ResultsView({ states, chosen, onChoose }: Props) {
+export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow }: Props) {
   const newest = states?.[0] ?? null;
   const shownId = chosen && states?.some((s) => s.assessment_id === chosen) ? chosen : (newest?.assessment_id ?? null);
   const [results, setResults] = useState<AssessmentResults | null>(null);
@@ -59,17 +65,40 @@ export function ResultsView({ states, chosen, onChoose }: Props) {
         ) : !showing ? (
           <p className="text-sm text-muted-foreground">Opening the assessment…</p>
         ) : (
-          <Answer results={showing} isNewest={showing.state.assessment_id === newest.assessment_id} newest={newest} onShowNewest={() => onChoose(null)} />
+          <Answer
+            results={showing}
+            isNewest={showing.state.assessment_id === newest.assessment_id}
+            newest={newest}
+            onShowNewest={() => onChoose(null)}
+            onOpenWindow={onOpenWindow}
+          />
         )}
       </div>
       <aside className="border-t lg:overflow-auto lg:border-t-0 lg:border-l">
         <Assessments states={states} shownId={shownId} onChoose={(id) => onChoose(id === newest.assessment_id ? null : id)} />
       </aside>
+      {showing && openWindow && (
+        <WindowDetail
+          assessmentId={showing.state.assessment_id}
+          open={openWindow}
+          along={showing.along.find((a) => a.check === openWindow.check)}
+          limits={showing.limits}
+          onOpen={onOpenWindow}
+        />
+      )}
     </div>
   );
 }
 
-function Answer({ results, isNewest, newest, onShowNewest }: { results: AssessmentResults; isNewest: boolean; newest: AssessmentState; onShowNewest: () => void }) {
+type AnswerProps = {
+  results: AssessmentResults;
+  isNewest: boolean;
+  newest: AssessmentState;
+  onShowNewest: () => void;
+  onOpenWindow: (window: OpenWindow) => void;
+};
+
+function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow }: AnswerProps) {
   const { state, checks, limits, derived } = results;
   const rows = useMemo(() => chartRows(results), [results]);
   const lowest = worst(checks);
@@ -116,42 +145,30 @@ function Answer({ results, isNewest, newest, onShowNewest }: { results: Assessme
         </div>
         <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           {checks.map((c) => (
-            <CheckCard key={c.check} answer={c} limits={limits} />
+            <CheckCard key={c.check} answer={c} limits={limits} onOpenWindow={onOpenWindow} />
           ))}
         </div>
         <Windowing derived={derived} />
       </section>
 
       <section aria-labelledby="along" className="rounded-lg border bg-surface p-3">
-        <h2 id="along" className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Remaining life along the scan, years
-        </h2>
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-3">
+          <h2 id="along" className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Remaining life along the scan, years
+          </h2>
+          <p className="text-xs text-muted-foreground">Choose a position to open that window.</p>
+        </div>
         <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
-          <RemainingLifeChart rows={rows} limits={limits} />
+          <RemainingLifeChart rows={rows} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
         </Suspense>
       </section>
+
+      {results.along.length > 0 && <Windows along={results.along} onOpenWindow={onOpenWindow} />}
     </>
   );
 }
 
-const LEVEL_STYLE = {
-  red: { ink: "text-rl-red", chip: "bg-rl-red-soft text-rl-red", Icon: CircleAlert },
-  amber: { ink: "text-rl-amber", chip: "bg-rl-amber-soft text-rl-amber", Icon: TriangleAlert },
-  ok: { ink: "text-rl-ok", chip: "bg-muted text-rl-ok", Icon: CircleCheck },
-} as const;
-
-function Level({ level, limits, small }: { level: CheckAnswer["level"]; limits: RemainingLifeLimits; small?: boolean }) {
-  if (!level) return null;
-  const { chip, Icon } = LEVEL_STYLE[level];
-  return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap", small ? "text-[11px]" : "text-xs", chip)}>
-      <Icon className="size-3.5" />
-      {levelText(level, limits)}
-    </span>
-  );
-}
-
-function CheckCard({ answer, limits }: { answer: CheckAnswer; limits: RemainingLifeLimits }) {
+function CheckCard({ answer, limits, onOpenWindow }: { answer: CheckAnswer; limits: RemainingLifeLimits; onOpenWindow: (window: OpenWindow) => void }) {
   const label = CHECK_LABELS[answer.check] ?? answer.check;
   if (!answer.ran) {
     return (
@@ -174,7 +191,21 @@ function CheckCard({ answer, limits }: { answer: CheckAnswer; limits: RemainingL
       <p className={cn("mt-1 text-2xl font-semibold tabular-nums", answer.level && LEVEL_STYLE[answer.level].ink)}>
         {has ? years(answer.remaining_life_years) : "–"}
       </p>
-      <p className="text-xs text-muted-foreground tabular-nums">{where(answer)}</p>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{where(answer)}</p>
+        {answer.window_num && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto h-6 shrink-0 px-1.5 text-xs"
+            title={`Open window ${answer.window_num} in detail`}
+            onClick={() => onOpenWindow({ check: answer.check as CheckName, window: answer.window_num as number })}
+          >
+            <PanelRightOpen className="size-3.5" />
+            Open
+          </Button>
+        )}
+      </div>
       {has && (
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-xs">
           {shownValues(answer).map(({ label, text }) => (
@@ -262,5 +293,76 @@ function Tag({ children, tone }: { children: React.ReactNode; tone?: "warning" }
     <span className={cn("rounded px-1 py-px text-[11px]", tone === "warning" ? "bg-warning text-warning-foreground" : "bg-muted text-muted-foreground")}>
       {children}
     </span>
+  );
+}
+
+const SHORT = 8;
+
+/** Each check's windows, lowest remaining life first: the list to open a window from. */
+function Windows({ along, onOpenWindow }: { along: AlongScan[]; onOpenWindow: (window: OpenWindow) => void }) {
+  const [check, setCheck] = useState(along[0]?.check ?? "");
+  const [all, setAll] = useState(false);
+  const shown = along.find((a) => a.check === check) ?? along[0];
+  if (!shown) return null;
+  const windows = lowestFirst(shown);
+  const listed = all ? windows : windows.slice(0, SHORT);
+  return (
+    <section aria-labelledby="windows" className="rounded-lg border bg-surface">
+      <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5">
+        <h2 id="windows" className="mr-2 px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Windows, lowest remaining life first
+        </h2>
+        {along.map((a) => (
+          <button
+            key={a.check}
+            type="button"
+            aria-pressed={a.check === shown.check}
+            onClick={() => setCheck(a.check)}
+            className={cn(
+              "rounded-md px-2 py-1 text-sm text-muted-foreground hover:text-foreground",
+              a.check === shown.check && "bg-accent font-medium text-accent-foreground",
+            )}
+          >
+            {CHECK_LABELS[a.check] ?? a.check}
+          </button>
+        ))}
+      </div>
+      <table className="w-full border-collapse text-sm tabular-nums">
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th className="px-3 py-1.5 text-left font-medium">Window</th>
+            <th className="px-3 py-1.5 text-right font-medium">Position</th>
+            <th className="px-3 py-1.5 text-right font-medium">Remaining life</th>
+          </tr>
+        </thead>
+        <tbody>
+          {listed.map((w) => {
+            const l = w.level;
+            return (
+              <tr
+                key={w.window}
+                tabIndex={0}
+                onClick={() => onOpenWindow({ check: shown.check as CheckName, window: w.window })}
+                onKeyDown={(e) => e.key === "Enter" && onOpenWindow({ check: shown.check as CheckName, window: w.window })}
+                className="cursor-pointer border-t hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+              >
+                <td className="px-3 py-1">
+                  {w.window} <span className="text-muted-foreground">of {windows.length}</span>
+                </td>
+                <td className="px-3 py-1 text-right">{mm(w.position)}</td>
+                <td className={cn("px-3 py-1 text-right font-medium", l && LEVEL_STYLE[l].ink)}>{years(w.years)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {windows.length > SHORT && (
+        <div className="border-t px-3 py-1.5">
+          <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+            {all ? `Show the lowest ${SHORT}` : `Show all ${windows.length}`}
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }

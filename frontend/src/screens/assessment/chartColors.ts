@@ -1,0 +1,38 @@
+// ECharts paints on a canvas, which takes plain colours: the theme's tokens
+// (index.css), resolved for the theme the page is showing now.
+export function tokens() {
+  const css = getComputedStyle(document.documentElement);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  const rgb = (name: string, alpha = 1) => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = css.getPropertyValue(name).trim() || "#888";
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  };
+  return {
+    text: rgb("--foreground"),
+    muted: rgb("--muted-foreground"),
+    grid: rgb("--border"),
+    surface: rgb("--surface"),
+    background: rgb("--background"),
+    series: rgb("--series-1"),
+    red: rgb("--rl-red-soft"),
+    amber: rgb("--rl-amber-soft"),
+    redInk: rgb("--rl-red"),
+    amberInk: rgb("--rl-amber"),
+    // reading classes (engine/corrosion/bands.py): the seven bands, excluded, and valid but not banded
+    bands: [0, 1, 2, 3, 4, 5, 6].map((i) => rgb(`--band-${i}`)),
+    excluded: rgb("--excluded"),
+    unbanded: rgb("--muted"),
+  };
+}
+
+/** Redraw when the system switches between light and dark. */
+export function onSchemeChange(redraw: () => void): () => void {
+  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+  scheme.addEventListener("change", redraw);
+  return () => scheme.removeEventListener("change", redraw);
+}

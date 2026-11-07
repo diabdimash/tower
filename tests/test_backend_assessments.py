@@ -162,3 +162,24 @@ def test_deleting_a_scan_deletes_its_assessments(backend, scan):
     with pytest.raises(AssessmentNotFound):
         backend.assessments.get(assessment.id)
     assert backend.assessments.windows(assessment.id) == []
+
+
+# ---------------------------------------------------------------- which rows a window covers
+@pytest.mark.parametrize('update', [{}, {'global_start_col_points': 0}, {'global_start_col_points': 500},
+                                    {'global_window_points': 400}, {'global_window_step_points': 7}])
+def test_window_rows_are_the_rows_the_engine_assesses(update):
+    from engine.corrosion.assessment import window_rows
+    from engine.corrosion.cleanliness import apply_cleanliness_filter, reading_limits
+    import numpy as np
+    grid = synthetic_grid()
+    inputs = INPUTS.model_copy(update=update).to_engine()
+    readings = [list(r) for r in grid.readings]
+    cleaned, _ = apply_cleanliness_filter(readings, **reading_limits(inputs))
+    count = engine_assess(readings, inputs)['window_count']
+    assert window_rows(inputs, len(readings), count + 1) is None and window_rows(inputs, len(readings), 0) is None
+    for k in sorted({1, 2, count} & set(range(1, count + 1))):   # a window longer than the scan leaves none
+        window = engine_assess(readings, inputs, only_window=k)['windows']['collapse'][0]['window_grid']
+        first, end = window_rows(inputs, len(readings), k)
+        mine = np.array([[np.nan if v is None else v for v in row] for row in cleaned[first:end]], dtype=float).T
+        theirs = np.array([[np.nan if v is None else v for v in row] for row in window], dtype=float)
+        assert np.array_equal(mine, theirs, equal_nan=True)

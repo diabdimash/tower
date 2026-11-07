@@ -53,6 +53,7 @@ class AlongScan(BaseModel):
     window_num: List[int]
     position_mm: List[Optional[float]]
     remaining_life_years: List[Optional[float]]
+    level: List[Optional[RemainingLifeLevel]]
 
 
 class InputChange(BaseModel):

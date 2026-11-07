@@ -105,6 +105,9 @@ export type AlongScan = Schemas["AlongScan"];
 export type RemainingLifeLimits = Schemas["RemainingLifeLimits"];
 export type RemainingLifeLevel = NonNullable<CheckAnswer["level"]>;
 export type WhatChanged = Schemas["WhatChanged"];
+export type WindowView = Schemas["WindowView"];
+export type WindowReadings = Schemas["WindowReadings"];
+export type CheckName = "collapse" | "burst" | "cf_bottom" | "cf_top";
 export type ExportStatus = Schemas["ExportStatus"];
 export type ExportOrder = Schemas["ExportOrder"];
 
@@ -130,6 +133,15 @@ export function fetchAssessmentStates(scanId: string) {
 /** An assessment's headline answer, remaining life along the scan, and what has changed since it was made. */
 export function fetchAssessmentResults(assessmentId: string) {
   return data(api.GET("/api/assessments/{assessment_id}/results", { params: { path: { assessment_id: assessmentId } } }));
+}
+
+/** One window's detail, rebuilt: 409 DetailUnavailable when it can't be. */
+export function fetchWindow(assessmentId: string, check: CheckName, windowNum: number) {
+  return data(
+    api.GET("/api/assessments/{assessment_id}/windows/{check}/{window_num}", {
+      params: { path: { assessment_id: assessmentId, check, window_num: windowNum } },
+    }),
+  );
 }
 
 export function fetchLatestAssessmentStates() {

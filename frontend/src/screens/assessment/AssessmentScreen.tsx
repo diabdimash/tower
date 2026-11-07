@@ -20,6 +20,7 @@ import { PresetPicker } from "./PresetPicker";
 import { ResultsView } from "./ResultsView";
 import { RunStrip } from "./RunStrip";
 import { useSingleRun } from "./useSingleRun";
+import { formatWindow, parseWindow, type OpenWindow } from "./windows";
 import { useInputs, type InputsStatus } from "./useInputs";
 
 export function AssessmentScreen({ scanId }: { scanId: string }) {
@@ -34,11 +35,13 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   const search = new URLSearchParams(useSearch());
   const view: View = search.get("view") === "results" ? "results" : "inputs";
   const chosen = search.get("assessment");
+  const openWindow = parseWindow(search.get("window"));
   const show = useCallback(
-    (next: View, assessmentId: string | null = null) => {
+    (next: View, assessmentId: string | null = null, window: OpenWindow | null = null) => {
       const q = new URLSearchParams();
       if (next === "results") q.set("view", "results");
       if (next === "results" && assessmentId) q.set("assessment", assessmentId);
+      if (next === "results" && window) q.set("window", formatWindow(window));
       const qs = q.toString();
       navigate(`/scans/${scanId}/assessment${qs ? `?${qs}` : ""}`, { replace: true });
     },
@@ -162,7 +165,15 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
         {view === "inputs" && sheet && <PresetPicker sheet={sheet} onChoose={inputs.fillFromPreset} />}
       </div>
 
-      {view === "results" && <ResultsView states={states} chosen={chosen} onChoose={(id) => show("results", id)} />}
+      {view === "results" && (
+        <ResultsView
+          states={states}
+          chosen={chosen}
+          onChoose={(id) => show("results", id)}
+          openWindow={openWindow}
+          onOpenWindow={(w) => show("results", chosen, w)}
+        />
+      )}
 
       {view === "inputs" && sheet && draft && (
         <>
