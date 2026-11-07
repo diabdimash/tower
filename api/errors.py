@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from pydantic import BaseModel, ValidationError
 
+from backend.services.single_runs import AlreadyBeingAssessed, ChangedSinceShown
 from backend.services.assessments import DetailUnavailable
 from backend.services.assessments import NoInputs as NoScanInputs
 from backend.services.fatigue import HistoryUnavailable, NoHistogram
@@ -46,7 +47,7 @@ NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, Fl
 REJECTED = (UnreadableFile, RejectedEdit)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
-             NoCorrosionRate)
+             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed)
 
 
 class Problem(BaseModel):

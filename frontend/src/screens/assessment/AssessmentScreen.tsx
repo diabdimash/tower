@@ -1,18 +1,22 @@
-// One scan's assessment screen. For now its inputs: grouped as the engineer
-// thinks of them, saved as they're typed, each refused value said at its box,
-// with the values the engine derives from them and the scan beside them.
-import { ArrowLeft, Check, CircleAlert, CloudOff, Grid3x3, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+// One scan's assessment screen: its inputs, grouped as the engineer thinks of
+// them, saved as they're typed, each refused value said at its box, with the
+// values the engine derives from them beside them; and Assess, which assesses
+// the readings and inputs as shown (saved first) and follows the run here.
+import { ArrowLeft, Check, CircleAlert, CloudOff, Grid3x3, Loader2, Play } from "lucide-react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { useLocation } from "wouter";
 
 import { api, data, fetchAssessmentStates, type AssessmentState, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
 
 import { AssessmentBadge } from "../scan/AssessmentBadge";
+import { describeRun, isGoing, runToShow, type RunView } from "./singleRun";
 import { AutoRate } from "./AutoRate";
 import { CHECKS, GROUPS, type InputKey } from "./inputFields";
 import { CheckRow, DerivedRow, InputRow } from "./InputRows";
 import { PresetPicker } from "./PresetPicker";
+import { RunStrip } from "./RunStrip";
+import { useSingleRun } from "./useSingleRun";
 import { useInputs, type InputsStatus } from "./useInputs";
 
 export function AssessmentScreen({ scanId }: { scanId: string }) {
@@ -21,10 +25,14 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   const [states, setStates] = useState<AssessmentState[] | null>(null);
   const inputs = useInputs(scanId);
   const { sheet, draft, status, set, commit, flush } = inputs;
+  const [stored, bumpStored] = useReducer((n: number) => n + 1, 0);
+  const runs = useSingleRun(scanId, bumpStored);
 
-  useEffect(() => {
-    data(api.GET("/api/scans/{scan_id}", { params: { path: { scan_id: scanId } } })).then(setScan, () => undefined);
-  }, [scanId]);
+  const loadScan = useCallback(
+    () => data(api.GET("/api/scans/{scan_id}", { params: { path: { scan_id: scanId } } })).then(setScan, () => undefined),
+    [scanId],
+  );
+  useEffect(() => void loadScan(), [loadScan]);
 
   // Whether the newest assessment still describes the scan, checked again as the inputs are saved
   useEffect(() => {
@@ -33,7 +41,38 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
     return () => {
       current = false;
     };
-  }, [scanId, sheet?.inputs]);
+  }, [scanId, sheet?.inputs, stored]);
+
+  // What is assessed is what is shown: typed inputs are saved first, and the run is of those and these readings
+  const going = isGoing(runs.run);
+  const refused = draft?.refusedCount ?? 0;
+  const cannotAssess = !sheet
+    ? "Opening…"
+    : !sheet.is_set
+      ? "This scan has no inputs yet: keep the defaults, or change them, first"
+      : refused > 0
+        ? `Correct the refused input${refused === 1 ? "" : "s"} first: the assessment would use the saved values, not those shown`
+        : null;
+
+  const assess = useCallback(async () => {
+    if (!scan) return;
+    if (!(await flush())) {
+      runs.refuse("The inputs typed so far couldn't be saved, so nothing was assessed. Try again in a moment.");
+      return;
+    }
+    const saved = inputs.saved();
+    const nowRefused = draft?.refusedCount ?? 0;
+    if (nowRefused > 0 || !saved?.inputs_fingerprint) {
+      runs.refuse(nowRefused > 0 ? "Some inputs were refused, so nothing was assessed: correct them first." : "This scan has no inputs yet.");
+      return;
+    }
+    await runs.start({ readings_fingerprint: scan.fingerprint, inputs_fingerprint: saved.inputs_fingerprint });
+  }, [scan, flush, inputs, draft, runs]);
+
+  const showCurrent = useCallback(async () => {
+    runs.dismiss();
+    await Promise.all([loadScan(), inputs.reload()]);
+  }, [runs, loadScan, inputs]);
 
   const leaveTo = useCallback(
     async (path: string) => {
@@ -63,12 +102,28 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
         {scan && <AssessmentBadge states={states} version={scan.version} />}
         <div className="ml-auto flex items-center gap-2">
           {status && <SaveStatus status={status} onRetry={inputs.retry} />}
+          <Button
+            disabled={going || cannotAssess !== null}
+            title={going ? "Being assessed" : (cannotAssess ?? "Assess the readings and inputs as shown")}
+            onClick={() => void assess()}
+          >
+            {going ? <Loader2 className="animate-spin" /> : <Play />}
+            {going ? "Assessing…" : "Assess"}
+          </Button>
           <Button variant="outline" title="The scan's readings" onClick={() => void leaveTo(`/scans/${scanId}`)}>
             <Grid3x3 />
             Readings
           </Button>
         </div>
       </header>
+
+      <RunState
+        runs={runs}
+        newestAssessedAt={states === null ? undefined : (states[0]?.created_at ?? null)}
+        inputsNow={sheet?.inputs_fingerprint ?? null}
+        onAgain={() => void assess()}
+        onShowCurrent={() => void showCurrent()}
+      />
 
       {sheet && draft && (
         <>
@@ -138,27 +193,71 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   );
 }
 
+function RunState(props: {
+  runs: ReturnType<typeof useSingleRun>;
+  newestAssessedAt: string | null | undefined;   // undefined while the scan's assessments load
+  inputsNow: string | null;
+  onAgain: () => void;
+  onShowCurrent: () => void;
+}) {
+  const { runs, newestAssessedAt, inputsNow, onAgain, onShowCurrent } = props;
+  const { refused } = runs;
+  const run =
+    newestAssessedAt === undefined && !isGoing(runs.run) && !runs.followedHere
+      ? null
+      : runToShow(runs.run, runs.followedHere, newestAssessedAt ?? null);
+  // A refusal to start says why; a run already going with something else is shown beside it
+  if (refused && !(run && isGoing(run))) {
+    const changed = refused.error === "ChangedSinceShown";
+    const why = refused.why.charAt(0).toUpperCase() + refused.why.slice(1);
+    const view: RunView = { tone: "problem", title: "Not assessed.", detail: changed ? `${why}. Show them, then assess again.` : why };
+    return (
+      <RunStrip
+        view={view}
+        run={null}
+        onCancel={() => undefined}
+        onAgain={onAgain}
+        onDismiss={runs.dismiss}
+        action={changed ? { label: "Show the current ones", onClick: onShowCurrent } : undefined}
+      />
+    );
+  }
+  if (!run) return null;
+  return (
+    <RunStrip
+      view={describeRun(run, inputsNow)}
+      run={run}
+      onCancel={() => void runs.cancel()}
+      onAgain={onAgain}
+      onDismiss={runs.dismiss}
+    />
+  );
+}
+
 function SaveStatus({ status, onRetry }: { status: InputsStatus; onRetry: () => void }) {
   const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
   switch (status.state) {
     case "saved":
       return (
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground [&_svg]:size-4">
+        <span
+          className="flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground [&_svg]:size-4"
+          title={status.isSet ? "Inputs saved" : "Defaults, not saved yet"}
+        >
           <Check className="text-emerald-600" />
-          {status.isSet ? "Inputs saved" : "Defaults, not saved yet"}
+          <span className="max-lg:hidden">{status.isSet ? "Inputs saved" : "Defaults, not saved yet"}</span>
         </span>
       );
     case "unsaved":
     case "saving":
       return (
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground [&_svg]:size-4">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground [&_svg]:size-4">
           <Loader2 className="animate-spin text-primary" />
           Saving {plural(status.count, "input")}…
         </span>
       );
     case "refused":
       return (
-        <span className="flex items-center gap-1.5 text-sm text-destructive [&_svg]:size-4">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-sm text-destructive [&_svg]:size-4">
           <CircleAlert />
           {plural(status.count, "input")} not saved
         </span>

@@ -45,17 +45,20 @@ class AssessmentService:
         self.store = store
 
     def assess(self, scan_id: str, progress: Optional[Callable[..., None]] = None,
-               assessment_id: Optional[str] = None) -> Assessment:
+               assessment_id: Optional[str] = None, inputs: Optional[AssessmentInputs] = None,
+               fingerprint: Optional[str] = None) -> Assessment:
         """
-        Assess the scan with its current inputs and store the result. A job
-        passes the id, so it can tell whether an item was already saved.
+        Assess the scan and store the result: with its current inputs and
+        readings, or with the inputs and the saved readings version given (as
+        a single run pins them when it starts). A job passes the id, so
+        it can tell whether an item was already saved.
         """
-        inputs = self.scans.inputs(scan_id)
+        inputs = inputs if inputs is not None else self.scans.inputs(scan_id)
         if inputs is None:
             raise NoInputs(scan_id)
-        scan = self.scans.get(scan_id)
-        grid = self.scans.grid(scan_id)
-        if grid.fingerprint != scan.fingerprint:
+        expected = fingerprint or self.scans.get(scan_id).fingerprint
+        grid = self.scans.grid(scan_id, expected)
+        if grid.fingerprint != expected:
             raise RuntimeError(f'scan {scan_id}: stored readings do not match their fingerprint')
 
         started = time.perf_counter()

@@ -130,6 +130,7 @@ class ScanInputsService:
         preset = self._preset(preset_id)
         return ScanInputs(
             scan_id=scan_id, inputs=shown, is_set=inputs is not None,
+            inputs_fingerprint=inputs.fingerprint if inputs is not None else None,
             preset=PresetName(id=preset.id, name=preset.name) if preset else None,
             changed_from_preset=sorted(k for k, v in preset.inputs.items() if getattr(shown, k) != v) if preset else [],
             derived=derived(shown, scan.n_rows, scan.n_cols),

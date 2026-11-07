@@ -49,6 +49,15 @@ class Job(BaseModel):
     cancelled: int
 
 
+class ItemProgress(BaseModel):
+    """How far a running item has got, as its task last reported it."""
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    fraction: float    # 0..1
+    stage: str         # e.g. "Burst: window 12 of 38"
+
+
 class JobEvent(BaseModel):
     """Sent as a job starts, as each item finishes, and as the job stops."""
     model_config = ConfigDict(frozen=True)

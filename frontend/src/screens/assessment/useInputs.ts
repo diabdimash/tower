@@ -20,7 +20,12 @@ export type InputsStatus =
 
 export function useInputs(scanId: string) {
   const [, bump] = useReducer((n: number) => n + 1, 0);
-  const [sheet, setSheet] = useState<ScanInputs | null>(null);
+  const [sheet, setSheetState] = useState<ScanInputs | null>(null);
+  const latest = useRef<ScanInputs | null>(null);   // as last saved, before React has re-rendered with it
+  const setSheet = useCallback((next: ScanInputs) => {
+    latest.current = next;
+    setSheetState(next);
+  }, []);
   const [failed, setFailed] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -149,6 +154,15 @@ export function useInputs(scanId: string) {
     };
   }, [draft, scanId]);
 
+  /** Fetch the inputs as saved now (changed elsewhere), keeping nothing typed here: call after flush(). */
+  const reload = useCallback(async () => {
+    if (!draft) return;
+    const next = await fetchInputSheet(scanId);
+    draft.discard();
+    draft.rebase(next.inputs);
+    setSheet(next);
+  }, [draft, scanId, setSheet]);
+
   const retry = useCallback(() => {
     failures.current = 0;
     setProblem(null);
@@ -165,5 +179,8 @@ export function useInputs(scanId: string) {
     else status = { state: "saved", isSet: sheet.is_set };
   }
 
-  return { sheet, failed, draft, status, set, commit, flush, fillFromPreset, keepDefaults, retry };
+  /** The sheet as last saved: after flush(), what the server has. */
+  const saved = useCallback(() => latest.current, []);
+
+  return { sheet, saved, failed, draft, status, set, commit, flush, fillFromPreset, keepDefaults, reload, retry };
 }

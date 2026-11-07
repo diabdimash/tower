@@ -37,6 +37,7 @@ class ScanInputs(BaseModel):
     scan_id: str
     inputs: AssessmentInputs
     is_set: bool                         # False: the scan has no inputs yet and these are the defaults
+    inputs_fingerprint: Optional[str]    # of the saved inputs; None while unset
     preset: Optional[PresetName]         # the preset the inputs were last filled from
     changed_from_preset: List[str]       # inputs whose value is not the preset's
     derived: DerivedInputs

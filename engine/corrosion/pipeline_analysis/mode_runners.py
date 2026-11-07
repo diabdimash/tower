@@ -34,6 +34,27 @@ Matrix = List[List[Optional[float]]]
 NpMatrix = np.ndarray
 
 
+
+CHECK_LABELS = {'collapse': 'Collapse', 'burst': 'Burst', 'cf_bottom': 'CF bottom', 'cf_top': 'CF top'}
+
+
+def _window_reporter(progress, run_analyses, n_windows: int):
+    """
+    report(check, k) as window k of a check starts: progress(fraction, label),
+    the checks that run sharing 0..0.9 equally (0.9 on is compiling results).
+    Reporting never changes a result.
+    """
+    running = [c for c in CHECK_LABELS if run_analyses.get(c, True)]
+
+    def report(check: str, k: int) -> None:
+        if progress is None or n_windows <= 0:
+            return
+        share = 0.9 / len(running)
+        progress(share * (running.index(check) + (k - 1) / n_windows),
+                 f'{CHECK_LABELS[check]}: window {k} of {n_windows}')
+    return report
+
+
 def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm: float, progress=None,run_analyses=None,
                only_window: Optional[int] = None):
     """
@@ -124,17 +145,19 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
             'cf_bottom': True,
             'cf_top': True
         }
+    report_window = _window_reporter(
+        progress if only_window is None else None, run_analyses,
+        len(range(0, num_axial_cols - window_width + 1, step_size)))
 
     # ======================
     # PASS 1: COLLAPSE (VBA LMLCollapseGlobal)
     # ======================
     if run_analyses.get('collapse', True):
-        if progress:
-            progress(0.1, "Running collapse analysis")
         
         window_count = 0
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             window_count += 1
+            report_window('collapse', window_count)
             if only_window is not None and window_count != only_window:
                 continue
             window = extract_window_vba(vba_grid, window_start, window_width)
@@ -187,12 +210,11 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
     # PASS 2: BURST (VBA LMLBurstGlobal)
     # ======================
     if run_analyses.get('burst', True):
-        if progress:
-            progress(0.3, "Running burst analysis")
         
         window_count = 0
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             window_count += 1
+            report_window('burst', window_count)
             if only_window is not None and window_count != only_window:
                 continue
             window = extract_window_vba(vba_grid, window_start, window_width)
@@ -251,14 +273,13 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
     run_cf_sensitivity = getattr(calc_inputs, 'run_cf_sensitivity', False)
 
     if run_analyses.get('cf_bottom', True):
-        if progress:
-            progress(0.5, "Running von Mises bottom analysis")
 
        
         window_count = 0
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             
             window_count += 1
+            report_window('cf_bottom', window_count)
             if only_window is not None and window_count != only_window:
                 continue
             window = extract_window_vba(vba_grid, window_start, window_width)
@@ -357,12 +378,11 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
         # PASS 4: VON MISES TOP (VBA LMLTopAxialGlobal)
         # ======================
     if run_analyses.get('cf_top', True):    
-        if progress:
-            progress(0.7, "Running von Mises top analysis")
 
         window_count = 0
         for window_start in range(0, num_axial_cols - window_width + 1, step_size):
             window_count += 1
+            report_window('cf_top', window_count)
             if only_window is not None and window_count != only_window:
                 continue
             window = extract_window_vba(vba_grid, window_start, window_width)

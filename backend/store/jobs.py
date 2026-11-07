@@ -8,7 +8,7 @@ import json
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import psutil
 
@@ -43,14 +43,31 @@ class JobStore:
     def create(self, kind: str, keys: Iterable[str], name: Optional[str] = None,
                params: Optional[Dict[str, Any]] = None) -> Job:
         """A queued job with one pending item per distinct key, in the given order."""
-        keys = list(dict.fromkeys(keys))
-        job_id = uuid.uuid4().hex
         with self.db.transaction() as conn:
-            conn.execute("INSERT INTO jobs (id, kind, name, state, created_at, params_json) "
-                         "VALUES (?, ?, ?, 'queued', ?, ?)", (job_id, kind, name, _now(), json.dumps(params or {})))
-            conn.executemany("INSERT INTO job_items (job_id, position, item_key, state) VALUES (?, ?, ?, 'pending')",
-                             [(job_id, i, key) for i, key in enumerate(keys)])
+            job_id = _insert(conn, kind, keys, name, params)
         return self.get(job_id)
+
+    def create_unless_pending(self, kind: str, key: str, name: Optional[str] = None,
+                              params: Optional[Dict[str, Any]] = None) -> Tuple[Job, bool]:
+        """
+        A queued one-item job for the key, unless a job of this kind still has
+        that key to run: then that job, and False. Checked and created in one
+        transaction, so two callers at once never both create one.
+        """
+        with self.db.transaction() as conn:
+            row = conn.execute("SELECT j.id FROM jobs j JOIN job_items i ON i.job_id = j.id "
+                               "WHERE j.kind = ? AND i.item_key = ? AND i.state = 'pending' "
+                               'ORDER BY j.created_at DESC LIMIT 1', (kind, key)).fetchone()
+            job_id, created = (row['id'], False) if row else (_insert(conn, kind, [key], name, params), True)
+        return self.get(job_id), created
+
+    def latest_with_key(self, kind: str, key: str) -> Optional[Job]:
+        """The newest job of this kind with an item for the key."""
+        with self.db.read() as conn:
+            row = conn.execute('SELECT j.id FROM jobs j JOIN job_items i ON i.job_id = j.id '
+                               'WHERE j.kind = ? AND i.item_key = ? ORDER BY j.created_at DESC, j.rowid DESC LIMIT 1',
+                               (kind, key)).fetchone()
+        return self.get(row['id']) if row else None
 
     def get(self, job_id: str) -> Job:
         with self.db.read() as conn:
@@ -79,7 +96,7 @@ class JobStore:
 
     def resumable(self) -> List[Job]:
         """Jobs with items still to run that no process is running."""
-        return [j for j in self.list(('queued', 'running', 'cancelled')) if not _is_live(j)]
+        return [j for j in self.list(('queued', 'running', 'cancelled')) if not is_live(j)]
 
     def items(self, job_id: str, state: Optional[ItemState] = None) -> List[JobItem]:
         sql, args = 'SELECT * FROM job_items WHERE job_id = ?', (job_id,)
@@ -100,7 +117,7 @@ class JobStore:
             if row is None:
                 raise JobNotFound(job_id)
             job = _job(row)
-            if _is_live(job):
+            if is_live(job):
                 raise JobBusy(f'job {job_id} is being run by another process')
             if job.pending + job.cancelled == 0:
                 raise JobFinished(job_id)
@@ -151,6 +168,17 @@ class JobStore:
             conn.execute('UPDATE jobs SET heartbeat_at = NULL WHERE id = ?', (job_id,))
 
 
+def _insert(conn, kind: str, keys: Iterable[str], name: Optional[str], params: Optional[Dict[str, Any]]) -> str:
+    """A queued job with one pending item per distinct key, in the given order."""
+    keys = list(dict.fromkeys(keys))
+    job_id = uuid.uuid4().hex
+    conn.execute("INSERT INTO jobs (id, kind, name, state, created_at, params_json) "
+                 "VALUES (?, ?, ?, 'queued', ?, ?)", (job_id, kind, name, _now(), json.dumps(params or {})))
+    conn.executemany("INSERT INTO job_items (job_id, position, item_key, state) VALUES (?, ?, ?, 'pending')",
+                     [(job_id, i, key) for i, key in enumerate(keys)])
+    return job_id
+
+
 _JOB_SELECT = """
     SELECT j.*,
            COUNT(i.position) AS total,
@@ -162,7 +190,8 @@ _JOB_SELECT = """
 """
 
 
-def _is_live(job: Job) -> bool:
+def is_live(job: Job) -> bool:
+    """Some process is running the job now."""
     return (job.state == 'running' and job.heartbeat_at is not None
             and datetime.now(timezone.utc) - job.heartbeat_at < STALE_AFTER
             and job.runner_pid is not None and psutil.pid_exists(job.runner_pid))

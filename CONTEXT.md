@@ -73,8 +73,8 @@ An assessment whose scan or inputs have changed since it was made.
 _Avoid_: outdated, needs recalc
 
 **Single run**:
-Assessing one scan with its own inputs, from the calc screen.
-_Avoid_: session calc
+Assessing one scan with its own inputs, from its assessment screen. It assesses the readings and inputs as they were shown when it was asked for, even if they change while it runs. A scan has at most one going at a time; it can be cancelled (nothing is kept), and it carries on if the screen is left. One cut short because the app stopped is carried on when asked for again.
+_Avoid_: session calc, assessment run
 
 **Batch**:
 A named, ordered set of scans assessed together. Each scan in it keeps its own inputs, often set alike from a preset.

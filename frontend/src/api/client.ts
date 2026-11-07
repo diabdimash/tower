@@ -184,3 +184,23 @@ export function problemsByInput(failure: ApiFailure): Record<string, string> {
   }
   return found;
 }
+
+export type SingleRun = Schemas["SingleRun"];
+export type AssessOrder = Schemas["AssessOrder"];
+
+/** Assess the scan as shown, in the background (or join the run of it already going); follow it with fetchSingleRun. */
+export function startSingleRun(scanId: string, order: AssessOrder) {
+  return data(api.POST("/api/scans/{scan_id}/single-runs", { params: { path: { scan_id: scanId } }, body: order }));
+}
+
+export function fetchLatestSingleRun(scanId: string) {
+  return data(api.GET("/api/scans/{scan_id}/single-runs/latest", { params: { path: { scan_id: scanId } } }));
+}
+
+export function fetchSingleRun(jobId: string) {
+  return data(api.GET("/api/single-runs/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
+export function cancelSingleRun(jobId: string) {
+  return data(api.POST("/api/single-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
+}

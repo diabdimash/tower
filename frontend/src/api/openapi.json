@@ -34,6 +34,26 @@
         "title": "ApiError",
         "type": "object"
       },
+      "AssessOrder": {
+        "additionalProperties": false,
+        "description": "What the screen shows: the readings version and the saved inputs it asks to be assessed.",
+        "properties": {
+          "inputs_fingerprint": {
+            "title": "Inputs Fingerprint",
+            "type": "string"
+          },
+          "readings_fingerprint": {
+            "title": "Readings Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "readings_fingerprint",
+          "inputs_fingerprint"
+        ],
+        "title": "AssessOrder",
+        "type": "object"
+      },
       "AssessmentInputs": {
         "additionalProperties": false,
         "properties": {
@@ -1270,6 +1290,17 @@
           "inputs": {
             "$ref": "#/components/schemas/AssessmentInputs"
           },
+          "inputs_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs Fingerprint"
+          },
           "is_set": {
             "title": "Is Set",
             "type": "boolean"
@@ -1300,12 +1331,138 @@
           "scan_id",
           "inputs",
           "is_set",
+          "inputs_fingerprint",
           "preset",
           "changed_from_preset",
           "derived",
           "pipe_types"
         ],
         "title": "ScanInputs",
+        "type": "object"
+      },
+      "SingleRun": {
+        "properties": {
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraction"
+          },
+          "inputs_fingerprint": {
+            "title": "Inputs Fingerprint",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "readings_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readings Version"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "state": {
+            "enum": [
+              "starting",
+              "running",
+              "done",
+              "failed",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stopping": {
+            "title": "Stopping",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id",
+          "scan_id",
+          "state",
+          "stopping",
+          "fraction",
+          "stage",
+          "readings_version",
+          "inputs_fingerprint",
+          "created_at",
+          "finished_at",
+          "seconds",
+          "assessment_id",
+          "error"
+        ],
+        "title": "SingleRun",
         "type": "object"
       }
     }
@@ -2753,6 +2910,275 @@
         "summary": "List Readings Versions",
         "tags": [
           "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/single-runs": {
+      "post": {
+        "description": "Assess the scan's readings and inputs as the screen shows them, in the\nbackground; follow it at /api/single-runs/{job_id}. A run of the same\nalready going is returned rather than doubled. 409 when the scan has no\ninputs, when what was shown has since changed, or when it is being\nassessed with something else.",
+        "operationId": "start_single_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Start Single Run",
+        "tags": [
+          "single runs"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/single-runs/latest": {
+      "get": {
+        "description": "The scan's newest run, in whatever state; null if it has never had one.",
+        "operationId": "latest_single_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SingleRun"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Single Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Latest Single Run",
+        "tags": [
+          "single runs"
+        ]
+      }
+    },
+    "/api/single-runs/{job_id}": {
+      "get": {
+        "operationId": "get_single_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Single Run",
+        "tags": [
+          "single runs"
+        ]
+      }
+    },
+    "/api/single-runs/{job_id}/cancel": {
+      "post": {
+        "description": "Stop the run, at its next window; nothing is stored. A run that has already stopped is left as it is.",
+        "operationId": "cancel_single_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Cancel Single Run",
+        "tags": [
+          "single runs"
         ]
       }
     }

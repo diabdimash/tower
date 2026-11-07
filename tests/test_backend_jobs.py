@@ -4,6 +4,7 @@
 import subprocess
 import sys
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -155,6 +156,69 @@ def test_an_error_in_the_running_process_releases_the_job(runner, backend):
         runner.run(job.id, on_event=crash)   # not an Exception, so the listener guard lets it through
     assert [j.id for j in runner.resumable()] == [job.id]
     assert runner.run(job.id).done == 2
+
+
+# ---------------------------------------------------------------- progress and stopping part way
+def run_in_thread(runner, job_id):
+    out = {}
+    thread = threading.Thread(target=lambda: out.setdefault('job', runner.run(job_id)))
+    thread.start()
+    return thread, out
+
+
+def wait_for(condition, seconds=30.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        value = condition()
+        if value:
+            return value
+        time.sleep(0.05)
+    raise AssertionError('timed out')
+
+
+def test_a_running_item_reports_how_far_it_has_got(runner, backend):
+    job = runner.create('test', ['steps-1'])
+    thread, out = run_in_thread(runner, job.id)
+    first = wait_for(lambda: runner.progress(job.id))[0]
+    later = wait_for(lambda: [p for p in runner.progress(job.id) if p.fraction > first.fraction])[0]
+    thread.join(60)
+
+    assert first.key == 'steps-1' and first.stage.startswith('Step: ')
+    assert 0 <= first.fraction < later.fraction < 1
+    assert out['job'].state == 'finished' and runner.progress(job.id) == []
+
+
+def test_cancel_stops_a_reporting_item_part_way(runner, backend):
+    job = runner.create('test', ['steps-1'])
+    thread, out = run_in_thread(runner, job.id)
+    wait_for(lambda: runner.progress(job.id))
+    asked = time.monotonic()
+    runner.cancel(job.id)
+    assert runner.is_stopping(job.id) or not thread.is_alive()
+    thread.join(60)
+
+    assert time.monotonic() - asked < 2.5   # its next report, not its end (3 s)
+    assert out['job'].state == 'cancelled' and out['job'].cancelled == 1
+    assert not (backend.data_root / 'runs' / 'finished.steps-1').exists()
+    assert runner.items(job.id)[0].error is None
+    assert job.id in [j.id for j in runner.resumable()]
+
+    assert runner.run(job.id).state == 'finished'   # run again: carries on
+    assert (backend.data_root / 'runs' / 'finished.steps-1').exists()
+
+
+def test_a_job_cancelled_before_it_starts_never_runs(runner, backend):
+    job = runner.create('test', ['ok-1'])
+    assert runner.cancel(job.id).state == 'cancelled'
+    assert runner.run(job.id).state == 'cancelled'   # the launch that was on its way
+    assert runs_of(backend, 'ok-1') == 0
+    assert runner.cancel(runner.create('test', ['ok-2']).id).cancelled == 1
+
+
+def test_cancelling_a_finished_job_leaves_it(runner):
+    job = runner.create('test', ['ok-1'])
+    runner.run(job.id)
+    assert runner.cancel(job.id).state == 'finished'
 
 
 # ---------------------------------------------------------------- assessments
