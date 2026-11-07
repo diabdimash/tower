@@ -16,6 +16,8 @@ from typing import Any, Dict, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from backend.domain.remaining_life import REMAINING_LIFE_LIMITS, RemainingLifeLevel
+
 CHECKS = ('collapse', 'burst', 'cf_bottom', 'cf_top')
 
 Scalar = Union[float, int, str, bool, None]
@@ -150,8 +152,14 @@ class AssessmentState(BaseModel):
     readings_changed: bool            # the scan's readings have been saved since
     inputs_changed: bool              # the scan's current inputs differ, or have been cleared
     older_engine: bool                # made by another engine version than this one
+    lowest_remaining_life_years: Optional[float] = None   # over the checks run: the headline answer's worst
 
     @computed_field
     @property
     def stale(self) -> bool:
         return self.readings_changed or self.inputs_changed
+
+    @computed_field
+    @property
+    def lowest_level(self) -> Optional[RemainingLifeLevel]:
+        return REMAINING_LIFE_LIMITS.level(self.lowest_remaining_life_years)

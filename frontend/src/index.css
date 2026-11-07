@@ -35,6 +35,14 @@
   --band-5: oklch(0.9 0.1 150);
   --band-6: oklch(0.88 0.08 170);
   --excluded: oklch(0.9 0.004 286);
+
+  /* Remaining life levels (backend/domain/results.py decides which), and the chart's one series */
+  --rl-red: oklch(0.55 0.2 27);
+  --rl-red-soft: oklch(0.95 0.035 27);
+  --rl-amber: oklch(0.55 0.12 65);
+  --rl-amber-soft: oklch(0.96 0.055 85);
+  --rl-ok: oklch(0.52 0.13 155);
+  --series-1: #2a78d6;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -63,6 +71,12 @@
     --band-5: oklch(0.42 0.08 150);
     --band-6: oklch(0.4 0.06 170);
     --excluded: oklch(0.3 0.006 286);
+    --rl-red: oklch(0.72 0.16 25);
+    --rl-red-soft: oklch(0.26 0.045 27);
+    --rl-amber: oklch(0.8 0.13 80);
+    --rl-amber-soft: oklch(0.27 0.04 75);
+    --rl-ok: oklch(0.74 0.14 155);
+    --series-1: #3987e5;
   }
 }
 
@@ -84,6 +98,11 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-rl-red: var(--rl-red);
+  --color-rl-red-soft: var(--rl-red-soft);
+  --color-rl-amber: var(--rl-amber);
+  --color-rl-amber-soft: var(--rl-amber-soft);
+  --color-rl-ok: var(--rl-ok);
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);

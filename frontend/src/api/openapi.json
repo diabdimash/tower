@@ -1,6 +1,58 @@
 {
   "components": {
     "schemas": {
+      "AlongScan": {
+        "description": "One check's remaining life window by window, in window order (columns, to stay small).",
+        "properties": {
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "position_mm": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Position Mm",
+            "type": "array"
+          },
+          "remaining_life_years": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Remaining Life Years",
+            "type": "array"
+          },
+          "window_num": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Window Num",
+            "type": "array"
+          }
+        },
+        "required": [
+          "check",
+          "window_num",
+          "position_mm",
+          "remaining_life_years"
+        ],
+        "title": "AlongScan",
+        "type": "object"
+      },
       "ApiError": {
         "description": "The body of every error response.",
         "properties": {
@@ -303,6 +355,92 @@
         "title": "AssessmentInputs",
         "type": "object"
       },
+      "AssessmentResults": {
+        "properties": {
+          "along": {
+            "items": {
+              "$ref": "#/components/schemas/AlongScan"
+            },
+            "title": "Along",
+            "type": "array"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhatChanged"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckAnswer"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "derived": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Derived",
+            "type": "object"
+          },
+          "engine_version_now": {
+            "title": "Engine Version Now",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/AssessmentInputs"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RemainingLifeLimits"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AssessmentState"
+          }
+        },
+        "required": [
+          "state",
+          "engine_version_now",
+          "scan_id",
+          "seconds",
+          "inputs",
+          "limits",
+          "checks",
+          "along",
+          "derived",
+          "changed"
+        ],
+        "title": "AssessmentResults",
+        "type": "object"
+      },
       "AssessmentState": {
         "description": "Whether an assessment still describes its scan as the scan now is.",
         "properties": {
@@ -322,6 +460,34 @@
           "inputs_changed": {
             "title": "Inputs Changed",
             "type": "boolean"
+          },
+          "lowest_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "title": "Lowest Level"
+          },
+          "lowest_remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Remaining Life Years"
           },
           "older_engine": {
             "title": "Older Engine",
@@ -356,7 +522,8 @@
           "readings_changed",
           "inputs_changed",
           "older_engine",
-          "stale"
+          "stale",
+          "lowest_level"
         ],
         "title": "AssessmentState",
         "type": "object"
@@ -542,6 +709,113 @@
           "value"
         ],
         "title": "CellValue",
+        "type": "object"
+      },
+      "CheckAnswer": {
+        "description": "One check's part of the headline answer: its worst remaining life over the\nwindows and the window it falls in (the first, on a tie), with that\nwindow's other results. A check that wasn't run has ran False and nothing\nelse; one that ran over no windows has ran True and no remaining life.",
+        "properties": {
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "position_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Mm"
+          },
+          "ran": {
+            "title": "Ran",
+            "type": "boolean"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SensitivityAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Values",
+            "type": "object"
+          },
+          "window_count": {
+            "default": 0,
+            "title": "Window Count",
+            "type": "integer"
+          },
+          "window_num": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Num"
+          }
+        },
+        "required": [
+          "check",
+          "ran"
+        ],
+        "title": "CheckAnswer",
         "type": "object"
       },
       "DerivedInputs": {
@@ -838,6 +1112,61 @@
           "data_root"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "InputChange": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was"
+          }
+        },
+        "required": [
+          "key",
+          "was",
+          "now"
+        ],
+        "title": "InputChange",
         "type": "object"
       },
       "InputsChange": {
@@ -1220,6 +1549,23 @@
         "title": "ReadingsVersion",
         "type": "object"
       },
+      "RemainingLifeLimits": {
+        "description": "Remaining life below red_below is red; below amber_below, amber; otherwise ok.",
+        "properties": {
+          "amber_below": {
+            "default": 50.0,
+            "title": "Amber Below",
+            "type": "number"
+          },
+          "red_below": {
+            "default": 20.0,
+            "title": "Red Below",
+            "type": "number"
+          }
+        },
+        "title": "RemainingLifeLimits",
+        "type": "object"
+      },
       "Scan": {
         "properties": {
           "created_at": {
@@ -1338,6 +1684,56 @@
           "pipe_types"
         ],
         "title": "ScanInputs",
+        "type": "object"
+      },
+      "SensitivityAnswer": {
+        "description": "The lowest critical remaining life in a CF check's sensitivity study, and where.",
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "position_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Mm"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          }
+        },
+        "required": [
+          "remaining_life_years",
+          "level",
+          "position_mm"
+        ],
+        "title": "SensitivityAnswer",
         "type": "object"
       },
       "SingleRun": {
@@ -1464,6 +1860,52 @@
         ],
         "title": "SingleRun",
         "type": "object"
+      },
+      "WhatChanged": {
+        "description": "Why a stale assessment no longer describes its scan.",
+        "properties": {
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/InputChange"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "inputs_cleared": {
+            "title": "Inputs Cleared",
+            "type": "boolean"
+          },
+          "readings_now_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readings Now Version"
+          },
+          "readings_was_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readings Was Version"
+          }
+        },
+        "required": [
+          "readings_was_version",
+          "readings_now_version",
+          "inputs",
+          "inputs_cleared"
+        ],
+        "title": "WhatChanged",
+        "type": "object"
       }
     }
   },
@@ -1524,6 +1966,69 @@
           }
         },
         "summary": "Latest Assessment States",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/api/assessments/{assessment_id}/results": {
+      "get": {
+        "description": "The headline answer per check, each check's remaining life window by\nwindow along the scan, and, when the assessment is stale, what has changed.",
+        "operationId": "get_assessment_results",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Assessment Results",
         "tags": [
           "assessments"
         ]

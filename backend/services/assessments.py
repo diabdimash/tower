@@ -9,6 +9,7 @@ request and checked against the stored summary row.
 """
 
 import json
+import math
 import time
 import uuid
 from datetime import datetime, timezone
@@ -18,6 +19,9 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict
 
 from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, AssessmentState, WindowSummary
+from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
+from backend.domain.results import (AlongScan, AssessmentResults, CheckAnswer,
+                                    SensitivityAnswer, WhatChanged, input_changes)
 from backend.store.assessments import AssessmentStore, to_json
 from backend.store.scans import ReadingsVersionNotFound, ScanStore
 from engine import ENGINE_VERSION
@@ -124,6 +128,37 @@ class AssessmentService:
         return {scan.id: _state(latest[scan.id], scan.fingerprint, inputs[scan.id], numbers.get(scan.id, {}))
                 for scan in self.scans.list() if scan.id in latest}
 
+    def results(self, assessment_id: str) -> AssessmentResults:
+        """The assessment's headline answer, each check's remaining life along the scan, and what has changed since."""
+        assessment = self.store.get(assessment_id)
+        scan = self.scans.get(assessment.scan_id)
+        current = self.scans.inputs(assessment.scan_id)
+        numbers = self.scans.version_numbers(assessment.scan_id)
+        state = _state(assessment, scan.fingerprint, current, numbers)
+        windows: Dict[str, List[WindowSummary]] = {check: [] for check in CHECKS}
+        for window in self.store.windows(assessment_id):
+            windows[window.check].append(window)
+        for rows in windows.values():
+            rows.sort(key=lambda w: w.window_num)
+        changed = None
+        if state.stale:
+            changed = WhatChanged(
+                readings_was_version=state.readings_version,
+                readings_now_version=scan.version if state.readings_changed else None,
+                inputs=input_changes(assessment.inputs, current) if current is not None else [],
+                inputs_cleared=current is None)
+        return AssessmentResults(
+            state=state, engine_version_now=ENGINE_VERSION, scan_id=assessment.scan_id, seconds=assessment.seconds,
+            inputs=assessment.inputs,
+            limits=REMAINING_LIFE_LIMITS,
+            checks=[_answer(assessment, check, windows[check]) for check in CHECKS],
+            along=[AlongScan(check=check, window_num=[w.window_num for w in rows],
+                             position_mm=[_number(w.position_mm) for w in rows],
+                             remaining_life_years=[_number(w.remaining_life_years) for w in rows])
+                   for check, rows in windows.items() if _ran(assessment, check)],
+            derived={k: v for k, v in assessment.results.items() if k in DERIVED},
+            changed=changed)
+
     def window_detail(self, assessment_id: str, check: str, window_num: int) -> WindowDetail:
         """Rebuild one window's detail and check it reproduces the stored summary."""
         assessment = self.store.get(assessment_id)
@@ -145,14 +180,51 @@ class AssessmentService:
 SCALAR_TYPES = (bool, int, float, str, type(None), np.generic)
 
 
+# What the engine works out once for the whole scan, shown beside the headline answer
+DERIVED = ('window_count', 'window_width', 'window_step', 'bottom_internal_pressure_mud_psi',
+           'bottom_external_pressure_water_psi', 'differential_pressure_psi')
+
+
+def _ran(assessment: Assessment, check: str) -> bool:
+    return bool(getattr(assessment.inputs, f'run_{check}'))
+
+
+def _number(value: Optional[float]) -> Optional[float]:
+    return None if value is None or (isinstance(value, float) and math.isnan(value)) else value
+
+
+def _answer(assessment: Assessment, check: str, rows: List[WindowSummary]) -> CheckAnswer:
+    """The check's worst window (the first, on a tie, as the engine picks its minimum)."""
+    if not _ran(assessment, check):
+        return CheckAnswer(check=check, ran=False)
+    lives = [(w.remaining_life_years, w) for w in rows if _number(w.remaining_life_years) is not None]
+    sensitivity = None
+    if assessment.inputs.run_cf_sensitivity and check in ('cf_bottom', 'cf_top'):
+        years = _number(assessment.results.get(f'min_rl_{check}_sens_years'))
+        sensitivity = SensitivityAnswer(remaining_life_years=years, level=REMAINING_LIFE_LIMITS.level(years),
+                                        position_mm=assessment.results.get(f'min_rl_{check}_sens_pos_mm'))
+    if not lives:
+        return CheckAnswer(check=check, ran=True, window_count=len(rows), sensitivity=sensitivity)
+    least = min(years for years, _ in lives)
+    worst = next(w for years, w in lives if years == least)
+    return CheckAnswer(
+        check=check, ran=True, remaining_life_years=least, level=REMAINING_LIFE_LIMITS.level(least),
+        position_mm=worst.position_mm, window_num=worst.window_num, window_count=len(rows),
+        values={k: v for k, v in worst.values.items() if k not in ('window_num', 'position_mm', 'remaining_life', 'sensitivity')},
+        sensitivity=sensitivity)
+
+
 def _state(assessment: Assessment, fingerprint: str, inputs: Optional[AssessmentInputs],
            numbers: Dict[str, int]) -> AssessmentState:
+    lives = [y for check in CHECKS if _ran(assessment, check)
+             for y in [_number(assessment.check(check).remaining_life_years)] if y is not None]
     return AssessmentState(
         assessment_id=assessment.id, created_at=assessment.created_at, engine_version=assessment.engine_version,
         readings_version=numbers.get(assessment.scan_fingerprint),
         readings_changed=assessment.scan_fingerprint != fingerprint,
         inputs_changed=inputs is None or inputs.fingerprint != assessment.inputs_fingerprint,
-        older_engine=assessment.engine_version != ENGINE_VERSION)
+        older_engine=assessment.engine_version != ENGINE_VERSION,
+        lowest_remaining_life_years=min(lives) if lives else None)
 
 
 def _scalars(values: Dict[str, Any]) -> Dict[str, Any]:

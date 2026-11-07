@@ -99,6 +99,12 @@ export type EditOutcome = Schemas["EditOutcome"];
 export type ReadingsEdit = Schemas["ReadingsEdit"];
 export type ReadingsVersion = Schemas["ReadingsVersion"];
 export type AssessmentState = Schemas["AssessmentState"];
+export type AssessmentResults = Schemas["AssessmentResults"];
+export type CheckAnswer = Schemas["CheckAnswer"];
+export type AlongScan = Schemas["AlongScan"];
+export type RemainingLifeLimits = Schemas["RemainingLifeLimits"];
+export type RemainingLifeLevel = NonNullable<CheckAnswer["level"]>;
+export type WhatChanged = Schemas["WhatChanged"];
 export type ExportStatus = Schemas["ExportStatus"];
 export type ExportOrder = Schemas["ExportOrder"];
 
@@ -119,6 +125,11 @@ export function fetchReadingsVersions(scanId: string) {
 
 export function fetchAssessmentStates(scanId: string) {
   return data(api.GET("/api/scans/{scan_id}/assessments", { params: { path: { scan_id: scanId } } }));
+}
+
+/** An assessment's headline answer, remaining life along the scan, and what has changed since it was made. */
+export function fetchAssessmentResults(assessmentId: string) {
+  return data(api.GET("/api/assessments/{assessment_id}/results", { params: { path: { assessment_id: assessmentId } } }));
 }
 
 export function fetchLatestAssessmentStates() {

@@ -1,0 +1,206 @@
+// Each check's remaining life along the scan, one strip per check (small
+// multiples: four lines on one plot can't be told apart), sharing the
+// position axis and crosshair. The levels the backend judges remaining life
+// by are shaded behind, and each check's lowest is marked with its value.
+import { LineChart } from "echarts/charts";
+import {
+  AxisPointerComponent,
+  DataZoomComponent,
+  GridComponent,
+  MarkAreaComponent,
+  MarkPointComponent,
+  TitleComponent,
+  TooltipComponent,
+} from "echarts/components";
+import * as echarts from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
+import { useEffect, useRef } from "react";
+
+import type { RemainingLifeLimits } from "@/api/client";
+
+import type { chartRows } from "./results";
+
+echarts.use([
+  LineChart, GridComponent, TooltipComponent, DataZoomComponent, MarkAreaComponent, MarkPointComponent, TitleComponent,
+  AxisPointerComponent, CanvasRenderer,
+]);
+
+type Rows = ReturnType<typeof chartRows>;
+
+const STRIP = 110;    // plot height of each check, px
+const TITLE = 34;     // above each plot: the check's name
+const AXIS = 44;      // below the last: the position axis and its name
+const SLIDER = 34;    // a zoom slider once there are many windows
+const MANY = 80;
+
+const oneDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+// ECharts paints on a canvas, which takes plain colours: the theme's tokens, resolved
+function tokens() {
+  const css = getComputedStyle(document.documentElement);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  const rgb = (name: string, alpha = 1) => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = css.getPropertyValue(name).trim() || "#888";
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  };
+  return {
+    text: rgb("--foreground"),
+    muted: rgb("--muted-foreground"),
+    grid: rgb("--border"),
+    surface: rgb("--surface"),
+    series: rgb("--series-1"),
+    red: rgb("--rl-red-soft"),
+    amber: rgb("--rl-amber-soft"),
+    redInk: rgb("--rl-red"),
+    amberInk: rgb("--rl-amber"),
+  };
+}
+
+function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOption {
+  const t = tokens();
+  const positions = rows.flatMap((r) => r.points.map((p) => p.position)).filter((p): p is number => p !== null);
+  const many = Math.max(0, ...rows.map((r) => r.points.length)) > MANY;
+  const xMin = Math.min(0, ...positions);   // from the scan's start
+  const xMax = Math.max(...positions);
+  const top = (i: number) => i * (STRIP + TITLE) + TITLE;
+  const last = rows.length - 1;
+  return {
+    animation: false,
+    textStyle: { fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif" },
+    title: rows.map((r, i) => ({
+      text: r.label,
+      left: 0,
+      top: top(i) - TITLE + 6,
+      textStyle: { fontSize: 12, fontWeight: 600, color: t.text },
+    })),
+    grid: rows.map((_, i) => ({ left: 44, right: 64, top: top(i), height: STRIP })),
+    xAxis: rows.map((_, i) => ({
+      type: "value",
+      gridIndex: i,
+      min: xMin,
+      max: xMax,
+      name: i === last ? "Position along the scan (mm)" : undefined,
+      nameLocation: "middle",
+      nameGap: 28,
+      nameTextStyle: { color: t.muted, fontSize: 11 },
+      axisLabel: { show: i === last, showMaxLabel: false, color: t.muted, fontSize: 11 },
+      axisLine: { lineStyle: { color: t.grid } },
+      axisTick: { show: i === last, lineStyle: { color: t.grid } },
+      splitLine: { show: false },
+    })),
+    yAxis: rows.map((_, i) => ({
+      type: "value",
+      gridIndex: i,
+      min: 0,
+      max: yMax(rows, limits),
+      splitNumber: 3,
+      axisLabel: { color: t.muted, fontSize: 11 },
+      splitLine: { lineStyle: { color: t.grid } },
+    })),
+    axisPointer: { link: [{ xAxisIndex: "all" }], lineStyle: { color: t.muted } },
+    tooltip: {
+      trigger: "axis",
+      backgroundColor: t.surface,
+      borderColor: t.grid,
+      textStyle: { color: t.text, fontSize: 12 },
+      formatter: (params: unknown) => {
+        // the crosshair is shared, so every check at this position is listed
+        const all = (params as { data: [number, number | null, number]; seriesName: string; seriesIndex: number }[])
+          .slice()
+          .sort((a, b) => a.seriesIndex - b.seriesIndex);
+        const first = all[0];
+        if (!first) return "";
+        const [position, , window] = first.data;
+        const lines = all.map(({ seriesName, data: [, years] }) => `${seriesName}&nbsp;&nbsp;<b>${years === null ? "–" : `${oneDp.format(years)} years`}</b>`);
+        return [`Window ${window} · ${oneDp.format(position)} mm`, ...lines].join("<br/>");
+      },
+    },
+    dataZoom: many
+      ? [
+          // a slider only: zooming on the wheel would stop the page scrolling over the chart
+          {
+            type: "slider", xAxisIndex: rows.map((_, i) => i), bottom: 6, height: 18,
+            borderColor: t.grid, textStyle: { color: t.muted, fontSize: 11 }, labelFormatter: (v: number) => oneDp.format(v),
+          },
+        ]
+      : [],
+    series: rows.map((r, i) => {
+      const low = r.answer?.remaining_life_years;
+      const at = r.answer?.position_mm;
+      return {
+        type: "line",
+        name: r.label,
+        xAxisIndex: i,
+        yAxisIndex: i,
+        data: r.points.filter((p) => p.position !== null).map((p) => [p.position, p.years, p.window]),
+        color: t.series,
+        lineStyle: { width: 2 },
+        showSymbol: r.points.length <= MANY,
+        symbolSize: 6,
+        emphasis: { scale: 1.4 },
+        connectNulls: false,
+        markArea: {
+          silent: true,
+          data: [
+            [
+              { yAxis: 0, itemStyle: { color: t.red }, label: { show: true, position: "right", color: t.redInk, fontSize: 10, formatter: `below ${limits.red_below}` } },
+              { yAxis: limits.red_below },
+            ],
+            [
+              { yAxis: limits.red_below, itemStyle: { color: t.amber }, label: { show: true, position: "right", color: t.amberInk, fontSize: 10, formatter: `below ${limits.amber_below}` } },
+              { yAxis: limits.amber_below },
+            ],
+          ],
+        },
+        markPoint:
+          low === null || low === undefined || at === null || at === undefined
+            ? undefined
+            : {
+                symbol: "circle",
+                symbolSize: 10,
+                itemStyle: { color: t.series, borderColor: t.surface, borderWidth: 2 },
+                // under the lowest point, where the line never is (above it when that would leave the plot)
+                label: { show: true, position: low < 0.2 * yMax(rows, limits) ? "top" : "bottom", distance: 6, color: t.text, fontSize: 11, fontWeight: 600, formatter: `${oneDp.format(low)} y` },
+                data: [{ coord: [at, low], name: "lowest" }],
+              },
+      };
+    }),
+  };
+}
+
+function yMax(rows: Rows, limits: RemainingLifeLimits): number {
+  const most = Math.max(limits.amber_below, ...rows.flatMap((r) => r.points.map((p) => p.years ?? 0)));
+  return Math.ceil((most * 1.1) / 10) * 10;
+}
+
+export function chartHeight(rows: Rows): number {
+  const many = Math.max(0, ...rows.map((r) => r.points.length)) > MANY;
+  return rows.length * (STRIP + TITLE) + AXIS + (many ? SLIDER : 0);
+}
+
+export default function RemainingLifeChart({ rows, limits }: { rows: Rows; limits: RemainingLifeLimits }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || rows.length === 0) return;
+    const chart = echarts.init(el, undefined, { renderer: "canvas" });
+    const draw = () => chart.setOption(option(rows, limits), { notMerge: true });
+    draw();
+    const resized = new ResizeObserver(() => chart.resize());
+    resized.observe(el);
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", draw);
+    return () => {
+      scheme.removeEventListener("change", draw);
+      resized.disconnect();
+      chart.dispose();
+    };
+  }, [rows, limits]);
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No check was run.</p>;
+  return <div ref={box} role="img" aria-label="Remaining life along the scan, per check" style={{ height: chartHeight(rows) }} />;
+}

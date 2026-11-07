@@ -60,6 +60,14 @@ _Avoid_: analysis, calculation, result
 An assessment's worst remaining life for each check (collapse, burst, CF bottom, CF top, and the CF sensitivity study when it was asked for), with where along the scan it falls. It is what a report states and what v1 and v2 are compared on.
 _Avoid_: summary, min RL
 
+**Remaining life level**:
+How a remaining life is judged: red below 20 years, amber below 50, otherwise ok. One definition for every screen and report.
+_Avoid_: severity, RL colour
+
+**Remaining life along the scan**:
+A check's remaining life window by window, in order along the scan: where its headline answer comes from.
+_Avoid_: profile (that is a window's readings), series
+
 **Window**:
 An axial slice of a scan, a fixed number of readings long, assessed on its own; a scan's remaining life is the worst over its windows.
 _Avoid_: section, segment

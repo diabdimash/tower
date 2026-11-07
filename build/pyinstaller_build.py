@@ -143,7 +143,7 @@ a = Analysis(
             # Application layer (ADR 0007)
             'backend', 'backend.wiring', 'backend.domain', 'backend.domain.scan',
             'backend.store', 'backend.store.database', 'backend.store.migrations', 'backend.store.scans',
-            'backend.store.assessments', 'backend.domain.assessment', 'backend.services', 'backend.services.assessments',
+            'backend.store.assessments', 'backend.domain.assessment', 'backend.domain.results', 'backend.domain.remaining_life', 'backend.services', 'backend.services.assessments',
             # Workers import task modules by name, so the analyser can't see them
             'backend.domain.job', 'backend.store.jobs', 'backend.jobs', 'backend.jobs.runner',
             'backend.jobs.worker', 'backend.jobs.memory', 'backend.jobs.assess', 'backend.jobs.import_v1',
