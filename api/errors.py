@@ -1,0 +1,78 @@
+# api/errors.py
+"""
+Backend exceptions as HTTP responses, in one shape the frontend can rely on:
+
+    {"error": "<exception name>", "detail": "<message>"}
+
+Anything not found is 404; anything that can't be done in the current state
+(no inputs yet, a job already running, detail that no longer reproduces) is
+409; inputs the backend rejects are 422. An unexpected error is 500 with its
+name, never a stack trace.
+"""
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from backend.services.assessments import DetailUnavailable
+from backend.services.assessments import NoInputs as NoScanInputs
+from backend.services.fatigue import HistoryUnavailable, NoHistogram
+from backend.services.fatigue import NoInputs as NoFlawInputs
+from backend.store.assessments import AssessmentNotFound
+from backend.store.batches import BatchNotFound
+from backend.store.fatigue_assessments import FatigueAssessmentNotFound
+from backend.store.fatigue_presets import FatiguePresetNotFound
+from backend.store.flaw_batches import FlawBatchNotFound
+from backend.store.flaws import FlawNotFound
+from backend.store.histogram_source import HistogramUnavailable
+from backend.store.jobs import JobBusy, JobFinished, JobNotFound
+from backend.store.presets import PresetNotFound
+from backend.store.scans import ScanNotFound
+
+logger = logging.getLogger(__name__)
+
+NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
+             FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound)
+CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
+             HistogramUnavailable, JobBusy, JobFinished)
+
+
+def body(error: Exception) -> dict:
+    detail = error.args[0] if isinstance(error, KeyError) and error.args else str(error)
+    return {'error': type(error).__name__, 'detail': str(detail)}
+
+
+def install(app: FastAPI) -> None:
+    @app.exception_handler(ValidationError)
+    async def rejected(request: Request, error: ValidationError):
+        return _rejected(error.errors(include_url=False), str(error))
+
+    @app.exception_handler(RequestValidationError)
+    async def request_rejected(request: Request, error: RequestValidationError):
+        return _rejected(error.errors(), 'the request does not match what this route takes')
+
+    for kind in NOT_FOUND:
+        app.add_exception_handler(kind, _not_found)
+    for kind in CONFLICTS:
+        app.add_exception_handler(kind, _conflict)
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, error: Exception):
+        logger.exception('unexpected error on %s %s', request.method, request.url.path)
+        return JSONResponse(status_code=500, content=body(error))
+
+
+def _rejected(problems, detail: str) -> JSONResponse:
+    problems = [{k: v for k, v in p.items() if k in ('loc', 'msg', 'type')} for p in problems]
+    return JSONResponse(status_code=422, content={'error': 'ValidationError', 'detail': detail, 'problems': problems})
+
+
+async def _not_found(request: Request, error: Exception):
+    return JSONResponse(status_code=404, content=body(error))
+
+
+async def _conflict(request: Request, error: Exception):
+    return JSONResponse(status_code=409, content=body(error))

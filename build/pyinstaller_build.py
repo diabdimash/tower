@@ -136,6 +136,9 @@ a = Analysis(
             # Engine packages (calculation modules inside may be Cython .pyd)
             'engine', 'engine.corrosion', 'engine.fatigue',
 
+            # HTTP API over the application layer (ADR 0005)
+            'api', 'api.app', 'api.deps', 'api.errors', 'api.routes', 'api.routes.system', 'api.routes.scans',
+
             # Application layer (ADR 0007)
             'backend', 'backend.wiring', 'backend.domain', 'backend.domain.scan',
             'backend.store', 'backend.store.database', 'backend.store.migrations', 'backend.store.scans',

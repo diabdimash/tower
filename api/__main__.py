@@ -1,0 +1,33 @@
+# api/__main__.py
+"""
+Run the API on its own for development:
+
+    python -m api [--data-root FOLDER] [--port 8081]
+
+The data folder defaults to v2's own (TOWER2_DATA_ROOT, else %LOCALAPPDATA%\\Tower2);
+a v1 data folder is refused (ADR 0004).
+"""
+
+import argparse
+import multiprocessing
+from pathlib import Path
+
+import uvicorn
+
+from api.app import create_app
+from backend.wiring import build_backend
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog='python -m api')
+    parser.add_argument('--data-root', type=Path, default=None)
+    parser.add_argument('--host', default='127.0.0.1')
+    parser.add_argument('--port', type=int, default=8081)
+    args = parser.parse_args()
+    uvicorn.run(create_app(build_backend(args.data_root)), host=args.host, port=args.port)
+
+
+if __name__ in {'__main__', '__mp_main__'}:
+    multiprocessing.freeze_support()   # jobs run in spawned worker processes
+    if __name__ == '__main__':
+        main()

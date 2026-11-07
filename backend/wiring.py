@@ -24,11 +24,12 @@ from backend.store.fatigue_presets import FatiguePresetStore
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawStore
 from backend.store.jobs import JobStore
-from backend.store.migrations import migrate
+from backend.store.migrations import current_version, migrate
 from backend.store.presets import PresetStore
 from backend.store.scans import ScanStore
 from backend.store.v1_comparisons import V1ComparisonStore
 from backend.store.v1_imports import V1ImportStore
+from engine import ENGINE_VERSION
 
 APP_FOLDER = 'Tower2'
 DATA_ROOT_ENV = 'TOWER2_DATA_ROOT'   # not DATA_ROOT, which points the old app/ at v1-format data
@@ -75,6 +76,14 @@ class Backend:
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
+
+    @property
+    def engine_version(self) -> str:
+        return ENGINE_VERSION
+
+    @property
+    def schema_version(self) -> int:
+        return current_version(self.db)
 
     def __post_init__(self):
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))

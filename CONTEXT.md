@@ -38,6 +38,14 @@ _Avoid_: histogram file, load data
 One crack at one weld of a joint (its depth, length, location and histogram zone), with the pipe, material and load inputs it is assessed with for fatigue. A joint can have several flaws.
 _Avoid_: fatigue session, joint (that is the physical pipe), fatigue case
 
+**Readings version**:
+One saved state of a scan's readings. Saving an edit makes a new version and keeps the old one; an assessment is of one version.
+_Avoid_: revision, snapshot
+
+**Thickness band**:
+Which of seven ranges a reading falls in, as a share of nominal wall thickness: below 60%, 60-82, 82-88, 88-94, 94-99.5, 99.5-105, and 105-200%. One definition for the grid, exports and 3D.
+_Avoid_: colour class, severity
+
 ### Assessments
 
 **Assessment**:

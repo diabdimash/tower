@@ -34,3 +34,16 @@ Slices, in order, each verifiable on its own:
 ## M4 — API and the first React screen
 
 FastAPI routes over `backend/`, TypeScript types generated from the Python models (ADR 0005), served inside the pywebview window. The grid editor is the proving screen; if it is not clearly better than the NiceGUI one, ADR 0005 is revisited before other screens are built.
+
+Decided: AG Grid Community (free; no range selection or fill handle); shadcn/ui + Tailwind for the rest of the UI; one set of thickness bands (v1's grid bands) for screen, export and later 3D; saving an edit keeps the previous readings (ADR 0008). The 3D viewer comes after M4.
+
+Slices, in order, each verifiable on its own:
+
+1. **API skeleton** — `api/` package: FastAPI app built from the backend, errors mapped to HTTP, boundary test (api may import `backend/`, never `app/` or `engine/` directly), tested in-process.
+2. **Typed contract** — TypeScript types generated from the OpenAPI schema into `frontend/`, committed; a test fails when they are out of date.
+3. **Frontend and desktop shell** — Vite + React + TypeScript in `frontend/`; FastAPI serves the build; a v2 launcher opens it in pywebview; Vite's dev server proxies API calls to FastAPI.
+4. **Measurement-file import** — v1's parser ported to `backend/` (equality test against v1's), upload route creating a scan.
+5. **Scan list and opening a scan** — the whole scan in one binary response; AG Grid's client-side row model.
+6. **Grid view** — thickness bands and legend from one backend definition, valid-readings view and cleanliness from the backend, column fit, keyboard navigation.
+7. **Editing** — patches with undo/redo, readings versions (ADR 0008), conflicts that never lose an edit, stale assessments shown, Excel export in the background.
+8. **Proving review** — measured on the largest scan (644k readings) against NiceGUI: time to open, scrolling, edit-to-saved; plus a side-by-side checklist. ADR 0005 is confirmed or revisited.

@@ -1,6 +1,6 @@
 # tests/test_boundaries.py
 """
-Dependencies point inward only: app/api -> backend -> engine (ADR 0002, ADR 0007).
+Dependencies point inward only: api -> backend -> engine (ADR 0002, ADR 0007).
 
 Fails if a module imports a part of the project or a library its layer must
 not depend on:
@@ -9,6 +9,8 @@ not depend on:
   ties it to a screen, a database or a desktop window.
 - backend/ is the application layer: it may use the engine and storage, but
   never the old app/, a UI library or the web framework.
+- api/ is HTTP over the backend (and the desktop window): it reaches the
+  engine only through the backend, and never the old app/.
 """
 
 import ast
@@ -24,6 +26,7 @@ WEB_LIBRARIES = {'fastapi', 'starlette', 'uvicorn'}
 FORBIDDEN = {
     'engine': {'app', 'backend', 'api', 'update', 'build', 'tests', 'sqlite3'} | UI_LIBRARIES | WEB_LIBRARIES,
     'backend': {'app', 'api', 'update', 'build', 'tests'} | UI_LIBRARIES | WEB_LIBRARIES,
+    'api': {'app', 'engine', 'update', 'build', 'tests'} | (UI_LIBRARIES - {'webview'}),
 }
 
 
