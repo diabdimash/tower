@@ -28,3 +28,11 @@ def test_the_frontend_type_checks():
     result = subprocess.run([shutil.which('npm'), 'run', '--silent', 'typecheck'], cwd=contract.FRONTEND,
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(not (contract.FRONTEND / 'node_modules').is_dir() or shutil.which('npm') is None,
+                    reason='frontend/node_modules not installed (npm install in frontend/)')
+def test_the_frontends_own_tests_pass():
+    result = subprocess.run([shutil.which('npm'), 'test', '--silent'], cwd=contract.FRONTEND,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr

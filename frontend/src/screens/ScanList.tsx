@@ -1,8 +1,9 @@
 // Every scan in this data folder, newest first, and importing measurement
 // files into it (the Import button, or files dropped anywhere on the list).
-// Opening a scan comes in M4 slice 5.
+// A row opens the scan.
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ScanLine, Upload, X } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
+import { useLocation } from "wouter";
 
 import { ApiFailure, api, data, importScan, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -151,6 +152,7 @@ function UploadIcon({ state }: { state: Upload["state"] }) {
 }
 
 function Table({ scans }: { scans: Scan[] }) {
+  const [, navigate] = useLocation();
   return (
     <div className="overflow-hidden rounded-lg border bg-surface">
       <table className="w-full table-fixed">
@@ -170,7 +172,11 @@ function Table({ scans }: { scans: Scan[] }) {
         </thead>
         <tbody>
           {scans.map((scan) => (
-            <tr key={scan.id} className="border-b last:border-0 hover:bg-muted/60">
+            <tr
+              key={scan.id}
+              className="cursor-pointer border-b last:border-0 hover:bg-muted/60"
+              onClick={() => navigate(`/scans/${scan.id}`)}
+            >
               <td className="truncate px-3 py-1.5" title={scan.name}>
                 {scan.name}
               </td>

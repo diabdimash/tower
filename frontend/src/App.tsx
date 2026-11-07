@@ -1,16 +1,21 @@
 // The app shell: navigation on the left, the current screen on the right, and
 // a status bar saying which engine and data folder this window is working on.
-// Only the scan list exists so far (M4 slices 5-7 build on it).
+// Screens: the scan list (/) and one scan's grid (/scans/<id>).
 import { Activity, FolderOpen, Layers, ScanLine } from "lucide-react";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Route, Switch, useLocation } from "wouter";
 
 import { api, data } from "@/api/client";
 import { ScanList } from "@/screens/ScanList";
+
+// The grid screen brings AG Grid (most of the app's code), so it loads when first opened
+const ScanScreen = lazy(() => import("@/screens/ScanScreen").then((m) => ({ default: m.ScanScreen })));
 import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
 
 export function App() {
   const health = useApi(() => data(api.GET("/api/health")));
+  const [location] = useLocation();
 
   return (
     <div className="flex h-full flex-col">
@@ -22,12 +27,24 @@ export function App() {
             </div>
             <span className="font-semibold tracking-tight">Tower</span>
           </div>
-          <NavItem icon={<ScanLine />} label="Scans" active />
+          <NavItem icon={<ScanLine />} label="Scans" active={location === "/" || location.startsWith("/scans")} />
           <NavItem icon={<Layers />} label="Batches" soon />
           <NavItem icon={<Activity />} label="Fatigue" soon />
         </nav>
         <main className="min-w-0 flex-1 overflow-auto">
-          <ScanList />
+          <Switch>
+            <Route path="/" component={ScanList} />
+            <Route path="/scans/:id">
+              {(params) => (
+                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                  <ScanScreen key={params.id} scanId={params.id} />
+                </Suspense>
+              )}
+            </Route>
+            <Route>
+              <p className="p-6 text-muted-foreground">Nothing here.</p>
+            </Route>
+          </Switch>
         </main>
       </div>
       <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-surface px-3 text-xs text-muted-foreground">

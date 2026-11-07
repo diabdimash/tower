@@ -6,6 +6,9 @@
 import createClient from "openapi-fetch";
 
 import type { components, paths } from "./schema";
+import { decodeReadings, type Readings } from "./readings";
+
+export type { Readings };
 
 export type Schemas = components["schemas"];
 export type ApiError = Schemas["ApiError"];
@@ -47,4 +50,16 @@ export function importScan(file: File): Promise<Scan> {
       },
     }),
   );
+}
+
+/** A scan's readings in one binary response (see readings.ts). */
+export async function fetchReadings(scanId: string, signal?: AbortSignal): Promise<Readings> {
+  const buffer = await data(
+    api.GET("/api/scans/{scan_id}/readings", {
+      params: { path: { scan_id: scanId } },
+      parseAs: "arrayBuffer",
+      ...(signal ? { signal } : {}),
+    }),
+  );
+  return decodeReadings(buffer as unknown as ArrayBuffer);
 }

@@ -788,6 +788,68 @@
           "scans"
         ]
       }
+    },
+    "/api/scans/{scan_id}/readings": {
+      "get": {
+        "description": "The scan's readings and labels in one binary response, revalidated by ETag.",
+        "operationId": "get_readings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.tower.readings": {}
+            },
+            "description": "The readings in the binary layout api/readings.py describes"
+          },
+          "304": {
+            "description": "Unchanged since the ETag sent in If-None-Match"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Readings",
+        "tags": [
+          "scans"
+        ]
+      }
     }
   }
 }

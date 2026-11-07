@@ -3,9 +3,10 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
+from api import readings as readings_format
 from api.deps import get_backend
 from backend.domain.assessment import AssessmentInputs
 from backend.domain.scan import Scan
@@ -31,6 +32,20 @@ async def import_scan(file: UploadFile = File(description='A measurement file: .
 @router.get('/{scan_id}', response_model=Scan)
 def get_scan(scan_id: str, backend: Backend = Depends(get_backend)) -> Scan:
     return backend.scans.get(scan_id)
+
+
+@router.get('/{scan_id}/readings', response_class=Response, responses={
+    200: {'content': {readings_format.MEDIA_TYPE: {}},
+          'description': 'The readings in the binary layout api/readings.py describes'},
+    304: {'description': 'Unchanged since the ETag sent in If-None-Match'}})
+def get_readings(scan_id: str, request: Request, backend: Backend = Depends(get_backend)) -> Response:
+    """The scan's readings and labels in one binary response, revalidated by ETag."""
+    grid = backend.scans.grid(scan_id)
+    tag = readings_format.etag(grid)
+    headers = {'ETag': tag, 'Cache-Control': 'no-cache'}
+    if request.headers.get('if-none-match') == tag:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response(readings_format.encode(grid), media_type=readings_format.MEDIA_TYPE, headers=headers)
 
 
 @router.get('/{scan_id}/inputs', response_model=Optional[AssessmentInputs])

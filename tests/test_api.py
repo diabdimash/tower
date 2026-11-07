@@ -2,6 +2,7 @@
 """The HTTP API over the backend: routes, the error shape, and that every not-found and conflict is mapped."""
 
 import inspect
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -93,3 +94,45 @@ def test_an_unreadable_file_is_422_and_adds_nothing(client, backend):
     assert response.status_code == 422
     assert response.json()['error'] == 'UnreadableFile' and 'notes.txt' in response.json()['detail']
     assert backend.scans.list() == []
+
+
+def test_readings_come_as_one_binary_response_and_revalidate(client, scan, backend):
+    from api import readings
+    response = client.get(f'/api/scans/{scan.id}/readings')
+    assert response.status_code == 200 and response.headers['content-type'] == readings.MEDIA_TYPE
+    grid = readings.decode(response.content)
+    stored = backend.scans.grid(scan.id)
+    assert grid.row_labels == stored.row_labels and grid.column_labels == stored.column_labels
+    assert grid.readings.tolist() == stored.readings.tolist() and grid.fingerprint == scan.fingerprint
+    assert (8 + int.from_bytes(response.content[4:8], 'little')) % 8 == 0   # readings 8-byte aligned
+
+    again = client.get(f'/api/scans/{scan.id}/readings', headers={'If-None-Match': response.headers['etag']})
+    assert again.status_code == 304 and again.content == b''
+    assert client.get('/api/scans/nope/readings').status_code == 404
+
+
+def test_missing_readings_travel_as_nan(backend, client):
+    from api import readings
+    grid = ScanGrid.build(['a', 'b'], ['x'], np.array([[np.nan], [-0.0]]))
+    scan = backend.scans.add('gaps', grid)
+    decoded = readings.decode(client.get(f'/api/scans/{scan.id}/readings').content)
+    assert np.isnan(decoded.readings[0, 0]) and decoded.fingerprint == scan.fingerprint
+
+
+FIXTURE = Path(__file__).resolve().parents[1] / 'frontend' / 'src' / 'api' / 'readings.fixture.bin'
+
+
+def fixture_grid():
+    return ScanGrid.build(['0 mm', '6 mm', '12 mm'], ['0°', '120°'],
+                          np.array([[24.1, np.nan], [-0.0, 25.5], [23.0, 1e-3]]))
+
+
+def test_the_frontends_readings_fixture_is_what_the_encoder_writes():
+    """frontend/src/api/readings.test.ts decodes this file; rewrite it with: python -c "import tests.test_api as t; t.write_fixture()" """
+    from api import readings
+    assert FIXTURE.read_bytes() == readings.encode(fixture_grid()), 'readings.fixture.bin is stale: run write_fixture()'
+
+
+def write_fixture():
+    from api import readings
+    FIXTURE.write_bytes(readings.encode(fixture_grid()))
