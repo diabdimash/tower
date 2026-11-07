@@ -161,8 +161,8 @@ class CrackGrowthCalculator:
         self.inputs = inputs
         self.joint_id = inputs.joint_id
         
-        logger.warning(f"DEBUG INIT: crack_location={inputs.crack_location}")
-        logger.warning(f"DEBUG INIT: crack_location.value={inputs.crack_location.value}")
+        logger.debug(f"DEBUG INIT: crack_location={inputs.crack_location}")
+        logger.debug(f"DEBUG INIT: crack_location.value={inputs.crack_location.value}")
         # =======================================================================
         # GEOMETRY (from MATLAB Inp structure)
         # =======================================================================
@@ -220,7 +220,7 @@ class CrackGrowthCalculator:
         # =======================================================================
         self.paris = inputs.paris_law
         
-        logger.warning(f"Paris: C1={self.paris.C1}, m1={self.paris.m1}, "
+        logger.debug(f"Paris: C1={self.paris.C1}, m1={self.paris.m1}, "
                f"C2={self.paris.C2}, m2={self.paris.m2}, "
                f"threshold={self.paris.delta_K_th}, "
                f"transition={self.paris.delta_K_transition}")
@@ -246,12 +246,12 @@ class CrackGrowthCalculator:
         self.total_cycles_per_year = inputs.histogram.total_cycles  # Ntot
         self.n_bins = len(self.load_array)  # nRows
         
-        logger.warning(f"HIGH STRESS BINS (Lr > 1.0 region):")
+        logger.debug(f"HIGH STRESS BINS (Lr > 1.0 region):")
         for i in range(max(0, self.n_bins - 15), self.n_bins):
             Pm = self.load_array[i, 0]
             N = self.load_array[i, 2]
             est_Lr = (Pm * self.ksr) / self.sigma_y  # Rough approximation
-            logger.warning(f"  Bin {i}: Pm={Pm:.4f} MPa, N={N:.0f}, est_Lr~{est_Lr:.3f}")
+            logger.debug(f"  Bin {i}: Pm={Pm:.4f} MPa, N={N:.0f}, est_Lr~{est_Lr:.3f}")
         # =======================================================================
         # CONTROL PARAMETERS (from MATLAB Inp.Block, Inp.Increment)
         # =======================================================================
@@ -278,59 +278,59 @@ class CrackGrowthCalculator:
         """
         started_at = datetime.now()
         
-        print("\n========== PYTHON INPUT VALUES ==========")
-        print("GEOMETRY:")
-        print(f"  B (wall thickness) = {self.B:.6f} mm")
-        print(f"  ri (inner radius) = {self.ri:.6f} mm")
-        print(f"  ro (outer radius) = {self.ro:.6f} mm")
-        print(f"  W (width) = {self.W:.6f} mm")
-        print(f"  L (weld length) = {self.L:.6f} mm")
-        print(f"  e (hi-low) = {self.e:.6f} mm")
+        logger.debug("\n========== PYTHON INPUT VALUES ==========")
+        logger.debug("GEOMETRY:")
+        logger.debug(f"  B (wall thickness) = {self.B:.6f} mm")
+        logger.debug(f"  ri (inner radius) = {self.ri:.6f} mm")
+        logger.debug(f"  ro (outer radius) = {self.ro:.6f} mm")
+        logger.debug(f"  W (width) = {self.W:.6f} mm")
+        logger.debug(f"  L (weld length) = {self.L:.6f} mm")
+        logger.debug(f"  e (hi-low) = {self.e:.6f} mm")
         
-        print("\nMATERIAL:")
-        print(f"  sigma_y (yield) = {self.sigma_y:.6f} MPa")
-        print(f"  sigma_u (ultimate) = {self.sigma_u:.6f} MPa")
-        print(f"  E (modulus) = {self.E:.6f} MPa")
-        print(f"  nu (poisson) = {self.nu:.6f}")
-        print(f"  Kmat = {self.Kmat_mpa_sqrt_mm:.6f} MPa*sqrt(mm)")
+        logger.debug("\nMATERIAL:")
+        logger.debug(f"  sigma_y (yield) = {self.sigma_y:.6f} MPa")
+        logger.debug(f"  sigma_u (ultimate) = {self.sigma_u:.6f} MPa")
+        logger.debug(f"  E (modulus) = {self.E:.6f} MPa")
+        logger.debug(f"  nu (poisson) = {self.nu:.6f}")
+        logger.debug(f"  Kmat = {self.Kmat_mpa_sqrt_mm:.6f} MPa*sqrt(mm)")
         
-        print("\nSCF:")
-        print(f"  ktm = {self.ktm:.6f}")
-        print(f"  ktb = {self.ktb:.6f}")
-        print(f"  ksr = {self.ksr:.6f}")
+        logger.debug("\nSCF:")
+        logger.debug(f"  ktm = {self.ktm:.6f}")
+        logger.debug(f"  ktb = {self.ktb:.6f}")
+        logger.debug(f"  ksr = {self.ksr:.6f}")
         
-        print("\nSTATIC DESIGN:")
-        print(f"  Pm0 = {self.Pm0:.6f} MPa")
-        print(f"  Pb0 = {self.Pb0:.6f} MPa")
+        logger.debug("\nSTATIC DESIGN:")
+        logger.debug(f"  Pm0 = {self.Pm0:.6f} MPa")
+        logger.debug(f"  Pb0 = {self.Pb0:.6f} MPa")
         
-        print("\nPARIS LAW:")
-        print(f"  C1 = {self.paris.C1:.6e}")
-        print(f"  C2 = {self.paris.C2:.6e}")
-        print(f"  m1 = {self.paris.m1:.6f}")
-        print(f"  m2 = {self.paris.m2:.6f}")
-        print(f"  delta_K_th = {self.paris.delta_K_th:.6f}")
-        print(f"  delta_K_transition = {self.paris.delta_K_transition:.6f}")
+        logger.debug("\nPARIS LAW:")
+        logger.debug(f"  C1 = {self.paris.C1:.6e}")
+        logger.debug(f"  C2 = {self.paris.C2:.6e}")
+        logger.debug(f"  m1 = {self.paris.m1:.6f}")
+        logger.debug(f"  m2 = {self.paris.m2:.6f}")
+        logger.debug(f"  delta_K_th = {self.paris.delta_K_th:.6f}")
+        logger.debug(f"  delta_K_transition = {self.paris.delta_K_transition:.6f}")
         
-        print("\nCONTROL:")
-        print(f"  n_blocks = {self.n_blocks}")
-        print(f"  n_increments = {self.n_increments}")
-        print(f"  max_years = {self.max_years}")
+        logger.debug("\nCONTROL:")
+        logger.debug(f"  n_blocks = {self.n_blocks}")
+        logger.debug(f"  n_increments = {self.n_increments}")
+        logger.debug(f"  max_years = {self.max_years}")
         
-        print("\nCRACK:")
-        print(f"  a0 = {self.inputs.initial_crack.depth_mm:.6f} mm")
-        print(f"  c0 (half-length) = {self.inputs.initial_crack.half_length_mm:.6f} mm")
-        print(f"  2c0 = {self.inputs.initial_crack.length_mm:.6f} mm")
-        print(f"  p (embedment) = {self.inputs.initial_crack.embedment_mm:.6f} mm")
-        print(f"  crack_location = {self.crack_location.value}")
+        logger.debug("\nCRACK:")
+        logger.debug(f"  a0 = {self.inputs.initial_crack.depth_mm:.6f} mm")
+        logger.debug(f"  c0 (half-length) = {self.inputs.initial_crack.half_length_mm:.6f} mm")
+        logger.debug(f"  2c0 = {self.inputs.initial_crack.length_mm:.6f} mm")
+        logger.debug(f"  p (embedment) = {self.inputs.initial_crack.embedment_mm:.6f} mm")
+        logger.debug(f"  crack_location = {self.crack_location.value}")
         
-        print("\nHISTOGRAM:")
-        print(f"  Bins = {self.n_bins}")
-        print(f"  Pm range = [{self.load_array[:, 0].min():.6f}, {self.load_array[:, 0].max():.6f}] MPa")
-        print(f"  Pb range = [{self.load_array[:, 1].min():.6f}, {self.load_array[:, 1].max():.6f}] MPa")
-        print(f"  Ntot = {self.total_cycles_per_year:.6e} cycles/year")
-        print(f"  First bin: Pm={self.load_array[0, 0]:.6f}, Pb={self.load_array[0, 1]:.6f}, N={self.load_array[0, 2]:.0f}")
-        print(f"  Last bin: Pm={self.load_array[-1, 0]:.6f}, Pb={self.load_array[-1, 1]:.6f}, N={self.load_array[-1, 2]:.0f}")
-        print("==========================================\n")
+        logger.debug("\nHISTOGRAM:")
+        logger.debug(f"  Bins = {self.n_bins}")
+        logger.debug(f"  Pm range = [{self.load_array[:, 0].min():.6f}, {self.load_array[:, 0].max():.6f}] MPa")
+        logger.debug(f"  Pb range = [{self.load_array[:, 1].min():.6f}, {self.load_array[:, 1].max():.6f}] MPa")
+        logger.debug(f"  Ntot = {self.total_cycles_per_year:.6e} cycles/year")
+        logger.debug(f"  First bin: Pm={self.load_array[0, 0]:.6f}, Pb={self.load_array[0, 1]:.6f}, N={self.load_array[0, 2]:.0f}")
+        logger.debug(f"  Last bin: Pm={self.load_array[-1, 0]:.6f}, Pb={self.load_array[-1, 1]:.6f}, N={self.load_array[-1, 2]:.0f}")
+        logger.debug("==========================================\n")
 
         a = self.inputs.initial_crack.depth_mm          # a
         c = self.inputs.initial_crack.half_length_mm    # twoC/2 (we use half-length)
@@ -373,7 +373,7 @@ class CrackGrowthCalculator:
             ))
         
         is_stable = True  # MATLAB: in = 1
-        logger.warning(f"FAD: Lr_max={self.Lr_max:.6f}, sigma_y={self.sigma_y:.1f}, sigma_u={self.sigma_u:.1f}")
+        logger.debug(f"FAD: Lr_max={self.Lr_max:.6f}, sigma_y={self.sigma_y:.1f}, sigma_u={self.sigma_u:.1f}")
         while is_stable:
             
             # Progress callback
@@ -415,19 +415,19 @@ class CrackGrowthCalculator:
                     
                     
                     if n_hist_loops == 0 and i_bin >= 90:  # Last few bins have highest stress
-                        logger.warning(f"DEBUG HIGH BIN: loop={n_hist_loops}, bin={i_bin}")
-                        logger.warning(f"  Crack: a={a:.6f}, 2c={2*c:.6f}")
-                        logger.warning(f"  Stresses: Pm={Pm:.2f}, Pb={Pb:.2f}, N={N:.0f}")
+                        logger.debug(f"DEBUG HIGH BIN: loop={n_hist_loops}, bin={i_bin}")
+                        logger.debug(f"  Crack: a={a:.6f}, 2c={2*c:.6f}")
+                        logger.debug(f"  Stresses: Pm={Pm:.2f}, Pb={Pb:.2f}, N={N:.0f}")
 
                     static_safe, Kr_lim, Lr_lim = self._check_static_fad_limit(a, c, p)
                     
                     if n_hist_loops >= 19 and not static_safe:
-                        logger.warning(f"FAD FAIL: loop={n_hist_loops}, bin={i_bin}, a={a:.6f}, Kr={Kr_lim:.6f}, Lr={Lr_lim:.6f}")
+                        logger.debug(f"FAD FAIL: loop={n_hist_loops}, bin={i_bin}, a={a:.6f}, Kr={Kr_lim:.6f}, Lr={Lr_lim:.6f}")
                     if n_hist_loops >= 19 and i_bin == 0:
-                        logger.warning(f"LOOP {n_hist_loops+1} START: a={a:.6f}, Kr={Kr_lim:.6f}, Lr={Lr_lim:.6f}, safe={static_safe}")
+                        logger.debug(f"LOOP {n_hist_loops+1} START: a={a:.6f}, Kr={Kr_lim:.6f}, Lr={Lr_lim:.6f}, safe={static_safe}")
                     if n_hist_loops == 19 and i_bin >= 80 and i_bin <= 85:
                         Kr_curve = self.fad_calculator.evaluate_kr_limit(Lr_lim)
-                        logger.warning(f"FAD CHECK bin={i_bin}: Lr={Lr_lim:.6f}, Kr={Kr_lim:.6f}, Kr_curve={Kr_curve:.6f}, safe={static_safe}")    
+                        logger.debug(f"FAD CHECK bin={i_bin}: Lr={Lr_lim:.6f}, Kr={Kr_lim:.6f}, Kr_curve={Kr_curve:.6f}, safe={static_safe}")    
 
                     if not static_safe:
                         is_stable = False
@@ -460,11 +460,11 @@ class CrackGrowthCalculator:
                     K90, K0 = self._calculate_K(a, c, p, Pm, Pb)
                     Kr_dyn, Lr_dyn = self._calculate_fad_coordinates(a, c, p, Pm, Pb)
                     if n_hist_loops == 0 and i_bin == 0:
-                        logger.warning(f"FIRST BIN: Pm={Pm:.4f}, Pb={Pb:.4f}, N={N:.0f}")
-                        logger.warning(f"  K90={K90:.6f}, K0={K0:.6f}")
+                        logger.debug(f"FIRST BIN: Pm={Pm:.4f}, Pb={Pb:.4f}, N={N:.0f}")
+                        logger.debug(f"  K90={K90:.6f}, K0={K0:.6f}")
 
                     if n_hist_loops == 0 and i_bin >= 90:
-                        logger.warning(f"  K90={K90:.4f}, K0={K0:.4f}, ratio={K90/K0:.4f}")
+                        logger.debug(f"  K90={K90:.4f}, K0={K0:.4f}, ratio={K90/K0:.4f}")
 
                     # Track max delta K
                     max_delta_K_seen = max(max_delta_K_seen, K90, K0)
@@ -492,7 +492,7 @@ class CrackGrowthCalculator:
                     self._grow_debug_count += 1
 
                     if self._grow_debug_count <= 10:
-                        print(f"DEBUG run() iter {self._grow_debug_count}: loop={n_hist_loops}, bin={i_bin}, "
+                        logger.debug(f"DEBUG run() iter {self._grow_debug_count}: loop={n_hist_loops}, bin={i_bin}, "
                             f"a={a:.6f}, K90={K90:.4f}, K0={K0:.4f}, da_dN={da_dN:.6e}, dc_dN={dc_dN:.6e}")
                         
                     # ===========================================================
@@ -524,7 +524,7 @@ class CrackGrowthCalculator:
                     dN = N / self.n_increments * self.n_blocks
                     
                     if n_hist_loops == 0 and i_bin >= 90:
-                        logger.warning(f"  da_dN={da_dN:.6e}, dc_dN={dc_dN:.6e}, ratio={da_dN/dc_dN if dc_dN > 0 else 0:.2f}")
+                        logger.debug(f"  da_dN={da_dN:.6e}, dc_dN={dc_dN:.6e}, ratio={da_dN/dc_dN if dc_dN > 0 else 0:.2f}")
 
                     # Depth growth and p update
                     if self.crack_location == CrackLocation.EMBEDDED:
@@ -579,7 +579,7 @@ class CrackGrowthCalculator:
             # MATLAB fCrackGrow6.m line 162: nHistLoops = (nHistLoops + 1)
             # ===================================================================
             n_hist_loops += 1
-            logger.warning(f"LOOP {n_hist_loops}: a={a:.6f}, c={c:.6f}, K0_max={max_delta_K_seen:.4f}")
+            logger.debug(f"LOOP {n_hist_loops}: a={a:.6f}, c={c:.6f}, K0_max={max_delta_K_seen:.4f}")
             # DEBUG: Log progress periodically
             if n_hist_loops % 10 == 0:
                 static_safe_now, Kr_lim_now, Lr_lim_now = self._check_static_fad_limit(a, c, p)
@@ -625,8 +625,8 @@ class CrackGrowthCalculator:
                     f"max_ΔK={max_delta_K_seen:.1f} MPa*sqrt(m)m")
         
         # Add this just before return CrackGrowthResult(...)
-        logger.warning(f"DEBUG RETURN: a_prev={a_prev:.4f}, c_prev={c_prev:.4f}")
-        logger.warning(f"DEBUG RETURN: stable_a_mm={a_prev:.4f}, stable_2c_mm={2*c_prev:.4f}")
+        logger.debug(f"DEBUG RETURN: a_prev={a_prev:.4f}, c_prev={c_prev:.4f}")
+        logger.debug(f"DEBUG RETURN: stable_a_mm={a_prev:.4f}, stable_2c_mm={2*c_prev:.4f}")
 
         if self.store_history and self.history:
             self.history.fad_curve_Lr = self.fad_curve.Lr_values.tolist()
@@ -759,7 +759,7 @@ class CrackGrowthCalculator:
             crack_location=self.crack_location
         )
         if self._step_count < 10:  # Log first few iterations
-            logger.warning(f"DEBUG Mk: Mk_a0={Mkm0:.4f}, Mk_a90={Mkb0:.4f}, "
+            logger.debug(f"DEBUG Mk: Mk_a0={Mkm0:.4f}, Mk_a90={Mkb0:.4f}, "
                         f"Mk_c0={Mkm90:.4f}, Mk_c90={Mkb90:.4f}")
         # =======================================================================
         # Effective bending includes misalignment
@@ -788,25 +788,25 @@ class CrackGrowthCalculator:
         self._k_debug_count += 1
         
         if self._k_debug_count <= 5:
-            print(f"\n========== DEBUG _calculate_K call {self._k_debug_count} ==========")
-            print(f"INPUTS:")
-            print(f"  a = {a:.6f}, c = {c:.6f}, p = {p:.6f}")
-            print(f"  Pm = {Pm:.6f}, Pb = {Pb:.6f}")
-            print(f"SIF FACTORS:")
-            print(f"  M = {M:.6f}, fw = {fw:.6f}")
-            print(f"  Mm90 = {Mm90:.6f}, Mb90 = {Mb90:.6f}")
-            print(f"  Mm0 = {Mm0:.6f}, Mb0 = {Mb0:.6f}")
-            print(f"  Mkm90 = {Mkm90:.6f}, Mkb90 = {Mkb90:.6f}")
-            print(f"  Mkm0 = {Mkm0:.6f}, Mkb0 = {Mkb0:.6f}")
-            print(f"CALCULATED:")
-            print(f"  Pb_eff = {Pb_eff:.6f}")
-            print(f"  Ym90 = {Ym90:.6f}, Yb90 = {Yb90:.6f}")
-            print(f"  Ym0 = {Ym0:.6f}, Yb0 = {Yb0:.6f}")
-            print(f"  Yp90 = {Yp90:.6f}, Yp0 = {Yp0:.6f}")
-            print(f"  sqrt(pi*a) = {sqrt_pi_a:.6f}")
-            print(f"K VALUES:")
-            print(f"  K90 = {K90:.6f}, K0 = {K0:.6f}")
-            print(f"================================================")
+            logger.debug(f"\n========== DEBUG _calculate_K call {self._k_debug_count} ==========")
+            logger.debug(f"INPUTS:")
+            logger.debug(f"  a = {a:.6f}, c = {c:.6f}, p = {p:.6f}")
+            logger.debug(f"  Pm = {Pm:.6f}, Pb = {Pb:.6f}")
+            logger.debug(f"SIF FACTORS:")
+            logger.debug(f"  M = {M:.6f}, fw = {fw:.6f}")
+            logger.debug(f"  Mm90 = {Mm90:.6f}, Mb90 = {Mb90:.6f}")
+            logger.debug(f"  Mm0 = {Mm0:.6f}, Mb0 = {Mb0:.6f}")
+            logger.debug(f"  Mkm90 = {Mkm90:.6f}, Mkb90 = {Mkb90:.6f}")
+            logger.debug(f"  Mkm0 = {Mkm0:.6f}, Mkb0 = {Mkb0:.6f}")
+            logger.debug(f"CALCULATED:")
+            logger.debug(f"  Pb_eff = {Pb_eff:.6f}")
+            logger.debug(f"  Ym90 = {Ym90:.6f}, Yb90 = {Yb90:.6f}")
+            logger.debug(f"  Ym0 = {Ym0:.6f}, Yb0 = {Yb0:.6f}")
+            logger.debug(f"  Yp90 = {Yp90:.6f}, Yp0 = {Yp0:.6f}")
+            logger.debug(f"  sqrt(pi*a) = {sqrt_pi_a:.6f}")
+            logger.debug(f"K VALUES:")
+            logger.debug(f"  K90 = {K90:.6f}, K0 = {K0:.6f}")
+            logger.debug(f"================================================")
             
         return K90, K0
     

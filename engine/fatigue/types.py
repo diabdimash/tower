@@ -10,9 +10,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional, List, Dict, Any, Tuple
+import logging
 import numpy as np
 import json
 import math
+
+logger = logging.getLogger(__name__)
 
 # ===========================================================================
 # ENUMS
@@ -185,7 +188,7 @@ class Environment(Enum):
     def ui_options(cls) -> dict:
         """NiceGUI select expects dict {value: label} if you want labels."""
         opts = {e.value: e.label for e in cls}
-        print(f"DEBUG Environment.ui_options() returning: {opts}")
+        logger.debug(f"DEBUG Environment.ui_options() returning: {opts}")
         return opts
     
     @classmethod
@@ -242,7 +245,7 @@ class CathodicProtection(Enum):
     def ui_options(cls) -> dict:
         """NiceGUI select expects dict {value: label} if you want labels."""
         opts = {e.value: e.label for e in cls}
-        print(f"DEBUG CathodicProtection.ui_options() returning: {opts}")
+        logger.debug(f"DEBUG CathodicProtection.ui_options() returning: {opts}")
         return opts
     
     @classmethod
@@ -1396,7 +1399,7 @@ class CrackGrowthResult:
     def to_dict(self) -> dict:
         import logging
         logger = logging.getLogger(__name__)
-        logger.warning(f"DEBUG to_dict: stable_a_mm={self.stable_a_mm}, stable_2c_mm={self.stable_2c_mm}")
+        logger.debug(f"DEBUG to_dict: stable_a_mm={self.stable_a_mm}, stable_2c_mm={self.stable_2c_mm}")
         return {
             'joint_id': self.joint_id,
             'final_a_mm': self.final_a_mm,
@@ -1423,7 +1426,7 @@ class CrackGrowthResult:
     def from_dict(cls, data: dict) -> 'CrackGrowthResult':
         import logging
         logger = logging.getLogger(__name__)
-        logger.warning(f"DEBUG from_dict: stable_a_mm={data.get('stable_a_mm')}, stable_2c_mm={data.get('stable_2c_mm')}")
+        logger.debug(f"DEBUG from_dict: stable_a_mm={data.get('stable_a_mm')}, stable_2c_mm={data.get('stable_2c_mm')}")
         return cls(
             joint_id=data['joint_id'],
             final_a_mm=data['final_a_mm'],
@@ -1719,11 +1722,11 @@ class ResultHistory:
         #DEBUG
         import logging
         logger = logging.getLogger(__name__)
-        logger.warning(f"from_crack_growth_history DEBUG:")
-        logger.warning(f"  history.Lr_dyn_values length: {len(history.Lr_dyn_values)}")
-        logger.warning(f"  history.Kr_dyn_values length: {len(history.Kr_dyn_values)}")
+        logger.debug(f"from_crack_growth_history DEBUG:")
+        logger.debug(f"  history.Lr_dyn_values length: {len(history.Lr_dyn_values)}")
+        logger.debug(f"  history.Kr_dyn_values length: {len(history.Kr_dyn_values)}")
         if len(history.Lr_dyn_values) > 0:
-            logger.warning(f"  Lr_dyn first 3: {history.Lr_dyn_values[:3]}")
+            logger.debug(f"  Lr_dyn first 3: {history.Lr_dyn_values[:3]}")
 
         return cls(
             years=history.years.tolist(),
