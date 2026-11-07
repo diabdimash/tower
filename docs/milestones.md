@@ -39,8 +39,8 @@ Decided: AG Grid Community (free; no range selection or fill handle); shadcn/ui 
 
 Slices, in order, each verifiable on its own:
 
-1. **API skeleton** — `api/` package: FastAPI app built from the backend, errors mapped to HTTP, boundary test (api may import `backend/`, never `app/` or `engine/` directly), tested in-process.
-2. **Typed contract** — TypeScript types generated from the OpenAPI schema into `frontend/`, committed; a test fails when they are out of date.
+1. **API skeleton** (done) — `api/` package: FastAPI app built from the backend, errors mapped to HTTP, boundary test (api may import `backend/`, never `app/` or `engine/` directly), tested in-process.
+2. **Typed contract** (done) — TypeScript types generated from the OpenAPI schema into `frontend/`, committed; a test fails when they are out of date.
 3. **Frontend and desktop shell** — Vite + React + TypeScript in `frontend/`; FastAPI serves the build; a v2 launcher opens it in pywebview; Vite's dev server proxies API calls to FastAPI.
 4. **Measurement-file import** — v1's parser ported to `backend/` (equality test against v1's), upload route creating a scan.
 5. **Scan list and opening a scan** — the whole scan in one binary response; AG Grid's client-side row model.

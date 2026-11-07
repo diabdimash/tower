@@ -11,11 +11,12 @@ name, never a stack trace.
 """
 
 import logging
+from typing import List, Optional, Union
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from backend.services.assessments import DetailUnavailable
 from backend.services.assessments import NoInputs as NoScanInputs
@@ -38,6 +39,25 @@ NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, Fl
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound)
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished)
+
+
+class Problem(BaseModel):
+    loc: List[Union[str, int]]   # where in the request, e.g. ["body", "nominal_wall_in"]
+    msg: str
+    type: str
+
+
+class ApiError(BaseModel):
+    """The body of every error response."""
+    error: str                   # the backend exception's name, e.g. ScanNotFound
+    detail: str
+    problems: Optional[List[Problem]] = None   # 422 only
+
+
+# Declared on every route, so the generated types know the error shape
+RESPONSES = {404: {'model': ApiError, 'description': 'Not found'},
+             409: {'model': ApiError, 'description': 'Not possible in the current state'},
+             422: {'model': ApiError, 'description': 'Rejected request or inputs'}}
 
 
 def body(error: Exception) -> dict:

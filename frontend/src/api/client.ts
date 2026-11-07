@@ -1,0 +1,36 @@
+// The typed client for Tower's API. Paths, parameters, bodies and responses
+// all come from schema.d.ts, generated from the Python models
+// (`python -m api.contract`), so a route or model change that the frontend
+// doesn't follow fails the type check.
+
+import createClient from "openapi-fetch";
+
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+export type ApiError = Schemas["ApiError"];
+export type Scan = Schemas["Scan"];
+export type AssessmentInputs = Schemas["AssessmentInputs"];
+
+export const api = createClient<paths>({ baseUrl: "" });
+
+/** Thrown for every non-2xx response, carrying the API's one error shape. */
+export class ApiFailure extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: ApiError,
+  ) {
+    super(`${body.error}: ${body.detail}`);
+  }
+}
+
+/** The response's data, or an ApiFailure. */
+export async function data<T>(
+  request: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<T> {
+  const { data: value, error, response } = await request;
+  if (!response.ok) {
+    throw new ApiFailure(response.status, error as ApiError);
+  }
+  return value as T;
+}

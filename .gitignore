@@ -12,6 +12,10 @@ data/
 *.db-shm
 logs/
 
+# Frontend
+node_modules/
+frontend/dist/
+
 # Build output
 dist/
 dist_source/
