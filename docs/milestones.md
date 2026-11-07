@@ -15,7 +15,7 @@ One commit each, each with a CHANGELOG entry and its regression diff:
 3. Fatigue never uses a made-up histogram; snapshots match their zone.
 4. One auto corrosion rate for single and batch.
 
-## M3 — Application layer (`backend/`), in progress (slice 7 left)
+## M3 — Application layer (`backend/`) (done)
 
 Everything the app does, written once, with no UI: v2's own data folder, assessments stored per ADR 0003, and one job runner for long work. The React screens (M4) and any CLI call it; it never imports `app/` or a UI library, and a boundary test enforces that like the engine's.
 
@@ -29,7 +29,7 @@ Slices, in order, each verifiable on its own:
 4. **Job runner** (done) — process pool with workers capped by free memory as well as cores (measured peak per scan, so 16 GB machines don't swap); each scan saved as it finishes; a failed scan doesn't stop the job; resume after a crash; cancel; progress events. A batch is a job of assessments; exports and imports run on it too.
 5. **v1 import** (done) — read-only from v1's folder (ADR 0004): scans, inputs, presets, batches, and v1's headline results kept as read-only "made by v1". Fatigue moved to slice 7, where its v2 store is made.
 6. **Re-run with v2** (done) — a `compare_v1` job compares each v1 result v1 showed with v2's headline answer on that result's own inputs, and reports every difference. This was also the full regression run. On v1's data: 1,718 of 1,719 results compared (one's readings were edited after it); 1,651 identical; 67 differ on 98 checks, every one explained by re-running v1's own code at extraction: 83 checks in 58 superseded v1 results (made 11-29 Sept 2025, before v1 0.4.0), and 15 checks in 9 results from M2 fix 1 (batch cleaning), 1-4 years either way. None from the circumferential spacing. The engine also gained the CF sensitivity headline, which v1 computed outside its engine.
-7. **Fatigue assessment** — fatigue sessions on the new store, histogram captured as an input (ADR 0003); v1's fatigue sessions, batches and presets imported into it.
+7. **Fatigue assessment** (done) — flaws (v1's fatigue sessions) on the new store with their stress histogram captured as an input (ADR 0003), flaw batches and fatigue presets of their own, fatigue assessments through the job runner, crack growth history rebuilt on request. v1's 19 fatigue sessions, 4 batches and 5 presets imported, inputs as v1 ran them. All 17 v1 fatigue results are identical in v2 on the inputs they were made with. The engine gained one fatigue entry point (`engine/fatigue/assessment.py`), which the old app now calls too.
 
 ## M4 — API and the first React screen
 

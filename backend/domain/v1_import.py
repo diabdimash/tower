@@ -9,6 +9,15 @@ batch. v1 held that scan's inputs twice, and the copies can differ; the
 batch item's are current unless the session was edited after the newest run
 (services/v1_import.py::_current_inputs). Each v1 result keeps the inputs it
 was made with.
+
+A v1 fatigue session becomes one v2 flaw. Its inputs come across as v1 ran
+them, not as stored: v1 replaced a stored 0 (or nothing) with its default and
+read a value it didn't recognise as its default, and each such replacement is
+noted (convert_fatigue_inputs). v1's primary_membrane_mpa is v2's
+design_yield_mpa; an old v1 schema default stored 444 / 0.0 in it when it
+meant Pm0 itself, and in a session's current inputs that pair comes across as
+Pm0 444 (design yield and bending empty). A v1 result keeps what v1 ran: results made
+after the field changed meaning read 444 as a design yield (Pm0 355).
 """
 
 import uuid
@@ -18,6 +27,8 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from backend.domain.assessment import AssessmentInputs
+from backend.domain.fatigue_assessment import FlawInputs
+from engine.fatigue.types import CathodicProtection, CrackLocation, Environment, WeldType
 
 _NAMESPACE = uuid.UUID('0e3b8d0c-9b5f-4a57-8c64-0f3c2a7d11e5')
 
@@ -113,4 +124,144 @@ class ImportPlan(BaseModel):
     missing_readings: List[str]     # scans v1 lists but whose readings file is gone
     unused_skipped: int             # v1 scans no session or batch uses
     sessions_without_scan: List[str]
-    left_for_fatigue_slice: Dict[str, int]   # fatigue is imported with the v2 fatigue store (M3 slice 7)
+    fatigue_session_ids: List[str]  # one flaw each, batch flaws first in batch order
+    flaws_already_imported: int     # of fatigue_session_ids
+    flaw_batches: int
+    fatigue_presets: int
+    fatigue_preset_notes: List[str]
+
+
+# ---------------------------------------------------------------- fatigue
+
+# v1's FatigueSession.from_row: a stored value that is 0 or missing was run as
+# this default ("row.get(k) or default"). Inputs not listed had no default.
+V1_FATIGUE_DEFAULTS: Dict[str, Any] = {
+    'outer_diameter_mm': 323.85, 'wall_thickness_mm': 31.75,
+    'pp_yield_mpa': 555, 'pp_ultimate_mpa': 625, 'pp_elastic_modulus_mpa': 207000, 'pp_poisson_ratio': 0.3,
+    'pp_ctod_mm': 0.254,
+    'pf_yield_mpa': 529, 'pf_ultimate_mpa': 691, 'pf_elastic_modulus_mpa': 207000, 'pf_poisson_ratio': 0.3,
+    'pf_ctod_mm': 0.254,
+    'scf_pp_ktm': 1.1, 'scf_pp_ktb': 1.0, 'scf_pp_ksr': 1.1, 'scf_pf_ktm': 1.1, 'scf_pf_ktb': 1.0, 'scf_pf_ksr': 1.1,
+    'weld_attachment_length_mm': 10.0, 'weld_hi_low_mm': 1.0, 'weld_wt_tolerance_percent': 0.0,
+    'environment': 'MARINE', 'cathodic_protection': '-850',
+    'ref_membrane_ratio_pp': 0.80, 'ref_membrane_ratio_pf': 0.67, 'ref_bending_ratio': 0.0,
+    'n_blocks': 1, 'n_increments': 100, 'max_years': 60, 'bs7910_version': 2015,
+    'weld_type': 'B', 'initial_a_mm': 0.5, 'initial_2c_mm': 2.0, 'embedment_p_mm': 0, 'crack_location': 'EXT',
+    'water_depth_ft': 5000, 'zone': 'A',
+}
+
+# v1 column -> v2 flaw input
+V1_FATIGUE_RENAMES = {'primary_membrane_mpa': 'design_yield_mpa'}
+
+# What v1's schema default put in primary_membrane_mpa / primary_bending_mpa while
+# the field meant Pm0 itself; v1 later read it as a design yield (x0.8, so Pm0 355)
+V1_OLD_PM0_DEFAULT = (444.0, 0.0)
+
+# v1 parsed these leniently: anything it didn't recognise was run as its default
+_V1_PARSERS = {
+    'environment': Environment.from_string,
+    'cathodic_protection': CathodicProtection.from_string,
+    'crack_location': CrackLocation.from_string,
+    'weld_type': WeldType.from_string,
+}
+
+# How a v1 fatigue analysis's inputs_json nests the session's values
+_V1_ANALYSIS_SECTIONS = {
+    'geometry': {}, 'loading': {}, 'control': {}, 'crack': {}, 'environment': {},
+    'material_pp': {k: f'pp_{k}' for k in ('yield_mpa', 'ultimate_mpa', 'elastic_modulus_mpa', 'poisson_ratio', 'ctod_mm')},
+    'material_pf': {k: f'pf_{k}' for k in ('yield_mpa', 'ultimate_mpa', 'elastic_modulus_mpa', 'poisson_ratio', 'ctod_mm')},
+    'scf_pp': {k: f'scf_pp_{k}' for k in ('ktm', 'ktb', 'ksr')},
+    'scf_pf': {k: f'scf_pf_{k}' for k in ('ktm', 'ktb', 'ksr')},
+    'weld_geometry': {'attachment_length_mm': 'weld_attachment_length_mm', 'hi_low_mm': 'weld_hi_low_mm',
+                      'wt_tolerance_percent': 'weld_wt_tolerance_percent'},
+    'histogram': {'dataset_id': 'histogram_dataset_id'},
+    'paris': {k: f'paris_{k}' for k in ('C1', 'm1', 'C2', 'm2', 'delta_K_th', 'delta_K_trans')},
+}
+
+
+class V1HistogramChoice(BaseModel):
+    """The stress histogram a v1 session or result was for: its source folder, depth and zone."""
+    model_config = ConfigDict(frozen=True)
+
+    source: Optional[str]
+    water_depth_ft: float
+    zone: str
+
+
+def flatten_v1_fatigue_inputs(nested: Dict[str, Any]) -> Dict[str, Any]:
+    """A v1 fatigue analysis's inputs_json as session column names."""
+    flat: Dict[str, Any] = {}
+    for section, values in nested.items():
+        renames = _V1_ANALYSIS_SECTIONS.get(section)
+        if renames is None or not isinstance(values, dict):
+            flat[section] = values
+            continue
+        for key, value in values.items():
+            flat[renames.get(key, key)] = value
+    return flat
+
+
+def convert_fatigue_inputs(values: Dict[str, Any], current: bool = True
+                           ) -> Tuple[Optional[FlawInputs], V1HistogramChoice, List[str]]:
+    """
+    A v1 fatigue session's (or flattened analysis's) values as v2 flaw inputs
+    and histogram choice, as v1 ran them, with a note for each value v1
+    replaced; inputs None with the reason when v2 rejects them. current: the
+    session's current inputs, where the old Pm0 default is read as Pm0; False
+    for a result, which keeps exactly what v1 ran.
+    """
+    notes: List[str] = []
+
+    def as_run(name: str) -> Any:
+        stored = values.get(name)
+        if name == 'in_weld':
+            return bool(values.get('in_weld', 1))
+        if name not in V1_FATIGUE_DEFAULTS:
+            return stored
+        run = stored or V1_FATIGUE_DEFAULTS[name]
+        if stored is not None and not stored and run != stored:
+            notes.append(f'v1 stored {name} = {stored!r} and ran it as {run!r}')
+        if name in _V1_PARSERS:
+            parsed = _V1_PARSERS[name](run).value
+            if str(parsed) != str(run):
+                notes.append(f'v1 stored {name} as {run!r} and ran it as {parsed!r}')
+            run = parsed
+        return run
+
+    v1_names = {v2: v1 for v1, v2 in V1_FATIGUE_RENAMES.items()}
+    flaw_values = {name: as_run(v1_names.get(name, name)) for name in FlawInputs.model_fields}
+    if current and (values.get('primary_membrane_mpa'), values.get('primary_bending_mpa')) == V1_OLD_PM0_DEFAULT:
+        flaw_values['design_yield_mpa'] = flaw_values['primary_bending_mpa'] = None   # Pb0 is 0 either way
+        notes.append('v1 held primary membrane 444 / bending 0.0, the default from when the field meant Pm0 itself; '
+                     'it comes across as Pm0 = 444 MPa (design yield and bending empty: 555 x 0.8, Pb0 0), '
+                     'what it meant then. '
+                     'v1 now reads 444 as a design yield, which gives Pm0 = 355 MPa')
+    choice = V1HistogramChoice(source=values.get('histogram_dataset_id') or None,
+                               water_depth_ft=float(as_run('water_depth_ft')), zone=str(as_run('zone')))
+    try:
+        return FlawInputs(**flaw_values), choice, notes
+    except ValidationError as e:
+        return None, choice, notes + [f'v1 inputs not valid in v2: {_problems(e)}']
+
+
+class V1Flaw(BaseModel):
+    """Where an imported flaw came from in v1."""
+    model_config = ConfigDict(frozen=True)
+
+    flaw_id: str
+    v1_session_id: str
+    imported_at: datetime
+    notes: List[str]
+
+
+class V1FatigueResult(BaseModel):
+    """The result v1 showed for a fatigue session, kept read-only and never treated as a v2 assessment."""
+    model_config = ConfigDict(frozen=True)
+
+    id: str                                   # v1's analysis id
+    flaw_id: str
+    made_at: Optional[datetime]
+    v1_inputs: Dict[str, Any]                 # exactly as v1 stored them
+    inputs: Optional[FlawInputs]              # as v2 inputs, as v1 ran them; None when v2 rejects them
+    histogram: V1HistogramChoice              # the histogram it was made for
+    results: Dict[str, Any]                   # remaining life, failure mode, final crack, ...

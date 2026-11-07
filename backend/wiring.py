@@ -12,11 +12,17 @@ from typing import Optional
 
 from backend.jobs.runner import JobRunner
 from backend.services.assessments import AssessmentService
+from backend.services.fatigue import FatigueService
 from backend.services.v1_comparison import V1ComparisonService
+from backend.services.v1_fatigue_comparison import V1FatigueComparisonService
 from backend.services.v1_import import V1ImportService
 from backend.store.assessments import AssessmentStore
 from backend.store.batches import BatchStore
 from backend.store.database import DATABASE_FILE, Database
+from backend.store.fatigue_assessments import FatigueAssessmentStore
+from backend.store.fatigue_presets import FatiguePresetStore
+from backend.store.flaw_batches import FlawBatchStore
+from backend.store.flaws import FlawStore
 from backend.store.jobs import JobStore
 from backend.store.migrations import migrate
 from backend.store.presets import PresetStore
@@ -60,18 +66,25 @@ class Backend:
     assessments: AssessmentService
     batches: BatchStore
     presets: PresetStore
+    flaws: FlawStore
+    fatigue: FatigueService
+    flaw_batches: FlawBatchStore
+    fatigue_presets: FatiguePresetStore
     # Built last: job tasks are given this backend, and the import starts jobs
     jobs: JobRunner = field(init=False)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
+    v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
 
     def __post_init__(self):
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
         imports = V1ImportStore(self.db)
         object.__setattr__(self, 'v1_import', V1ImportService(
-            self.data_root, self.scans, self.batches, self.presets, imports, self.jobs))
+            self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,
+            self.flaws, self.flaw_batches, self.fatigue_presets))
         object.__setattr__(self, 'v1_comparison', V1ComparisonService(
             self.scans, self.assessments, imports, V1ComparisonStore(self.db), self.batches, self.jobs))
+        object.__setattr__(self, 'v1_fatigue_comparison', V1FatigueComparisonService(self.flaws, self.fatigue, imports))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:
@@ -83,6 +96,9 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     db = Database(root / DATABASE_FILE)
     migrate(db)
     scans = ScanStore(db, root / 'scans')
+    flaws = FlawStore(db, root / 'histograms')
     return Backend(data_root=root, db=db, scans=scans,
                    assessments=AssessmentService(scans, AssessmentStore(db)),
-                   batches=BatchStore(db), presets=PresetStore(db))
+                   batches=BatchStore(db), presets=PresetStore(db),
+                   flaws=flaws, fatigue=FatigueService(flaws, FatigueAssessmentStore(db)),
+                   flaw_batches=FlawBatchStore(db), fatigue_presets=FatiguePresetStore(db))

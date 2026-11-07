@@ -177,6 +177,86 @@ MIGRATIONS: Tuple[Migration, ...] = (
         )
         """,
     )),
+    Migration(6, 'fatigue', (
+        # A flaw's current inputs, and the stress histogram it is assessed against:
+        # the bins are in histograms/<fingerprint>.npz, the rest in histogram_json
+        """
+        CREATE TABLE flaws (
+            id             TEXT PRIMARY KEY,
+            name           TEXT NOT NULL,
+            created_at     TEXT NOT NULL,
+            inputs_json    TEXT,
+            histogram_json TEXT
+        )
+        """,
+        """
+        CREATE TABLE fatigue_assessments (
+            id                    TEXT PRIMARY KEY,
+            flaw_id               TEXT NOT NULL REFERENCES flaws(id) ON DELETE CASCADE,
+            created_at            TEXT NOT NULL,
+            engine_version        TEXT NOT NULL,
+            inputs_fingerprint    TEXT NOT NULL,
+            histogram_fingerprint TEXT NOT NULL,
+            inputs_json           TEXT NOT NULL,
+            histogram_json        TEXT NOT NULL,
+            results_json          TEXT NOT NULL,
+            seconds               REAL NOT NULL
+        )
+        """,
+        'CREATE INDEX idx_fatigue_assessments_flaw ON fatigue_assessments (flaw_id, created_at)',
+        """
+        CREATE TABLE flaw_batches (
+            id          TEXT PRIMARY KEY,
+            name        TEXT NOT NULL,
+            description TEXT,
+            created_at  TEXT NOT NULL,
+            v1_id       TEXT UNIQUE
+        )
+        """,
+        """
+        CREATE TABLE flaw_batch_flaws (
+            batch_id TEXT NOT NULL REFERENCES flaw_batches(id) ON DELETE CASCADE,
+            flaw_id  TEXT NOT NULL REFERENCES flaws(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            PRIMARY KEY (batch_id, flaw_id)
+        )
+        """,
+        'CREATE INDEX idx_flaw_batch_flaws_flaw ON flaw_batch_flaws (flaw_id)',
+        """
+        CREATE TABLE fatigue_presets (
+            id             TEXT PRIMARY KEY,
+            name           TEXT NOT NULL UNIQUE,
+            description    TEXT,
+            inputs_json    TEXT NOT NULL,
+            water_depth_ft REAL,
+            created_at     TEXT NOT NULL,
+            v1_id          TEXT UNIQUE
+        )
+        """,
+        # Where an imported flaw came from in v1; written last, so its presence
+        # means the flaw's import is complete.
+        """
+        CREATE TABLE v1_flaws (
+            flaw_id       TEXT PRIMARY KEY REFERENCES flaws(id) ON DELETE CASCADE,
+            v1_session_id TEXT NOT NULL UNIQUE,
+            imported_at   TEXT NOT NULL,
+            notes_json    TEXT NOT NULL
+        )
+        """,
+        # The result v1 showed for a fatigue session, read-only, never a v2 assessment
+        """
+        CREATE TABLE v1_fatigue_results (
+            id             TEXT PRIMARY KEY,
+            flaw_id        TEXT NOT NULL REFERENCES flaws(id) ON DELETE CASCADE,
+            made_at        TEXT,
+            v1_inputs_json TEXT NOT NULL,
+            inputs_json    TEXT,
+            histogram_json TEXT,
+            results_json   TEXT NOT NULL
+        )
+        """,
+        'CREATE INDEX idx_v1_fatigue_results_flaw ON v1_fatigue_results (flaw_id)',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

@@ -35,6 +35,7 @@ engine/corrosion/pipeline_analysis/parameter_builders.py
 
 app/services/fatigue/fatigue_service.py
 app/services/fatigue/fatigue_runner.py
+engine/fatigue/assessment.py
 engine/fatigue/crack_growth_calculator.py
 engine/fatigue/types.py
 engine/fatigue/constants.py

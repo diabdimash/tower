@@ -4,7 +4,8 @@
 import json
 from typing import Iterable, List, Optional, Sequence, Tuple
 
-from backend.domain.v1_import import V1Result, V1Scan
+from backend.domain.fatigue_assessment import FlawInputs
+from backend.domain.v1_import import V1FatigueResult, V1Flaw, V1HistogramChoice, V1Result, V1Scan
 from backend.store.assessments import to_json
 from backend.store.database import Database
 
@@ -24,6 +25,59 @@ class V1ImportStore:
                     f"SELECT v1_dataset_id FROM v1_scans WHERE v1_dataset_id IN ({', '.join('?' * len(chunk))})",
                     chunk)}
         return found
+
+    def flaws_imported(self, v1_session_ids: Iterable[str]) -> set:
+        """Which of these v1 fatigue sessions are already imported."""
+        ids = list(v1_session_ids)
+        with self.db.read() as conn:
+            return {r[0] for i in range(0, len(ids), 500) for r in conn.execute(
+                f"SELECT v1_session_id FROM v1_flaws WHERE v1_session_id IN ({', '.join('?' * len(ids[i:i + 500]))})",
+                ids[i:i + 500])}
+
+    def flaw_ids(self) -> List[str]:
+        """Every imported flaw, in batch order where it has one."""
+        with self.db.read() as conn:
+            rows = conn.execute(
+                'SELECT v.flaw_id FROM v1_flaws v LEFT JOIN flaw_batch_flaws f ON f.flaw_id = v.flaw_id '
+                'LEFT JOIN flaw_batches b ON b.id = f.batch_id GROUP BY v.flaw_id '
+                'ORDER BY MIN(b.created_at) IS NULL, MIN(b.created_at), MIN(f.position), v.imported_at').fetchall()
+        return [r['flaw_id'] for r in rows]
+
+    def record_flaw(self, source: V1Flaw, result: Optional[V1FatigueResult],
+                    batch: Optional[Tuple[str, int]]) -> None:
+        """The flaw's v1 result, its batch place, and where it came from, in one transaction; v1_flaws last."""
+        with self.db.transaction() as conn:
+            if result is not None:
+                conn.execute(
+                    'INSERT OR REPLACE INTO v1_fatigue_results (id, flaw_id, made_at, v1_inputs_json, inputs_json, '
+                    'histogram_json, results_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    (result.id, result.flaw_id, result.made_at.isoformat() if result.made_at else None,
+                     to_json(result.v1_inputs), result.inputs.model_dump_json() if result.inputs else None,
+                     result.histogram.model_dump_json(), to_json(result.results)))
+            if batch is not None:
+                conn.execute('INSERT OR IGNORE INTO flaw_batch_flaws (batch_id, flaw_id, position) VALUES (?, ?, ?)',
+                             (batch[0], source.flaw_id, batch[1]))
+            conn.execute('INSERT INTO v1_flaws (flaw_id, v1_session_id, imported_at, notes_json) VALUES (?, ?, ?, ?)',
+                         (source.flaw_id, source.v1_session_id, source.imported_at.isoformat(),
+                          json.dumps(source.notes)))
+
+    def flaw_source(self, flaw_id: str) -> Optional[V1Flaw]:
+        with self.db.read() as conn:
+            row = conn.execute('SELECT * FROM v1_flaws WHERE flaw_id = ?', (flaw_id,)).fetchone()
+        if row is None:
+            return None
+        return V1Flaw(flaw_id=row['flaw_id'], v1_session_id=row['v1_session_id'], imported_at=row['imported_at'],
+                      notes=json.loads(row['notes_json']))
+
+    def fatigue_results(self, flaw_id: str) -> List[V1FatigueResult]:
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT * FROM v1_fatigue_results WHERE flaw_id = ? ORDER BY made_at DESC, id',
+                                (flaw_id,)).fetchall()
+        return [V1FatigueResult(
+            id=r['id'], flaw_id=r['flaw_id'], made_at=r['made_at'], v1_inputs=json.loads(r['v1_inputs_json']),
+            inputs=FlawInputs.model_validate_json(r['inputs_json']) if r['inputs_json'] else None,
+            histogram=V1HistogramChoice.model_validate_json(r['histogram_json']),
+            results=json.loads(r['results_json'])) for r in rows]
 
     def scan_ids(self) -> List[str]:
         """Every imported scan, in batch order where it has one."""

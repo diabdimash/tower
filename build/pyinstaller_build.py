@@ -147,6 +147,10 @@ a = Analysis(
             'backend.store.presets', 'backend.store.v1_folder', 'backend.store.v1_imports',
             'backend.services.v1_import', 'backend.services.v1_comparison', 'backend.store.v1_comparisons',
             'backend.domain.v1_comparison', 'backend.jobs.compare_v1',
+            'backend.domain.flaw', 'backend.domain.fatigue_assessment', 'backend.domain.flaw_batch',
+            'backend.domain.fatigue_preset', 'backend.store.flaws', 'backend.store.fatigue_assessments',
+            'backend.store.flaw_batches', 'backend.store.fatigue_presets', 'backend.store.histogram_source',
+            'backend.services.fatigue', 'backend.services.v1_fatigue_comparison', 'backend.jobs.assess_fatigue',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',
@@ -185,6 +189,7 @@ a = Analysis(
             'app.services.fatigue',
             'app.services.fatigue.fatigue_service',
             'app.services.fatigue.fatigue_runner',
+            'engine.fatigue.assessment',
             'engine.fatigue.crack_growth_calculator',
             'engine.fatigue.types',
             'engine.fatigue.constants',

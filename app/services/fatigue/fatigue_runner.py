@@ -14,6 +14,7 @@ from engine.fatigue.types import (
     CrackGrowthResult, FatigueHistogram,
     WeldType, CrackLocation, ParisLawParams,
 )
+from engine.fatigue.assessment import INPUT_NAMES, build_input
 from engine.fatigue.crack_growth_calculator import CrackGrowthCalculator, CrackGrowthInput
 
 # Import FatigueSession type for type hints only
@@ -75,23 +76,11 @@ class FatigueRunner:
         return result
 
     def _build_input(self, session: 'FatigueSession', histogram: FatigueHistogram) -> CrackGrowthInput:
-        """Build calculator input from session."""
-        paris_law = self._get_paris_law(session)
-
-        return CrackGrowthInput(
-            joint_id=session.name or session.id,
-            geometry=session.get_geometry(),
-            weld_geometry=session.get_weld_geometry(),
-            material=session.get_material(),
-            scf=session.get_scf(),
-            initial_crack=session.get_initial_crack(),
-            crack_location=CrackLocation.from_string(session.crack_location),
-            weld_type=WeldType.from_string(session.weld_type),
-            loading=session.get_loading(),
-            histogram=histogram,
-            paris_law=paris_law,
-            control=session.get_analysis_control(),
-        )
+        """Build calculator input from session, the same way v2 does (engine.fatigue.assessment)."""
+        # The session's primary_membrane_mpa holds the design yield the engine calls design_yield_mpa
+        inputs = {name: getattr(session, 'primary_membrane_mpa' if name == 'design_yield_mpa' else name)
+                  for name in INPUT_NAMES}
+        return build_input(inputs, histogram, session.name or session.id)
 
     def _get_paris_law(self, session: 'FatigueSession') -> ParisLawParams:
         """Get Paris law parameters from session (custom or derived)."""

@@ -3,12 +3,12 @@
 Import from a v1 data folder (ADR 0004), read-only on the v1 side.
 
 plan() works out what will come across without writing anything. start()
-adds v1's presets and batches, then returns a job with one item per scan;
-each item copies the readings, sets the current inputs, and keeps v1's
-results. Importing again skips scans already imported, so an interrupted
+adds v1's presets and batches, then returns a job with one item per scan and
+one per fatigue session; a scan item copies the readings, sets the current
+inputs, and keeps v1's results, a fatigue item makes a flaw with its inputs,
+its stress histogram read from the session's source, and the result v1
+showed. Importing again skips what is already imported, so an interrupted
 import can be resumed or started over.
-
-Corrosion only: fatigue comes across with the v2 fatigue store (M3 slice 7).
 """
 
 import json
@@ -17,27 +17,45 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.domain.assessment import AssessmentInputs
+from backend.domain.fatigue_assessment import FlawInputs
+from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.job import Job
 from backend.domain.preset import Preset
-from backend.domain.v1_import import (ImportPlan, V1Result, V1Scan, convert_inputs, known_inputs, v2_id)
+from backend.domain.v1_import import (V1_FATIGUE_RENAMES, ImportPlan, V1FatigueResult, V1Flaw, V1Result, V1Scan,
+                                      convert_fatigue_inputs, convert_inputs, flatten_v1_fatigue_inputs,
+                                      known_inputs, v2_id)
+from backend.services.fatigue import FatigueService
 from backend.store.batches import BatchStore
+from backend.store.fatigue_presets import FatiguePresetStore
+from backend.store.flaw_batches import FlawBatchStore
+from backend.store.flaws import FlawStore
+from backend.store.histogram_source import HistogramUnavailable, read_histogram
 from backend.store.presets import PresetStore
 from backend.store.scans import ScanStore
 from backend.store.v1_folder import V1Folder, loads
 from backend.store.v1_imports import V1ImportStore
 
 IMPORT_JOB = 'import_v1'
+FLAW_KEY = 'flaw:'   # job items for fatigue sessions; the others are v1 dataset ids
+
+# v1 fatigue analysis columns that are about the run or its chart, not its result
+_V1_FATIGUE_NOT_RESULTS = frozenset({'id', 'session_id', 'inputs_json', 'inputs_hash', 'history_json',
+                                     'calculated_at', 'calculation_time_seconds'})
 
 
 class V1ImportService:
     def __init__(self, data_root: Path, scans: ScanStore, batches: BatchStore, presets: PresetStore,
-                 imports: V1ImportStore, jobs):
+                 imports: V1ImportStore, jobs, flaws: FlawStore, flaw_batches: FlawBatchStore,
+                 fatigue_presets: FatiguePresetStore):
         self.data_root = Path(data_root)
         self.scans = scans
         self.batches = batches
         self.presets = presets
         self.imports = imports
         self.jobs = jobs
+        self.flaws = flaws
+        self.flaw_batches = flaw_batches
+        self.fatigue_presets = fatigue_presets
 
     def _folder(self, v1_root: Path) -> V1Folder:
         folder = V1Folder(v1_root)
@@ -63,6 +81,8 @@ class V1ImportService:
         missing = [d for d in order if not folder.has_readings(d)]
         importable = [d for d in order if d not in set(missing)]
         presets, skipped = _v1_presets(folder)
+        fatigue_ids = [s['id'] for s in folder.fatigue_sessions()]
+        fatigue_presets, fatigue_skipped = _v1_fatigue_presets(folder)
         return ImportPlan(
             v1_root=str(folder.root),
             dataset_ids=importable,
@@ -75,7 +95,11 @@ class V1ImportService:
             missing_readings=[_label(datasets.get(d), d) for d in missing],
             unused_skipped=len(set(datasets) - set(order)),
             sessions_without_scan=[s['name'] for s in sessions if s['dataset_id'] not in datasets],
-            left_for_fatigue_slice=folder.fatigue_counts(),
+            fatigue_session_ids=fatigue_ids,
+            flaws_already_imported=len(self.imports.flaws_imported(fatigue_ids)),
+            flaw_batches=len(folder.fatigue_batches()),
+            fatigue_presets=len(fatigue_presets),
+            fatigue_preset_notes=fatigue_skipped,
         )
 
     # ------------------------------------------------------------ start
@@ -88,9 +112,65 @@ class V1ImportService:
         for batch in folder.batches():
             self.batches.add(batch['name'], batch['description'], batch_id=v2_id('batch', batch['id']),
                              created_at=batch['created_at'], v1_id=batch['id'])
-        job = self.jobs.create(IMPORT_JOB, plan.dataset_ids, name=f'Import from {plan.v1_root}',
-                               params={'v1_root': plan.v1_root})
+        for preset, v1_id in _v1_fatigue_presets(folder)[0]:
+            self.fatigue_presets.add(preset, v1_id=v1_id)
+        for batch in folder.fatigue_batches():
+            self.flaw_batches.add(batch['name'], batch['description'], batch_id=v2_id('flaw_batch', batch['id']),
+                                  created_at=batch['created_at'], v1_id=batch['id'])
+        keys = plan.dataset_ids + [FLAW_KEY + s for s in plan.fatigue_session_ids]
+        job = self.jobs.create(IMPORT_JOB, keys, name=f'Import from {plan.v1_root}', params={'v1_root': plan.v1_root})
         return plan, job
+
+    def import_item(self, v1_root: Path, key: str) -> str:
+        """One job item: a fatigue session (FLAW_KEY + its id) or a dataset."""
+        if key.startswith(FLAW_KEY):
+            return self.import_flaw(v1_root, key[len(FLAW_KEY):])
+        return self.import_scan(v1_root, key)
+
+    # ------------------------------------------------------------ one flaw
+    def import_flaw(self, v1_root: Path, session_id: str) -> str:
+        """Bring one v1 fatigue session across as a flaw; safe to repeat. Returns the flaw id."""
+        flaw_id = v2_id('flaw', session_id)
+        if self.imports.flaws_imported([session_id]):
+            return flaw_id
+        folder = self._folder(v1_root)
+        session = folder.fatigue_session(session_id)
+        inputs, choice, notes = convert_fatigue_inputs(session)
+
+        self.flaws.add(session['name'], flaw_id=flaw_id, created_at=session['created_at'])
+        if inputs is not None:
+            self.flaws.set_inputs(flaw_id, inputs)
+        # v1's snapshots from before the zone was recorded never match a session,
+        # so v1 itself would read the histogram from the source again; so does this.
+        if choice.source is None:
+            notes.append('no stress histogram source was chosen in v1')
+        else:
+            try:
+                data = read_histogram(Path(choice.source), choice.water_depth_ft, choice.zone)
+                self.flaws.set_histogram(
+                    flaw_id, FatigueService.capture(data, choice.source, choice.water_depth_ft, choice.zone), data)
+            except HistogramUnavailable as e:
+                notes.append(f'no stress histogram: {e}')
+
+        result = None
+        analysis = folder.fatigue_analysis(session['last_analysis_id'])
+        if analysis is not None:
+            v1_inputs = json.loads(analysis['inputs_json'] or '{}')
+            result_inputs, result_choice, result_notes = convert_fatigue_inputs(flatten_v1_fatigue_inputs(v1_inputs),
+                                                                                current=False)
+            notes += [f'v1 result: {n}' for n in result_notes if n not in notes]
+            result = V1FatigueResult(
+                id=analysis['id'], flaw_id=flaw_id, made_at=analysis['calculated_at'] or None, v1_inputs=v1_inputs,
+                inputs=result_inputs, histogram=result_choice,
+                results={k: v for k, v in analysis.items() if k not in _V1_FATIGUE_NOT_RESULTS})
+
+        batch = None
+        if session['batch_id']:
+            batch = (v2_id('flaw_batch', session['batch_id']), session['batch_sort_order'] or 0)
+        self.imports.record_flaw(V1Flaw(flaw_id=flaw_id, v1_session_id=session_id,
+                                        imported_at=datetime.now(timezone.utc), notes=list(dict.fromkeys(notes))),
+                                 result, batch)
+        return flaw_id
 
     # ------------------------------------------------------------ one scan
     def import_scan(self, v1_root: Path, dataset_id: str) -> str:
@@ -220,6 +300,28 @@ def _v1_presets(folder: V1Folder) -> Tuple[List[Tuple[Preset, str]], List[str]]:
             continue
         skipped += [f"{row['name']}: {n}" for n in notes]
     return presets, skipped
+
+
+def _v1_fatigue_presets(folder: V1Folder) -> Tuple[List[Tuple[FatiguePreset, str]], List[str]]:
+    """v1's fatigue presets with their values as v1 ran them; the histogram depth is kept apart from the inputs."""
+    presets, notes = [], []
+    for row in folder.fatigue_presets():
+        config = json.loads(row['config_json'] or '{}')
+        flaw_inputs, choice, value_notes = convert_fatigue_inputs(config)
+        if flaw_inputs is None:
+            notes.append(f"{row['name']}: left out, its values are not valid in v2 ({value_notes[-1]})")
+            continue
+        names = {k: V1_FATIGUE_RENAMES.get(k, k) for k in config}
+        known = {v2: getattr(flaw_inputs, v2) for k, v2 in names.items() if v2 in FlawInputs.model_fields}
+        other = sorted(k for k, v2 in names.items() if v2 not in known and k != 'water_depth_ft')
+        presets.append((FatiguePreset(
+            id=v2_id('fatigue_preset', row['id']), name=row['name'], description=row['description'],
+            inputs=known, water_depth_ft=choice.water_depth_ft if 'water_depth_ft' in config else None,
+            created_at=row['created_at'] or datetime.now(timezone.utc)), row['id']))
+        notes += [f"{row['name']}: {n}" for n in value_notes]
+        if other:
+            notes.append(f"{row['name']}: v1 values not carried over: {', '.join(other)}")
+    return presets, notes
 
 
 def _label(dataset: Optional[Dict[str, Any]], dataset_id: str) -> str:

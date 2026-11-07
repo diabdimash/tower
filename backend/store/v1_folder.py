@@ -59,10 +59,17 @@ class V1Folder:
     def presets(self) -> List[Dict[str, Any]]:
         return self._rows('SELECT * FROM presets ORDER BY category, name')
 
-    def fatigue_counts(self) -> Dict[str, int]:
-        with self._read() as conn:
-            return {table: conn.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
-                    for table in ('fatigue_sessions', 'fatigue_batch_sessions', 'fatigue_presets')}
+    def fatigue_sessions(self) -> List[Dict[str, Any]]:
+        """Batch sessions first, in batch order, then single sessions oldest first."""
+        return self._rows('SELECT f.* FROM fatigue_sessions f LEFT JOIN fatigue_batch_sessions b ON b.id = f.batch_id '
+                          'ORDER BY b.id IS NULL, b.created_at, b.id, f.batch_sort_order, f.created_at, f.id')
+
+    def fatigue_batches(self) -> List[Dict[str, Any]]:
+        return self._rows('SELECT id, name, description, created_at FROM fatigue_batch_sessions '
+                          'ORDER BY created_at, id')
+
+    def fatigue_presets(self) -> List[Dict[str, Any]]:
+        return self._rows('SELECT * FROM fatigue_presets ORDER BY name')
 
     def has_readings(self, dataset_id: str) -> bool:
         return (self.root / 'datasets' / dataset_id / 'data.parquet').is_file()
@@ -99,6 +106,16 @@ class V1Folder:
     def _latest(self, where: str, *args) -> Optional[Dict[str, Any]]:
         rows = self._rows(f"SELECT * FROM analyses WHERE {where} AND status = 'complete' "
                           'ORDER BY COALESCE(completed_at, started_at, created_at) DESC, id LIMIT 1', *args)
+        return rows[0] if rows else None
+
+    def fatigue_session(self, session_id: str) -> Dict[str, Any]:
+        rows = self._rows('SELECT * FROM fatigue_sessions WHERE id = ?', session_id)
+        if not rows:
+            raise KeyError(f'v1 fatigue session {session_id}')
+        return rows[0]
+
+    def fatigue_analysis(self, analysis_id: Optional[str]) -> Optional[Dict[str, Any]]:
+        rows = self._rows('SELECT * FROM fatigue_analyses WHERE id = ?', analysis_id)
         return rows[0] if rows else None
 
     def grid(self, dataset_id: str) -> ScanGrid:

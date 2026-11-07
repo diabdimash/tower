@@ -31,8 +31,12 @@ A reading that is present, greater than zero, no greater than the Upper Reading 
 _Avoid_: clean reading, filtered value
 
 **Stress histogram**:
-The stress ranges and cycle counts a joint is assessed against in a fatigue assessment, chosen by depth and zone and kept with the session.
+The stress ranges and cycle counts a flaw is assessed against in a fatigue assessment, chosen by source, water depth and zone and kept with the flaw: changing the source's files changes nothing until the histogram is refreshed.
 _Avoid_: histogram file, load data
+
+**Flaw**:
+One crack at one weld of a joint (its depth, length, location and histogram zone), with the pipe, material and load inputs it is assessed with for fatigue. A joint can have several flaws.
+_Avoid_: fatigue session, joint (that is the physical pipe), fatigue case
 
 ### Assessments
 
@@ -64,6 +68,14 @@ _Avoid_: session calc
 A named, ordered set of scans assessed together. Each scan in it keeps its own inputs, often set alike from a preset.
 _Avoid_: batch session, project
 
+**Design yield**:
+The yield stress a flaw's static design stress comes from: Pm0 = 0.8 x the design yield, 555 MPa unless given (Pm0 444 MPa, as in the MATLAB original).
+_Avoid_: primary membrane (v1's name for it), Pm0 (that is 0.8 x it)
+
+**Flaw batch**:
+A named, ordered set of flaws assessed together for fatigue, each with its own inputs. Never holds scans: corrosion and fatigue batches are separate things.
+_Avoid_: fatigue batch session
+
 **Batch run**:
 Assessing every scan in a batch, each with its own inputs. A batch run is a single run repeated per scan; it never assesses a scan differently.
 _Avoid_: bulk run, parallel run
@@ -71,6 +83,10 @@ _Avoid_: bulk run, parallel run
 **Preset**:
 Named values for some of the inputs — typically one riser model's pipe and load figures — applied over a scan's inputs.
 _Avoid_: template, config
+
+**Fatigue preset**:
+Named values for some of a flaw's inputs — typically a riser's pipe, material and environment — applied over a flaw's inputs. Separate from corrosion presets, whose inputs differ.
+_Avoid_: fatigue template
 
 ### Coming from v1
 

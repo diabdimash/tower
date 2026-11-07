@@ -21,6 +21,25 @@ EDITED_IN_SESSION = {**BATCH_INPUTS, 'years_service': 20}
 BAD_INPUTS = {**BATCH_INPUTS, 'nominal_wall_in': 0}
 
 
+# v1's fatigue tables, with the columns the import reads (tests/test_backend_v1_fatigue_import.py fills them)
+V1_FATIGUE_TABLES = """
+    CREATE TABLE fatigue_sessions (id TEXT PRIMARY KEY, name TEXT, created_at TIMESTAMP, updated_at TIMESTAMP,
+        batch_id TEXT, batch_sort_order INTEGER, last_analysis_id TEXT, histogram_dataset_id TEXT,
+        water_depth_ft REAL, zone TEXT, environment TEXT, cathodic_protection TEXT, primary_membrane_mpa REAL,
+        primary_bending_mpa REAL, km_misalignment REAL, weld_type TEXT, crack_location TEXT, initial_a_mm REAL,
+        initial_2c_mm REAL, embedment_p_mm REAL, max_years INTEGER, n_increments INTEGER);
+    CREATE TABLE fatigue_batch_sessions (id TEXT PRIMARY KEY, name TEXT, description TEXT,
+        default_config_json TEXT, created_at TIMESTAMP);
+    CREATE TABLE fatigue_presets (id TEXT PRIMARY KEY, name TEXT, description TEXT, preset_type TEXT,
+        config_json TEXT, is_default INTEGER, created_at TIMESTAMP);
+    CREATE TABLE fatigue_analyses (id TEXT PRIMARY KEY, session_id TEXT, inputs_json TEXT, inputs_hash TEXT,
+        remaining_life_years REAL, failure_mode TEXT, final_a_mm REAL, final_2c_mm REAL, final_lr REAL,
+        final_kr REAL, cycles_to_failure INTEGER, histogram_loops INTEGER, a_over_B REAL, a_over_2c REAL,
+        kmat_mpa_sqrt_m REAL, history_json TEXT, calculated_at TIMESTAMP, calculation_time_seconds REAL,
+        stable_a_mm REAL, stable_2c_mm REAL);
+"""
+
+
 def readings(seed, rows=6, cols=4):
     return np.round(np.random.default_rng(seed).uniform(20, 25, (rows, cols)), 2)
 
@@ -54,11 +73,7 @@ def make_v1(root):
                                started_at TIMESTAMP, completed_at TIMESTAMP, created_at TIMESTAMP);
         CREATE TABLE presets (id TEXT PRIMARY KEY, name TEXT, description TEXT, category TEXT, manufacturer TEXT,
                               pipe_type TEXT, joint_type TEXT, inputs TEXT, created_at TIMESTAMP);
-        CREATE TABLE fatigue_sessions (id TEXT);
-        CREATE TABLE fatigue_batch_sessions (id TEXT);
-        CREATE TABLE fatigue_presets (id TEXT);
-        INSERT INTO fatigue_sessions VALUES ('f1'), ('f2');
-    """)
+    """ + V1_FATIGUE_TABLES)
     for ds in grids:
         db.execute('INSERT INTO datasets VALUES (?, ?, 6, 4, ?)', (ds, f'{ds}.csv', f'hash-{ds}'))
     db.executemany('INSERT INTO batch_sessions VALUES (?, ?, ?, ?)', [
@@ -132,7 +147,7 @@ def test_the_plan_writes_nothing(backend, v1):
     assert plan.missing_readings == ['d_gone.csv'] and plan.unused_skipped == 1
     assert plan.sessions_without_scan == ['no scan']
     assert plan.preset_notes and plan.preset_notes[0].startswith('Broken:')
-    assert plan.left_for_fatigue_slice == {'fatigue_sessions': 2, 'fatigue_batch_sessions': 0, 'fatigue_presets': 0}
+    assert plan.fatigue_session_ids == [] and (plan.flaw_batches, plan.fatigue_presets) == (0, 0)
     assert backend.scans.list() == [] and backend.batches.list() == [] and backend.presets.list() == []
     assert folder_digest(root) == before
 

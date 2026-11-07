@@ -17,6 +17,7 @@ so tasks must live in importable modules. What a task needs beyond its key
 
 TASKS = {
     'assess': 'backend.jobs.assess',
+    'assess_fatigue': 'backend.jobs.assess_fatigue',
     'import_v1': 'backend.jobs.import_v1',
     'compare_v1': 'backend.jobs.compare_v1',
 }
