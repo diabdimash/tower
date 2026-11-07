@@ -5,10 +5,12 @@ import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ScanLine, Upload, X } fr
 import { useRef, useState, type DragEvent } from "react";
 import { useLocation } from "wouter";
 
-import { ApiFailure, api, data, importScan, type Scan } from "@/api/client";
+import { ApiFailure, api, data, fetchLatestAssessmentStates, importScan, type AssessmentState, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
+
+import { why } from "./scan/AssessmentBadge";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const countFormat = new Intl.NumberFormat();
@@ -18,6 +20,7 @@ type Upload = { name: string } & ({ state: "waiting" | "importing" } | { state: 
 
 export function ScanList() {
   const scans = useApi(() => data(api.GET("/api/scans")));
+  const states = useApi(() => fetchLatestAssessmentStates());
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -38,6 +41,7 @@ export function ScanList() {
       }
     }
     scans.reload();
+    states.reload();
   }
 
   function onDrop(event: DragEvent) {
@@ -62,7 +66,15 @@ export function ScanList() {
           <span className="text-muted-foreground">{countFormat.format(scans.value.length)}</span>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" title="Reload" onClick={scans.reload}>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Reload"
+            onClick={() => {
+              scans.reload();
+              states.reload();
+            }}
+          >
             <RefreshCw />
           </Button>
           <Button onClick={() => picker.current?.click()} disabled={busy}>
@@ -93,7 +105,7 @@ export function ScanList() {
         (scans.value.length === 0 ? (
           <Empty onImport={() => picker.current?.click()} />
         ) : (
-          <Table scans={newestFirst(scans.value)} />
+          <Table scans={newestFirst(scans.value)} states={states.state === "ready" ? states.value : {}} />
         ))}
 
       {dragging && (
@@ -151,7 +163,7 @@ function UploadIcon({ state }: { state: Upload["state"] }) {
   return <span className={cn(base, "rounded-full border")} />;
 }
 
-function Table({ scans }: { scans: Scan[] }) {
+function Table({ scans, states }: { scans: Scan[]; states: Record<string, AssessmentState> }) {
   const [, navigate] = useLocation();
   return (
     <div className="overflow-hidden rounded-lg border bg-surface">
@@ -160,6 +172,7 @@ function Table({ scans }: { scans: Scan[] }) {
           <col />
           <col className="w-28" />
           <col className="w-28" />
+          <col className="w-40" />
           <col className="w-32" />
         </colgroup>
         <thead className="text-left text-xs text-muted-foreground">
@@ -167,6 +180,7 @@ function Table({ scans }: { scans: Scan[] }) {
             <th className="px-3 py-2 font-medium">Name</th>
             <th className="px-3 py-2 text-right font-medium">Readings</th>
             <th className="px-3 py-2 text-right font-medium">Size</th>
+            <th className="px-3 py-2 font-medium">Assessment</th>
             <th className="px-3 py-2 text-right font-medium">Added</th>
           </tr>
         </thead>
@@ -184,6 +198,9 @@ function Table({ scans }: { scans: Scan[] }) {
               <td className="px-3 py-1.5 text-right text-muted-foreground tabular-nums">
                 {scan.n_rows} × {scan.n_cols}
               </td>
+              <td className="px-3 py-1.5">
+                <AssessmentCell state={states[scan.id]} version={scan.version} />
+              </td>
               <td className="px-3 py-1.5 text-right text-muted-foreground">
                 {dateFormat.format(new Date(scan.created_at))}
               </td>
@@ -192,6 +209,16 @@ function Table({ scans }: { scans: Scan[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function AssessmentCell({ state, version }: { state: AssessmentState | undefined; version: number }) {
+  if (!state) return <span className="text-muted-foreground">–</span>;
+  if (!state.stale) return <span className="text-muted-foreground">Up to date</span>;
+  return (
+    <span className="rounded bg-warning px-1.5 py-0.5 text-xs text-warning-foreground" title={why(state, version)}>
+      Stale
+    </span>
   );
 }
 

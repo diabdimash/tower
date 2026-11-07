@@ -94,3 +94,46 @@ export async function fetchReadingClasses(scanId: string, preview: PreviewLimits
   );
   return new Uint8Array(buffer as unknown as ArrayBuffer);
 }
+
+export type EditOutcome = Schemas["EditOutcome"];
+export type ReadingsEdit = Schemas["ReadingsEdit"];
+export type ReadingsVersion = Schemas["ReadingsVersion"];
+export type AssessmentState = Schemas["AssessmentState"];
+export type ExportStatus = Schemas["ExportStatus"];
+export type ExportOrder = Schemas["ExportOrder"];
+
+/** Save edited readings from their base version; the answer says saved, unchanged or conflict. */
+export function saveReadingsEdit(scanId: string, edit: ReadingsEdit, keepalive = false) {
+  return data(
+    api.POST("/api/scans/{scan_id}/readings/edits", {
+      params: { path: { scan_id: scanId } },
+      body: edit,
+      ...(keepalive ? { keepalive: true } : {}),   // a save sent as the screen closes still arrives
+    }),
+  );
+}
+
+export function fetchReadingsVersions(scanId: string) {
+  return data(api.GET("/api/scans/{scan_id}/readings/versions", { params: { path: { scan_id: scanId } } }));
+}
+
+export function fetchAssessmentStates(scanId: string) {
+  return data(api.GET("/api/scans/{scan_id}/assessments", { params: { path: { scan_id: scanId } } }));
+}
+
+export function fetchLatestAssessmentStates() {
+  return data(api.GET("/api/assessments/latest"));
+}
+
+/** Start an Excel export in the background; follow it with fetchExport. */
+export function startExport(scanId: string, order: ExportOrder) {
+  return data(api.POST("/api/scans/{scan_id}/exports", { params: { path: { scan_id: scanId } }, body: order }));
+}
+
+export function fetchExport(jobId: string) {
+  return data(api.GET("/api/exports/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
+export function exportFileUrl(jobId: string): string {
+  return `/api/exports/${encodeURIComponent(jobId)}/file`;
+}

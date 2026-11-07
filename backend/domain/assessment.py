@@ -14,7 +14,7 @@ import json
 from datetime import datetime
 from typing import Any, Dict, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 CHECKS = ('collapse', 'burst', 'cf_bottom', 'cf_top')
 
@@ -137,3 +137,21 @@ class Assessment(BaseModel):
         """Minimum remaining life over the windows, and where, for one check."""
         return CheckResult(remaining_life_years=self.results.get(f'min_rl_{name}_years'),
                            position_mm=self.results.get(f'min_rl_{name}_pos_mm'))
+
+
+class AssessmentState(BaseModel):
+    """Whether an assessment still describes its scan as the scan now is."""
+    model_config = ConfigDict(frozen=True)
+
+    assessment_id: str
+    created_at: datetime
+    engine_version: str
+    readings_version: Optional[int]   # the readings version it was made from (ADR 0008)
+    readings_changed: bool            # the scan's readings have been saved since
+    inputs_changed: bool              # the scan's current inputs differ, or have been cleared
+    older_engine: bool                # made by another engine version than this one
+
+    @computed_field
+    @property
+    def stale(self) -> bool:
+        return self.readings_changed or self.inputs_changed

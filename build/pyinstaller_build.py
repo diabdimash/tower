@@ -138,6 +138,7 @@ a = Analysis(
 
             # HTTP API over the application layer (ADR 0005)
             'api', 'api.app', 'api.deps', 'api.errors', 'api.static', 'api.readings', 'api.routes', 'api.routes.system', 'api.routes.scans',
+            'api.background', 'api.routes.assessments', 'api.routes.exports',
 
             # Application layer (ADR 0007)
             'backend', 'backend.wiring', 'backend.domain', 'backend.domain.scan',
@@ -154,6 +155,8 @@ a = Analysis(
             'backend.domain.fatigue_preset', 'backend.store.flaws', 'backend.store.fatigue_assessments',
             'backend.store.flaw_batches', 'backend.store.fatigue_presets', 'backend.store.histogram_source',
             'backend.services.fatigue', 'backend.services.scan_import', 'backend.store.measurement_files', 'backend.services.reading_view', 'backend.domain.reading_view', 'backend.services.v1_fatigue_comparison', 'backend.jobs.assess_fatigue',
+            'backend.domain.readings_edit', 'backend.services.readings_edit', 'backend.services.readings_export',
+            'backend.jobs.export_readings', 'xlsxwriter',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import backend.store as store_package
+import backend.services as services_package
 from api import errors
 from api.app import create_app
 from backend.domain.assessment import AssessmentInputs
@@ -68,10 +69,11 @@ def test_every_not_found_in_the_backend_is_mapped():
     import importlib
     import pkgutil
     found = set()
-    for info in pkgutil.iter_modules(store_package.__path__):
-        module = importlib.import_module(f'backend.store.{info.name}')
-        found |= {cls for _, cls in inspect.getmembers(module, inspect.isclass)
-                  if cls.__module__ == module.__name__ and cls.__name__.endswith('NotFound')}
+    for package in (store_package, services_package):
+        for info in pkgutil.iter_modules(package.__path__):
+            module = importlib.import_module(f'{package.__name__}.{info.name}')
+            found |= {cls for _, cls in inspect.getmembers(module, inspect.isclass)
+                      if cls.__module__ == module.__name__ and cls.__name__.endswith('NotFound')}
     assert found == set(errors.NOT_FOUND)
 
 

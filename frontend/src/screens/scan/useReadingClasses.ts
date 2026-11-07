@@ -4,8 +4,11 @@ import { ApiFailure, fetchReadingClasses, fetchReadingSummary, type PreviewLimit
 
 export type Classes = { summary: ReadingSummary; codes: Uint8Array };
 
-/** The scan's reading summary and per-reading classes, reloaded whenever the preview limits change. */
-export function useReadingClasses(scanId: string, preview: PreviewLimits | null) {
+/**
+ * The scan's reading summary and per-reading classes, reloaded whenever the
+ * preview limits or the saved readings (their fingerprint) change.
+ */
+export function useReadingClasses(scanId: string, preview: PreviewLimits | null, fingerprint: string | undefined) {
   const [classes, setClasses] = useState<Classes | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -22,7 +25,7 @@ export function useReadingClasses(scanId: string, preview: PreviewLimits | null)
       },
     );
     return () => abort.abort();
-  }, [scanId, preview]);
+  }, [scanId, preview, fingerprint]);
 
   return { classes, failed };
 }

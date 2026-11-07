@@ -14,6 +14,8 @@ from backend.jobs.runner import JobRunner
 from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
 from backend.services.reading_view import ReadingViewService
+from backend.services.readings_edit import ReadingsEditService
+from backend.services.readings_export import ReadingsExportService
 from backend.services.scan_import import ScanImportService
 from backend.services.v1_comparison import V1ComparisonService
 from backend.services.v1_fatigue_comparison import V1FatigueComparisonService
@@ -68,6 +70,7 @@ class Backend:
     scans: ScanStore
     scan_import: ScanImportService
     reading_view: ReadingViewService
+    readings_edit: ReadingsEditService
     assessments: AssessmentService
     batches: BatchStore
     presets: PresetStore
@@ -77,6 +80,7 @@ class Backend:
     fatigue_presets: FatiguePresetStore
     # Built last: job tasks are given this backend, and the import starts jobs
     jobs: JobRunner = field(init=False)
+    readings_export: ReadingsExportService = field(init=False)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
@@ -91,6 +95,8 @@ class Backend:
 
     def __post_init__(self):
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
+        object.__setattr__(self, 'readings_export',
+                           ReadingsExportService(self.scans, self.jobs, self.data_root / 'exports'))
         imports = V1ImportStore(self.db)
         object.__setattr__(self, 'v1_import', V1ImportService(
             self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,
@@ -111,7 +117,7 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     scans = ScanStore(db, root / 'scans')
     flaws = FlawStore(db, root / 'histograms')
     return Backend(data_root=root, db=db, scans=scans, scan_import=ScanImportService(scans),
-                   reading_view=ReadingViewService(scans),
+                   reading_view=ReadingViewService(scans), readings_edit=ReadingsEditService(scans),
                    assessments=AssessmentService(scans, AssessmentStore(db)),
                    batches=BatchStore(db), presets=PresetStore(db),
                    flaws=flaws, fatigue=FatigueService(flaws, FatigueAssessmentStore(db)),

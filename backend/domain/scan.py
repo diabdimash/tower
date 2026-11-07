@@ -24,8 +24,19 @@ class Scan(BaseModel):
     source_filename: Optional[str] = None
     n_rows: int
     n_cols: int
-    fingerprint: str       # of the readings; see ScanGrid.fingerprint
+    fingerprint: str       # of the current readings; see ScanGrid.fingerprint
+    version: int = 1       # the current readings' version number (ADR 0008)
     created_at: datetime
+
+
+class ReadingsVersion(BaseModel):
+    """One saved version of a scan's readings: 1 is as imported, each save adds the next."""
+    model_config = ConfigDict(frozen=True)
+
+    number: int
+    fingerprint: str
+    saved_at: datetime
+    changed: int           # readings that differ from the version before
 
 
 @dataclass(frozen=True, eq=False)

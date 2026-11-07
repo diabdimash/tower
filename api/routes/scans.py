@@ -1,16 +1,20 @@
 # api/routes/scans.py
-"""Scans and their current inputs."""
+"""Scans: their readings and saved versions of them, inputs, assessment states, and exports."""
 
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from api import readings as readings_format
-from api.deps import get_backend
-from backend.domain.assessment import AssessmentInputs
+from api.background import JobLauncher
+from api.deps import get_backend, get_job_launcher
+from backend.domain.assessment import AssessmentInputs, AssessmentState
 from backend.domain.reading_view import ReadingLimits, ReadingSummary
-from backend.domain.scan import Scan
+from backend.domain.readings_edit import EditOutcome, ReadingsEdit
+from backend.domain.scan import ReadingsVersion, Scan
+from backend.services.readings_export import ExportStatus, ExportView
 from backend.wiring import Backend
 
 router = APIRouter(prefix='/scans', tags=['scans'])
@@ -63,10 +67,13 @@ class PreviewLimits:
                                         ('upper_reading_limit', upper_reading_limit)) if v is not None}
 
     def limits(self, backend: Backend, scan_id: str) -> Optional[ReadingLimits]:
-        if not self.given:
-            return None
-        own = ReadingLimits.of(backend.scans.inputs(scan_id))
-        return ReadingLimits(**{**own.model_dump(), **self.given})
+        return _with(backend, scan_id, self.given) if self.given else None
+
+
+def _with(backend: Backend, scan_id: str, given: dict) -> ReadingLimits:
+    """The scan's own reading limits with the given ones in place of its values."""
+    own = ReadingLimits.of(backend.scans.inputs(scan_id))
+    return ReadingLimits(**{**own.model_dump(), **given})
 
 
 @router.get('/{scan_id}/reading-summary', response_model=ReadingSummary)
@@ -84,6 +91,54 @@ def get_reading_classes(scan_id: str, preview: PreviewLimits = Depends(),
     """Each reading's class against the scan's reading limits (or the ones given), for colouring the grid."""
     codes = backend.reading_view.classes(scan_id, preview.limits(backend, scan_id))
     return Response(codes.tobytes(), media_type='application/octet-stream', headers={'Cache-Control': 'no-store'})
+
+
+@router.post('/{scan_id}/readings/edits', response_model=EditOutcome)
+def save_readings_edit(scan_id: str, edit: ReadingsEdit, backend: Backend = Depends(get_backend)) -> EditOutcome:
+    """
+    Save edited readings as a new version of the scan's readings (ADR 0008),
+    merged with anything saved since `base`. A reading changed elsewhere too
+    comes back as a conflict, and then nothing is saved.
+    """
+    return backend.readings_edit.save(scan_id, edit)
+
+
+@router.get('/{scan_id}/readings/versions', response_model=List[ReadingsVersion])
+def list_readings_versions(scan_id: str, backend: Backend = Depends(get_backend)) -> List[ReadingsVersion]:
+    """Every saved version of the scan's readings, oldest first."""
+    return backend.readings_edit.versions(scan_id)
+
+
+@router.get('/{scan_id}/assessments', response_model=List[AssessmentState])
+def list_assessment_states(scan_id: str, backend: Backend = Depends(get_backend)) -> List[AssessmentState]:
+    """The scan's assessments, newest first, and whether each still describes the scan."""
+    return backend.assessments.states(scan_id)
+
+
+class ExportOrder(BaseModel):
+    """
+    Which readings to export: a saved version (default: the current one), all
+    readings or only valid ones, against the scan's reading limits or with
+    any of them replaced, as the grid's preview does.
+    """
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    view: ExportView = 'all'
+    fingerprint: Optional[str] = None
+    nominal_wall_in: Optional[float] = Field(None, gt=0)
+    minimum_real_value_mm: Optional[float] = Field(None, ge=0)
+    upper_reading_limit: Optional[float] = Field(None, gt=0)
+
+
+@router.post('/{scan_id}/exports', response_model=ExportStatus, status_code=status.HTTP_202_ACCEPTED)
+def export_readings(scan_id: str, order: ExportOrder, backend: Backend = Depends(get_backend),
+                    launch: JobLauncher = Depends(get_job_launcher)) -> ExportStatus:
+    """Start writing the readings as an Excel workbook in the background; follow it at /api/exports/{job_id}."""
+    given = order.model_dump(include={'nominal_wall_in', 'minimum_real_value_mm', 'upper_reading_limit'},
+                             exclude_none=True)
+    started = backend.readings_export.start(scan_id, order.view, _with(backend, scan_id, given), order.fingerprint)
+    launch(started.job_id)
+    return started
 
 
 @router.get('/{scan_id}/inputs', response_model=Optional[AssessmentInputs])

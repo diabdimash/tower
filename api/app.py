@@ -8,7 +8,8 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from api import errors, static
-from api.routes import scans, system
+from api.background import thread_launcher
+from api.routes import assessments, exports, scans, system
 from backend.wiring import Backend
 
 API_PREFIX = '/api'
@@ -18,8 +19,9 @@ def create_app(backend: Backend, frontend: Optional[Path] = None) -> FastAPI:
     app = FastAPI(title='Tower', version=backend.engine_version, openapi_url=f'{API_PREFIX}/openapi.json',
                   docs_url=f'{API_PREFIX}/docs', redoc_url=None, generate_unique_id_function=_operation_id)
     app.state.backend = backend
+    app.state.launch_job = thread_launcher(backend)
     errors.install(app)
-    for module in (system, scans):
+    for module in (system, scans, assessments, exports):
         app.include_router(module.router, prefix=API_PREFIX, responses=errors.RESPONSES)
     if frontend is not None:
         static.serve_frontend(app, frontend, API_PREFIX)

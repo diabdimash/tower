@@ -8,6 +8,7 @@ import pydantic
 import pytest
 
 from backend.domain.assessment import CHECKS, AssessmentInputs
+from backend.domain.readings_edit import CellEdit, ReadingsEdit
 from backend.domain.scan import ScanGrid
 from backend.services.assessments import DetailUnavailable, NoInputs
 from backend.store.assessments import AssessmentNotFound
@@ -101,12 +102,29 @@ def test_stale_when_inputs_change(backend, scan):
     assert not backend.assessments.is_stale(assessment)
 
 
-def test_stale_when_readings_change(backend, scan):
+def test_stale_when_readings_change_and_still_explained(backend, scan):
     assessment = backend.assessments.assess(scan.id)
-    with backend.db.transaction() as conn:   # stands in for an edit, until scans can be edited
-        conn.execute("UPDATE scans SET fingerprint = 'edited' WHERE id = ?", (scan.id,))
+    before = backend.assessments.window_detail(assessment.id, 'collapse', 1)
+    backend.readings_edit.save(scan.id, ReadingsEdit(base=scan.fingerprint, cells=[CellEdit(row=3, col=4, value=11.0)]))
     assert backend.assessments.is_stale(assessment)
-    with pytest.raises(DetailUnavailable, match='edited'):
+    # Rebuilt from the readings it was made from, not the edited ones (ADR 0008)
+    assert backend.assessments.window_detail(assessment.id, 'collapse', 1) == before
+
+    [state] = backend.assessments.states(scan.id)
+    assert (state.readings_version, state.readings_changed, state.inputs_changed, state.stale) == (1, True, False, True)
+    assert backend.assessments.latest_states() == {scan.id: state}
+    fresh = backend.assessments.assess(scan.id)
+    newest, oldest = backend.assessments.states(scan.id)
+    assert (newest.assessment_id, newest.readings_version, newest.stale) == (fresh.id, 2, False)
+    assert oldest.assessment_id == assessment.id and oldest.stale
+    assert backend.assessments.latest_states()[scan.id] == newest
+
+
+def test_detail_is_unavailable_once_its_readings_are_gone(backend, scan):
+    assessment = backend.assessments.assess(scan.id)
+    with backend.db.transaction() as conn:
+        conn.execute("UPDATE assessments SET scan_fingerprint = 'not kept' WHERE id = ?", (assessment.id,))
+    with pytest.raises(DetailUnavailable, match='no longer kept'):
         backend.assessments.window_detail(assessment.id, 'collapse', 1)
 
 

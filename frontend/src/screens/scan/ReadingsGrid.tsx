@@ -1,21 +1,28 @@
 // The readings in AG Grid: one tiny object per row, cells reading the shared
 // Float64Array, coloured by each reading's class code from the backend. In
-// the valid-only view, excluded readings are blanked (their colour stripes stay).
+// the valid-only view, readings an assessment wouldn't use are blanked
+// (their colour stripes stay). Editing goes through the EditSession, which
+// owns the array: typing, Delete (no reading) and pasting a block from Excel.
 import type {
+  CellClassParams,
   CellFocusedEvent,
   CellKeyDownEvent,
-  CellClassParams,
   ColDef,
   GridApi,
   GridReadyEvent,
+  IRowNode,
+  SuppressKeyboardEventParams,
   ValueFormatterParams,
   ValueGetterParams,
+  ValueSetterParams,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { useEffect, useMemo, useRef } from "react";
 
 import type { Readings } from "@/api/client";
 import { towerGridTheme } from "@/grid/agGrid";
+
+import { parseReading, pasteChanges, type Change, type EditSession } from "./editSession";
 
 export type View = "all" | "valid";
 export type Density = "compact" | "normal" | "wide";
@@ -24,28 +31,65 @@ export type FocusedCell = { row: number; col: number } | null;
 type Row = { i: number };
 
 export const COLUMN_WIDTH: Record<Density, number> = { compact: 52, normal: 68, wide: 92 };
-const EXCLUDED_CODES = new Set([1, 2, 3]); // negative, above the upper limit, below min real (bands.py)
+const VALID_UNBANDED = 9; // codes below this are not used by an assessment (bands.py)
 export const readingFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+const BIG_REFRESH = 2000; // refreshing more cells than this one by one is slower than all at once
 
 /** A label as shown: numbers carrying float noise from the file (24.899999618530273) read 24.9; the tooltip keeps it exact. */
 export function shownLabel(label: string): string {
   return /^-?\d+\.\d{4,}$/.test(label) ? readingFormat.format(Number(label)) : label;
 }
 
+/** Re-draw these readings (indexes row * nCols + col), e.g. after an edit or a save. */
+export function refreshReadings(api: GridApi, indexes: number[], nCols: number): void {
+  if (indexes.length === 0) return;
+  if (indexes.length > BIG_REFRESH) {
+    api.refreshCells({ force: true });
+    return;
+  }
+  const rows = new Map<number, Set<string>>();
+  for (const index of indexes) {
+    const row = Math.floor(index / nCols);
+    const cols = rows.get(row) ?? new Set<string>();
+    cols.add(`c${index % nCols}`);
+    rows.set(row, cols);
+  }
+  for (const [row, cols] of rows) {
+    const node = api.getRowNode(String(row));
+    if (node) api.refreshCells({ rowNodes: [node as IRowNode], columns: [...cols], force: true });
+  }
+}
+
+/** Move to a reading and show it. */
+export function focusReading(api: GridApi, row: number, col: number): void {
+  api.ensureIndexVisible(row, "middle");
+  api.ensureColumnVisible(`c${col}`, "middle");
+  api.setFocusedCell(row, `c${col}`);
+}
+
 type Props = {
   readings: Readings;
   codes: Uint8Array | null;
+  session: EditSession | null;
   view: View;
   density: Density;
+  onEdit: (changes: Change[]) => void;
+  onRejected: (why: string) => void;
   onFocus: (cell: FocusedCell) => void;
   onReady: (api: GridApi<Row>) => void;
   onRendered: () => void;
 };
 
-export function ReadingsGrid({ readings, codes, view, density, onFocus, onReady, onRendered }: Props) {
+const OWN_KEYS = new Set(["Delete"]); // handled here rather than by the grid when not editing
+
+export function ReadingsGrid({ readings, codes, session, view, density, onEdit, onRejected, onFocus, onReady, onRendered }: Props) {
   // Cell callbacks read these refs, so new classes or a new view only need a refresh, not new columns
   const codesRef = useRef(codes);
   const viewRef = useRef(view);
+  const sessionRef = useRef(session);
+  const editRef = useRef({ onEdit, onRejected });
+  editRef.current = { onEdit, onRejected };
+  sessionRef.current = session;
   const api = useRef<GridApi<Row> | null>(null);
 
   useEffect(() => {
@@ -61,6 +105,26 @@ export function ReadingsGrid({ readings, codes, view, density, onFocus, onReady,
     grid.setColumnWidths(Array.from({ length: readings.nCols }, (_, j) => ({ key: `c${j}`, newWidth: width })));
   }, [density, readings.nCols]);
 
+  // Pasting a block (as Excel copies it) at the focused reading
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const grid = api.current;
+      const target = event.target as HTMLElement | null;
+      if (!grid || !target?.closest(".ag-root-wrapper") || target.closest("input, textarea")) return;
+      const focused = grid.getFocusedCell();
+      const colId = focused?.column.getColId();
+      if (!focused || !colId?.startsWith("c")) return;
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!text) return;
+      event.preventDefault();
+      const changes = pasteChanges(text, focused.rowIndex, Number(colId.slice(1)), readings.nRows, readings.nCols);
+      if (changes.length === 0) editRef.current.onRejected("nothing to paste: the clipboard has no numbers");
+      else editRef.current.onEdit(changes);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [readings]);
+
   const rows = useMemo<Row[]>(() => Array.from({ length: readings.nRows }, (_, i) => ({ i })), [readings]);
   const columns = useMemo<ColDef<Row>[]>(() => {
     const { values, nCols, rowLabels, columnLabels } = readings;
@@ -70,6 +134,7 @@ export function ReadingsGrid({ readings, codes, view, density, onFocus, onReady,
       headerName: "Position",
       pinned: "left",
       width: 96,
+      editable: false,
       valueGetter: (p: ValueGetterParams<Row>) => (p.data ? shownLabel(rowLabels[p.data.i] ?? "") : ""),
       tooltipValueGetter: (p) => (p.data ? rowLabels[p.data.i] : undefined),
       cellClass: "text-muted-foreground",
@@ -80,13 +145,29 @@ export function ReadingsGrid({ readings, codes, view, density, onFocus, onReady,
       headerTooltip: columnLabels[j],
       width: COLUMN_WIDTH.normal,
       type: "rightAligned",
+      editable: true,
       valueGetter: (p: ValueGetterParams<Row>) => (p.data ? values[p.data.i * nCols + j] : undefined),
       valueFormatter: (p: ValueFormatterParams<Row, number>) => {
         if (p.value === undefined || p.value === null || Number.isNaN(p.value)) return "";
-        if (viewRef.current === "valid" && p.data && EXCLUDED_CODES.has(code(p.data.i, j) ?? 0)) return "";
+        if (viewRef.current === "valid" && p.data && (code(p.data.i, j) ?? 0) < VALID_UNBANDED) return "";
         return readingFormat.format(p.value);
       },
-      cellClass: (p: CellClassParams<Row>) => (p.data ? `rc-${code(p.data.i, j) ?? 0}` : undefined),
+      // The editor starts from the full-precision value, not the rounded one shown
+      valueParser: (p) => p.newValue,
+      valueSetter: (p: ValueSetterParams<Row>) => {
+        if (!p.data) return false;
+        const value = parseReading(p.newValue);
+        if (value === "invalid") editRef.current.onRejected(`"${String(p.newValue)}" isn't a number`);
+        else editRef.current.onEdit([{ index: p.data.i * nCols + j, value }]);
+        return false; // the session changed the array; it re-draws the cell
+      },
+      cellClass: (p: CellClassParams<Row>) => {
+        if (!p.data) return undefined;
+        const index = p.data.i * nCols + j;
+        const state = sessionRef.current?.stateOf(index);
+        const mark = state === "conflict" ? " cell-conflict" : state === "unsaved" ? " cell-unsaved" : "";
+        return `rc-${code(p.data.i, j) ?? 0}${mark}`;
+      },
     });
     return [label, ...Array.from({ length: nCols }, (_, j) => reading(j))];
   }, [readings]);
@@ -96,9 +177,17 @@ export function ReadingsGrid({ readings, codes, view, density, onFocus, onReady,
       theme={towerGridTheme}
       rowData={rows}
       columnDefs={columns}
-      defaultColDef={{ sortable: false, resizable: true, suppressMovable: true }}
+      defaultColDef={{
+        sortable: false,
+        resizable: true,
+        suppressMovable: true,
+        suppressKeyboardEvent: (p: SuppressKeyboardEventParams<Row>) => !p.editing && OWN_KEYS.has(p.event.key),
+      }}
       getRowId={(p) => String(p.data.i)}
       tooltipShowDelay={400}
+      singleClickEdit={false}
+      stopEditingWhenCellsLoseFocus
+      enterNavigatesVerticallyAfterEdit
       onGridReady={(e: GridReadyEvent<Row>) => {
         api.current = e.api;
         onReady(e.api);
@@ -111,7 +200,11 @@ export function ReadingsGrid({ readings, codes, view, density, onFocus, onReady,
       }}
       onCellKeyDown={(e: CellKeyDownEvent<Row>) => {
         const key = e.event as KeyboardEvent | undefined;
-        if (key && (key.ctrlKey || key.metaKey) && key.key.toLowerCase() === "c") {
+        if (!key || e.api.getEditingCells().length > 0) return;
+        const colId = e.column.getColId();
+        if (key.key === "Delete" && colId.startsWith("c") && e.data) {
+          editRef.current.onEdit([{ index: e.data.i * readings.nCols + Number(colId.slice(1)), value: NaN }]);
+        } else if ((key.ctrlKey || key.metaKey) && key.key.toLowerCase() === "c") {
           const value = e.value as number | string | undefined;
           const text = typeof value === "number" ? (Number.isNaN(value) ? "" : String(value)) : (value ?? "");
           void navigator.clipboard?.writeText(text); // the reading at full precision

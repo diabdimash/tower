@@ -283,6 +283,64 @@
         "title": "AssessmentInputs",
         "type": "object"
       },
+      "AssessmentState": {
+        "description": "Whether an assessment still describes its scan as the scan now is.",
+        "properties": {
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "engine_version": {
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "inputs_changed": {
+            "title": "Inputs Changed",
+            "type": "boolean"
+          },
+          "older_engine": {
+            "title": "Older Engine",
+            "type": "boolean"
+          },
+          "readings_changed": {
+            "title": "Readings Changed",
+            "type": "boolean"
+          },
+          "readings_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readings Version"
+          },
+          "stale": {
+            "readOnly": true,
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "created_at",
+          "engine_version",
+          "readings_version",
+          "readings_changed",
+          "inputs_changed",
+          "older_engine",
+          "stale"
+        ],
+        "title": "AssessmentState",
+        "type": "object"
+      },
       "BandCount": {
         "properties": {
           "code": {
@@ -355,6 +413,166 @@
         "title": "Body_import_scan",
         "type": "object"
       },
+      "CellEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "col": {
+            "minimum": 0.0,
+            "title": "Col",
+            "type": "integer"
+          },
+          "row": {
+            "minimum": 0.0,
+            "title": "Row",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "row",
+          "col"
+        ],
+        "title": "CellEdit",
+        "type": "object"
+      },
+      "CellValue": {
+        "properties": {
+          "col": {
+            "title": "Col",
+            "type": "integer"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "row",
+          "col",
+          "value"
+        ],
+        "title": "CellValue",
+        "type": "object"
+      },
+      "EditConflict": {
+        "description": "A reading changed both here and elsewhere since the base, to different values.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "col": {
+            "title": "Col",
+            "type": "integer"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theirs"
+          },
+          "yours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yours"
+          }
+        },
+        "required": [
+          "row",
+          "col",
+          "base",
+          "theirs",
+          "yours"
+        ],
+        "title": "EditConflict",
+        "type": "object"
+      },
+      "EditOutcome": {
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/EditConflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/CellValue"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "saved",
+              "unchanged",
+              "conflict"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reload": {
+            "default": false,
+            "title": "Reload",
+            "type": "boolean"
+          },
+          "scan": {
+            "$ref": "#/components/schemas/Scan"
+          }
+        },
+        "required": [
+          "outcome",
+          "scan",
+          "others",
+          "conflicts"
+        ],
+        "title": "EditOutcome",
+        "type": "object"
+      },
       "ExcludedCounts": {
         "properties": {
           "above_limit": {
@@ -381,6 +599,109 @@
           "below_min_real"
         ],
         "title": "ExcludedCounts",
+        "type": "object"
+      },
+      "ExportOrder": {
+        "additionalProperties": false,
+        "description": "Which readings to export: a saved version (default: the current one), all\nreadings or only valid ones, against the scan's reading limits or with\nany of them replaced, as the grid's preview does.",
+        "properties": {
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "minimum_real_value_mm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Real Value Mm"
+          },
+          "nominal_wall_in": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal Wall In"
+          },
+          "upper_reading_limit": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper Reading Limit"
+          },
+          "view": {
+            "default": "all",
+            "enum": [
+              "all",
+              "valid"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "title": "ExportOrder",
+        "type": "object"
+      },
+      "ExportStatus": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "working",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "state",
+          "filename"
+        ],
+        "title": "ExportStatus",
         "type": "object"
       },
       "Health": {
@@ -604,6 +925,59 @@
         "title": "ReadingSummary",
         "type": "object"
       },
+      "ReadingsEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "string"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/CellEdit"
+            },
+            "minItems": 1,
+            "title": "Cells",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "cells"
+        ],
+        "title": "ReadingsEdit",
+        "type": "object"
+      },
+      "ReadingsVersion": {
+        "description": "One saved version of a scan's readings: 1 is as imported, each save adds the next.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "fingerprint",
+          "saved_at",
+          "changed"
+        ],
+        "title": "ReadingsVersion",
+        "type": "object"
+      },
       "Scan": {
         "properties": {
           "created_at": {
@@ -641,6 +1015,11 @@
               }
             ],
             "title": "Source Filename"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -662,6 +1041,183 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/assessments/latest": {
+      "get": {
+        "description": "Scan id -> its newest assessment's state, for every scan that has been assessed.",
+        "operationId": "latest_assessment_states",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AssessmentState"
+                  },
+                  "title": "Response Latest Assessment States",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Latest Assessment States",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/api/exports/{job_id}": {
+      "get": {
+        "operationId": "get_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Export",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/exports/{job_id}/file": {
+      "get": {
+        "description": "The written workbook; 409 while it is still being written or if writing it failed.",
+        "operationId": "get_export_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "The workbook, offered under its export name"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Export File",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health",
@@ -887,6 +1443,146 @@
           }
         },
         "summary": "Get Scan",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/assessments": {
+      "get": {
+        "description": "The scan's assessments, newest first, and whether each still describes the scan.",
+        "operationId": "list_assessment_states",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssessmentState"
+                  },
+                  "title": "Response List Assessment States",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Assessment States",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/exports": {
+      "post": {
+        "description": "Start writing the readings as an Excel workbook in the background; follow it at /api/exports/{job_id}.",
+        "operationId": "export_readings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Export Readings",
         "tags": [
           "scans"
         ]
@@ -1315,6 +2011,146 @@
           }
         },
         "summary": "Get Readings",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/readings/edits": {
+      "post": {
+        "description": "Save edited readings as a new version of the scan's readings (ADR 0008),\nmerged with anything saved since `base`. A reading changed elsewhere too\ncomes back as a conflict, and then nothing is saved.",
+        "operationId": "save_readings_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingsEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditOutcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Save Readings Edit",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/readings/versions": {
+      "get": {
+        "description": "Every saved version of the scan's readings, oldest first.",
+        "operationId": "list_readings_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingsVersion"
+                  },
+                  "title": "Response List Readings Versions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Readings Versions",
         "tags": [
           "scans"
         ]

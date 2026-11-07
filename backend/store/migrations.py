@@ -257,6 +257,24 @@ MIGRATIONS: Tuple[Migration, ...] = (
         """,
         'CREATE INDEX idx_v1_fatigue_results_flaw ON v1_fatigue_results (flaw_id)',
     )),
+    Migration(7, 'readings_versions', (
+        # Every saved version of a scan's readings (ADR 0008); scans.fingerprint
+        # is the current one's. A version's file is named by its fingerprint, so
+        # saving readings a scan already had reuses that file.
+        'ALTER TABLE scans ADD COLUMN version INTEGER NOT NULL DEFAULT 1',
+        """
+        CREATE TABLE readings_versions (
+            scan_id     TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+            number      INTEGER NOT NULL,
+            fingerprint TEXT NOT NULL,
+            saved_at    TEXT NOT NULL,
+            changed     INTEGER NOT NULL,   -- readings that differ from the version before
+            PRIMARY KEY (scan_id, number)
+        )
+        """,
+        'INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed) '
+        'SELECT id, 1, fingerprint, created_at, 0 FROM scans',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

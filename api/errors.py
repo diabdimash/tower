@@ -23,6 +23,8 @@ from backend.services.assessments import DetailUnavailable
 from backend.services.assessments import NoInputs as NoScanInputs
 from backend.services.fatigue import HistoryUnavailable, NoHistogram
 from backend.services.fatigue import NoInputs as NoFlawInputs
+from backend.services.readings_edit import ReadingsBusy, RejectedEdit
+from backend.services.readings_export import ExportNotFound, ExportNotReady, TooWideForExcel
 from backend.store.assessments import AssessmentNotFound
 from backend.store.batches import BatchNotFound
 from backend.store.fatigue_assessments import FatigueAssessmentNotFound
@@ -33,15 +35,16 @@ from backend.store.histogram_source import HistogramUnavailable
 from backend.store.measurement_files import UnreadableFile
 from backend.store.jobs import JobBusy, JobFinished, JobNotFound
 from backend.store.presets import PresetNotFound
-from backend.store.scans import ScanNotFound
+from backend.store.scans import ReadingsVersionNotFound, ScanNotFound
 
 logger = logging.getLogger(__name__)
 
 NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
-             FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound)
-REJECTED = (UnreadableFile,)   # a file or value the backend can't use: 422, like rejected inputs
+             FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound,
+             ReadingsVersionNotFound, ExportNotFound)
+REJECTED = (UnreadableFile, RejectedEdit)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
-             HistogramUnavailable, JobBusy, JobFinished)
+             HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady)
 
 
 class Problem(BaseModel):

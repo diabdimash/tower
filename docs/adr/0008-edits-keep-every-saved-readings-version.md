@@ -9,5 +9,6 @@ Saving an edit to a scan's readings never overwrites them: the new readings are 
 
 ## Consequences
 
-- A version costs a few MB at the largest scans (644k readings); a scan is edited rarely, so storage grows slowly. Versions no assessment refers to may be pruned later; a referenced version is never removed.
-- Undo within an editing session is the editor's job; versions are what was saved.
+- A version is stored as one compressed column of readings: about 0.25 MB for a 386k-reading scan, and saving one on the largest scan (674k readings) takes about 80 ms. Readings a scan already had (after an undo) reuse their file. Versions no assessment refers to may be pruned later; a referenced version is never removed.
+- The grid saves as you go, so each pause in editing is a version. Undo is the editor's, and an undo is saved like any other edit.
+- A save names the version it was made from and is merged reading by reading with anything saved since; a reading changed both ways is an edit conflict, and nothing is saved until the engineer chooses, so no edit is ever silently lost.

@@ -17,9 +17,9 @@ from typing import Any, Callable, Dict, List, Optional
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, WindowSummary
+from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, AssessmentState, WindowSummary
 from backend.store.assessments import AssessmentStore, to_json
-from backend.store.scans import ScanStore
+from backend.store.scans import ReadingsVersionNotFound, ScanStore
 from engine import ENGINE_VERSION
 from engine.corrosion.assessment import assess as engine_assess
 
@@ -107,14 +107,28 @@ class AssessmentService:
     def made_by_older_engine(assessment: Assessment) -> bool:
         return assessment.engine_version != ENGINE_VERSION
 
+    def states(self, scan_id: str) -> List[AssessmentState]:
+        """Every assessment of the scan, newest first, and whether each is stale."""
+        scan = self.scans.get(scan_id)
+        current = self.scans.inputs(scan_id)
+        numbers = self.scans.version_numbers(scan_id)
+        return [_state(a, scan.fingerprint, current, numbers) for a in reversed(self.store.for_scan(scan_id))]
+
+    def latest_states(self) -> Dict[str, AssessmentState]:
+        """Scan id -> the state of its newest assessment, for every scan that has one."""
+        latest = self.store.latest_per_scan()
+        inputs, numbers = self.scans.all_inputs(), self.scans.all_version_numbers()
+        return {scan.id: _state(latest[scan.id], scan.fingerprint, inputs[scan.id], numbers.get(scan.id, {}))
+                for scan in self.scans.list() if scan.id in latest}
+
     def window_detail(self, assessment_id: str, check: str, window_num: int) -> WindowDetail:
         """Rebuild one window's detail and check it reproduces the stored summary."""
         assessment = self.store.get(assessment_id)
         summary = self.store.window(assessment_id, check, window_num)
-        if self.scans.get(assessment.scan_id).fingerprint != assessment.scan_fingerprint:
-            raise DetailUnavailable('the scan has been edited since this assessment was made')
-
-        grid = self.scans.grid(assessment.scan_id)
+        try:   # the readings it was made from, even if the scan has been edited since (ADR 0008)
+            grid = self.scans.grid(assessment.scan_id, assessment.scan_fingerprint)
+        except ReadingsVersionNotFound:
+            raise DetailUnavailable('the readings this assessment was made from are no longer kept') from None
         result = engine_assess(grid.as_engine_grid(), assessment.inputs.to_engine(), only_window=window_num)
         rebuilt = result['windows'].get(check) or []
         if len(rebuilt) != 1 or _canonical(_plain(_scalars(rebuilt[0]))) != _canonical(summary.values):
@@ -126,6 +140,16 @@ class AssessmentService:
 
 
 SCALAR_TYPES = (bool, int, float, str, type(None), np.generic)
+
+
+def _state(assessment: Assessment, fingerprint: str, inputs: Optional[AssessmentInputs],
+           numbers: Dict[str, int]) -> AssessmentState:
+    return AssessmentState(
+        assessment_id=assessment.id, created_at=assessment.created_at, engine_version=assessment.engine_version,
+        readings_version=numbers.get(assessment.scan_fingerprint),
+        readings_changed=assessment.scan_fingerprint != fingerprint,
+        inputs_changed=inputs is None or inputs.fingerprint != assessment.inputs_fingerprint,
+        older_engine=assessment.engine_version != ENGINE_VERSION)
 
 
 def _scalars(values: Dict[str, Any]) -> Dict[str, Any]:

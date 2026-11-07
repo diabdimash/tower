@@ -1,29 +1,46 @@
 # backend/store/scans.py
 """
-Scans: a row in the scans table plus the readings in scans/<id>.parquet.
+Scans: a row in the scans table, and every saved version of its readings
+(ADR 0008) as scans/<id>/<fingerprint>.parquet, listed in readings_versions.
+
+A version is never changed or removed while its scan exists: saving new
+readings adds a version, and the scan's fingerprint moves to it. Saving
+readings the scan already had (e.g. after undoing an edit) reuses that file.
 """
 
 import json
 import os
+import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from backend.domain.assessment import AssessmentInputs
-from backend.domain.scan import Scan, ScanGrid
+from backend.domain.scan import ReadingsVersion, Scan, ScanGrid
 from backend.store.database import Database
 
-ROW_LABEL_COLUMN = 'row_label'
+READING_COLUMN = 'reading'                     # row by row, NaN for no reading
+SHAPE_KEY = b'tower.shape'
+ROW_LABELS_KEY = b'tower.row_labels'
 COLUMN_LABELS_KEY = b'tower.column_labels'
+LEGACY_ROW_LABEL_COLUMN = 'row_label'          # scans written before versions: one column per position
 
 
 class ScanNotFound(KeyError):
     pass
+
+
+class ReadingsVersionNotFound(KeyError):
+    """The fingerprint isn't a saved version of this scan's readings."""
+
+
+class ReadingsMoved(Exception):
+    """The scan's readings were saved by someone else since the version this save started from."""
 
 
 class ScanStore:
@@ -31,9 +48,10 @@ class ScanStore:
         self.db = db
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
+        self._move_legacy_files()
 
-    def _path(self, scan_id: str) -> Path:
-        return self.folder / f'{scan_id}.parquet'
+    def _path(self, scan_id: str, fingerprint: str) -> Path:
+        return self.folder / scan_id / f'{fingerprint}.parquet'
 
     def add(self, name: str, grid: ScanGrid, source_filename: Optional[str] = None,
             scan_id: Optional[str] = None) -> Scan:
@@ -45,19 +63,22 @@ class ScanStore:
             n_rows=grid.shape[0],
             n_cols=grid.shape[1],
             fingerprint=grid.fingerprint,
+            version=1,
             created_at=datetime.now(timezone.utc),
         )
-        path = self._path(scan.id)
+        path = self._path(scan.id, scan.fingerprint)
         _write_grid(path, grid)
         try:
             with self.db.transaction() as conn:
                 conn.execute(
-                    'INSERT INTO scans (id, name, source_filename, n_rows, n_cols, fingerprint, created_at) '
-                    'VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO scans (id, name, source_filename, n_rows, n_cols, fingerprint, version, created_at) '
+                    'VALUES (?, ?, ?, ?, ?, ?, 1, ?)',
                     (scan.id, scan.name, scan.source_filename, scan.n_rows, scan.n_cols,
                      scan.fingerprint, scan.created_at.isoformat()))
+                conn.execute('INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed) '
+                             'VALUES (?, 1, ?, ?, 0)', (scan.id, scan.fingerprint, scan.created_at.isoformat()))
         except BaseException:
-            path.unlink(missing_ok=True)
+            shutil.rmtree(path.parent, ignore_errors=True)
             raise
         return scan
 
@@ -77,9 +98,72 @@ class ScanStore:
             rows = conn.execute('SELECT * FROM scans ORDER BY created_at, id').fetchall()
         return [Scan(**dict(r)) for r in rows]
 
-    def grid(self, scan_id: str) -> ScanGrid:
-        self.get(scan_id)   # ScanNotFound for an unknown id, rather than a missing-file error
-        return _read_grid(self._path(scan_id))
+    def grid(self, scan_id: str, fingerprint: Optional[str] = None) -> ScanGrid:
+        """The current readings, or the saved version with this fingerprint."""
+        scan = self.get(scan_id)   # ScanNotFound for an unknown id, rather than a missing-file error
+        if fingerprint is not None and fingerprint != scan.fingerprint:
+            with self.db.read() as conn:
+                known = conn.execute('SELECT 1 FROM readings_versions WHERE scan_id = ? AND fingerprint = ?',
+                                     (scan_id, fingerprint)).fetchone()
+            if known is None:
+                raise ReadingsVersionNotFound(f'{scan_id} has no saved readings {fingerprint}')
+        return _read_grid(self._path(scan_id, fingerprint or scan.fingerprint))
+
+    def save_readings(self, scan_id: str, grid: ScanGrid, replacing: str, changed: int) -> Scan:
+        """
+        Save new readings as the scan's next version, provided its current
+        readings are still `replacing` (a fingerprint); ReadingsMoved if not.
+        """
+        scan = self.get(scan_id)
+        if grid.shape != (scan.n_rows, scan.n_cols):
+            raise ValueError(f'readings are {grid.shape}, the scan is {(scan.n_rows, scan.n_cols)}')
+        path = self._path(scan_id, grid.fingerprint)
+        if not path.exists():   # written first: a crash leaves an unlisted file, never a listed one missing
+            _write_grid(path, grid)
+        saved_at = datetime.now(timezone.utc).isoformat()
+        with self.db.transaction() as conn:
+            moved = conn.execute('UPDATE scans SET fingerprint = ?, version = version + 1 '
+                                 'WHERE id = ? AND fingerprint = ?', (grid.fingerprint, scan_id, replacing))
+            if moved.rowcount == 0:
+                if conn.execute('SELECT 1 FROM scans WHERE id = ?', (scan_id,)).fetchone() is None:
+                    raise ScanNotFound(scan_id)
+                raise ReadingsMoved(scan_id)
+            number = conn.execute('SELECT version FROM scans WHERE id = ?', (scan_id,)).fetchone()[0]
+            conn.execute('INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed) '
+                         'VALUES (?, ?, ?, ?, ?)', (scan_id, number, grid.fingerprint, saved_at, changed))
+        return self.get(scan_id)
+
+    def versions(self, scan_id: str) -> List[ReadingsVersion]:
+        """Every saved version, oldest first."""
+        self.get(scan_id)
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT number, fingerprint, saved_at, changed FROM readings_versions '
+                                'WHERE scan_id = ? ORDER BY number', (scan_id,)).fetchall()
+        return [ReadingsVersion(**dict(r)) for r in rows]
+
+    def version_numbers(self, scan_id: str) -> Dict[str, int]:
+        """Fingerprint -> the first version that had those readings."""
+        numbers: Dict[str, int] = {}
+        for version in self.versions(scan_id):
+            numbers.setdefault(version.fingerprint, version.number)
+        return numbers
+
+    def all_version_numbers(self) -> Dict[str, Dict[str, int]]:
+        """version_numbers for every scan at once."""
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT scan_id, fingerprint, MIN(number) FROM readings_versions '
+                                'GROUP BY scan_id, fingerprint').fetchall()
+        numbers: Dict[str, Dict[str, int]] = {}
+        for scan_id, fingerprint, number in rows:
+            numbers.setdefault(scan_id, {})[fingerprint] = number
+        return numbers
+
+    def all_inputs(self) -> Dict[str, Optional[AssessmentInputs]]:
+        """Every scan's current inputs at once."""
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT id, inputs_json FROM scans').fetchall()
+        return {r['id']: AssessmentInputs.model_validate_json(r['inputs_json']) if r['inputs_json'] else None
+                for r in rows}
 
     def set_inputs(self, scan_id: str, inputs: AssessmentInputs) -> None:
         """The inputs the scan is assessed with from now on."""
@@ -97,31 +181,58 @@ class ScanStore:
         return AssessmentInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
 
     def delete(self, scan_id: str) -> None:
-        with self.db.transaction() as conn:   # its assessments go with it (ON DELETE CASCADE)
+        with self.db.transaction() as conn:   # its assessments and versions go with it (ON DELETE CASCADE)
             if conn.execute('DELETE FROM scans WHERE id = ?', (scan_id,)).rowcount == 0:
                 raise ScanNotFound(scan_id)
-        # After the row is gone: a crash here leaves an orphan file, never a row without its readings
-        self._path(scan_id).unlink(missing_ok=True)
+        # After the row is gone: a crash here leaves orphan files, never a row without its readings
+        shutil.rmtree(self.folder / scan_id, ignore_errors=True)
+
+    def _move_legacy_files(self) -> None:
+        """Scans saved before versions were scans/<id>.parquet; each becomes its scan's version 1."""
+        legacy = list(self.folder.glob('*.parquet'))
+        if not legacy:
+            return
+        with self.db.read() as conn:
+            fingerprints = dict(conn.execute('SELECT id, fingerprint FROM scans').fetchall())
+        for path in legacy:
+            fingerprint = fingerprints.get(path.stem)
+            if fingerprint is None:
+                continue   # not a scan's (left over from an interrupted delete)
+            target = self._path(path.stem, fingerprint)
+            target.parent.mkdir(exist_ok=True)
+            try:
+                os.replace(path, target)
+            except FileNotFoundError:
+                pass   # another process (a job worker) moved it first
 
 
 def _write_grid(path: Path, grid: ScanGrid) -> None:
-    columns = {ROW_LABEL_COLUMN: pa.array(grid.row_labels, type=pa.string())}
-    for i in range(grid.shape[1]):
-        columns[f'c{i}'] = pa.array(grid.readings[:, i], type=pa.float64())
-    table = pa.table(columns).replace_schema_metadata(
-        {COLUMN_LABELS_KEY: json.dumps(list(grid.column_labels)).encode('utf-8')})
-    tmp = path.with_suffix('.parquet.tmp')
-    pq.write_table(table, tmp)
-    os.replace(tmp, path)   # never a half-written scan under the real name
+    """One column of readings, row by row; shape and labels in the file's metadata."""
+    table = pa.table({READING_COLUMN: pa.array(np.ascontiguousarray(grid.readings).ravel(), type=pa.float64())})
+    table = table.replace_schema_metadata({
+        SHAPE_KEY: json.dumps(list(grid.shape)).encode('utf-8'),
+        ROW_LABELS_KEY: json.dumps(list(grid.row_labels)).encode('utf-8'),
+        COLUMN_LABELS_KEY: json.dumps(list(grid.column_labels)).encode('utf-8'),
+    })
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f'{path.name}.{uuid.uuid4().hex[:8]}.tmp')
+    pq.write_table(table, tmp, compression='zstd')
+    os.replace(tmp, path)   # never a half-written version under the real name
 
 
 def _read_grid(path: Path) -> ScanGrid:
     table = pq.read_table(path)
-    column_labels = json.loads(table.schema.metadata[COLUMN_LABELS_KEY].decode('utf-8'))
-    row_labels = table.column(ROW_LABEL_COLUMN).to_pylist()
-    if column_labels:
-        readings = np.column_stack([table.column(f'c{i}').to_numpy(zero_copy_only=False)
-                                    for i in range(len(column_labels))])
-    else:
-        readings = np.empty((len(row_labels), 0))
+    metadata = table.schema.metadata
+    column_labels = json.loads(metadata[COLUMN_LABELS_KEY].decode('utf-8'))
+    if LEGACY_ROW_LABEL_COLUMN in table.column_names:
+        row_labels = table.column(LEGACY_ROW_LABEL_COLUMN).to_pylist()
+        if column_labels:
+            readings = np.column_stack([table.column(f'c{i}').to_numpy(zero_copy_only=False)
+                                        for i in range(len(column_labels))])
+        else:
+            readings = np.empty((len(row_labels), 0))
+        return ScanGrid.build(row_labels, column_labels, readings)
+    row_labels = json.loads(metadata[ROW_LABELS_KEY].decode('utf-8'))
+    shape = tuple(json.loads(metadata[SHAPE_KEY].decode('utf-8')))
+    readings = table.column(READING_COLUMN).to_numpy(zero_copy_only=False).reshape(shape)
     return ScanGrid.build(row_labels, column_labels, readings)

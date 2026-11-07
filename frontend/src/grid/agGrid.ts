@@ -8,6 +8,7 @@ import {
   ModuleRegistry,
   RenderApiModule,
   ScrollApiModule,
+  TextEditorModule,
   TooltipModule,
   ValidationModule,
   themeQuartz,
@@ -19,6 +20,7 @@ ModuleRegistry.registerModules([
   ColumnAutoSizeModule,
   RenderApiModule,
   ScrollApiModule,
+  TextEditorModule, // editing readings (with the core editing it needs)
   TooltipModule,
   ...(import.meta.env.DEV ? [ValidationModule] : []), // explains misconfiguration in development
 ]);

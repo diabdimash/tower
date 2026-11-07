@@ -7,7 +7,7 @@ Window detail is never stored (ADR 0003).
 import dataclasses
 import enum
 import json
-from typing import Any, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -84,6 +84,14 @@ class AssessmentStore:
             row = conn.execute('SELECT * FROM assessments WHERE scan_id = ? ORDER BY created_at DESC, id DESC '
                                'LIMIT 1', (scan_id,)).fetchone()
         return _assessment(row) if row else None
+
+    def latest_per_scan(self) -> Dict[str, Assessment]:
+        """Scan id -> its newest assessment."""
+        with self.db.read() as conn:
+            rows = conn.execute(
+                'SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY scan_id ORDER BY created_at DESC, id DESC) '
+                'AS newest FROM assessments) WHERE newest = 1').fetchall()
+        return {r['scan_id']: _assessment(r) for r in rows}
 
     def windows(self, assessment_id: str, check: Optional[str] = None) -> List[WindowSummary]:
         sql = 'SELECT * FROM assessment_windows WHERE assessment_id = ?'

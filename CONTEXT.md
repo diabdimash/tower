@@ -42,6 +42,10 @@ _Avoid_: fatigue session, joint (that is the physical pipe), fatigue case
 One saved state of a scan's readings. Saving an edit makes a new version and keeps the old one; an assessment is of one version.
 _Avoid_: revision, snapshot
 
+**Edit conflict**:
+A reading changed in the editor and also, to a different value, in a save made elsewhere since the version the editor started from. Neither value is lost: nothing of that reading is saved until the engineer keeps theirs or takes the saved one.
+_Avoid_: merge error, collision
+
 **Thickness band**:
 Which of seven ranges a reading falls in, as a share of nominal wall thickness: below 60%, 60-82, 82-88, 88-94, 94-99.5, 99.5-105, and 105-200%. One definition for the grid, exports and 3D.
 _Avoid_: colour class, severity

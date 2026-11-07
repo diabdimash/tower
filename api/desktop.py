@@ -77,6 +77,7 @@ def main() -> None:
         port = free_port()
         server, url = start_server(create_app(backend, dist), port), f'http://{HOST}:{port}/'
 
+    webview.settings['ALLOW_DOWNLOADS'] = True   # exports are downloaded from the window
     webview.create_window('Tower', url, width=1440, height=900, min_size=(1024, 640))
     try:
         webview.start()

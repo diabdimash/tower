@@ -1,35 +1,67 @@
 // One scan's readings: a row per axial position, a column per circumferential
 // position, coloured by thickness band against the scan's reading limits (or
-// a preview of others), with what the limits exclude. Editing comes in M4 slice 7.
+// a preview of others), with what the limits exclude. Readings are edited in
+// place and saved as you go, each save a new version (ADR 0008).
 import type { GridApi } from "ag-grid-community";
 import { ArrowLeft, Columns3, Eye, Grid3x3 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { Link } from "wouter";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
 
-import { ApiFailure, api, data, fetchReadings, type PreviewLimits, type Readings, type Scan } from "@/api/client";
+import {
+  ApiFailure,
+  api,
+  data,
+  fetchAssessmentStates,
+  fetchReadings,
+  type AssessmentState,
+  type PreviewLimits,
+  type Readings,
+  type Scan,
+} from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import { AssessmentBadge } from "./AssessmentBadge";
 import { Cleanliness } from "./Cleanliness";
+import { EditBar } from "./EditBar";
+import { ExportMenu } from "./ExportMenu";
 import { Legend } from "./Legend";
 import { Limits } from "./Limits";
-import { ReadingsGrid, readingFormat, shownLabel, type Density, type FocusedCell, type View } from "./ReadingsGrid";
+import {
+  ReadingsGrid,
+  focusReading,
+  readingFormat,
+  refreshReadings,
+  shownLabel,
+  type Density,
+  type FocusedCell,
+  type View,
+} from "./ReadingsGrid";
+import { useEditing } from "./useEditing";
 import { useReadingClasses } from "./useReadingClasses";
 
 type Opened = { scan: Scan; readings: Readings; hasInputs: boolean };
 
 const countFormat = new Intl.NumberFormat();
+const NOTICE_MS = 4000;
 
 export function ScanScreen({ scanId }: { scanId: string }) {
+  const [, navigate] = useLocation();
   const [opened, setOpened] = useState<Opened | { failed: string } | null>(null);
   const [renderedMs, setRenderedMs] = useState<number | null>(null);
   const [preview, setPreview] = useState<PreviewLimits | null>(null);
   const [view, setView] = useState<View>("all");
   const [density, setDensity] = useState<Density>("normal");
   const [focused, setFocused] = useState<FocusedCell>(null);
+  const [saved, setSaved] = useState<Scan | null>(null); // the scan as last saved, once edited
+  const [states, setStates] = useState<AssessmentState[] | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const grid = useRef<GridApi | null>(null);
   const started = useRef(performance.now());
-  const { classes, failed: classesFailed } = useReadingClasses(scanId, preview);
+
+  const ready = opened && "scan" in opened ? opened : null;
+  const scan = saved ?? ready?.scan ?? null;
+  const { classes, failed: classesFailed } = useReadingClasses(scanId, preview, scan?.fingerprint);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -47,29 +79,90 @@ export function ScanScreen({ scanId }: { scanId: string }) {
     return () => abort.abort();
   }, [scanId]);
 
-  const ready = opened && "scan" in opened ? opened : null;
+  // Whether the assessments still describe the readings, checked again after every save
+  useEffect(() => {
+    if (!scan) return;
+    let current = true;
+    fetchAssessmentStates(scanId).then((s) => current && setStates(s), () => current && setStates(null));
+    return () => {
+      current = false;
+    };
+  }, [scanId, scan?.fingerprint]);
+
+  const editing = useEditing(scanId, ready?.readings ?? null, ready?.scan ?? null, {
+    onChanged: (indexes) => grid.current && ready && refreshReadings(grid.current, indexes, ready.readings.nCols),
+    onSaved: setSaved,
+  });
+  const { session, undo, redo } = editing;
+
+  const say = useCallback((text: string) => {
+    setNotice(text);
+    setTimeout(() => setNotice((n) => (n === text ? null : n)), NOTICE_MS);
+  }, []);
+
+  // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) anywhere on the screen, except while typing in a field
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable=true]")) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) undo();
+      else if (key === "y" || (key === "z" && event.shiftKey)) redo();
+      else return;
+      event.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
+
+  async function leave() {
+    if (session && session.conflictCount > 0 &&
+        !window.confirm(`${session.conflictCount} edited readings conflict with a save made elsewhere and aren't saved. Leave anyway?`)) {
+      return;
+    }
+    if (!(await editing.flush()) && !window.confirm("Some edits couldn't be saved yet. Leave anyway?")) return;
+    navigate("/");
+  }
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" asChild title="Back to scans">
-          <Link href="/">
-            <ArrowLeft />
-          </Link>
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
+        <Button variant="ghost" size="icon" title="Back to scans" onClick={() => void leave()}>
+          <ArrowLeft />
         </Button>
-        {ready ? (
+        {ready && scan ? (
           <>
-            <h1 className="min-w-0 truncate font-semibold" title={ready.scan.name}>
-              {ready.scan.name}
+            <h1 className="min-w-24 truncate font-semibold" title={scan.name}>
+              {scan.name}
             </h1>
-            <span className="shrink-0 text-muted-foreground tabular-nums">
+            <span
+              className="shrink-0 text-muted-foreground tabular-nums max-lg:hidden"
+              title={renderedMs !== null ? `Opened in ${Math.round(renderedMs)} ms (fetch, decode, first render)` : undefined}
+            >
               {ready.readings.nRows} × {ready.readings.nCols} · {countFormat.format(ready.readings.values.length)} readings
             </span>
-            {renderedMs !== null && (
-              <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums" title="Fetch and decode, then first render">
-                opened in {Math.round(renderedMs)} ms
-              </span>
-            )}
+            <AssessmentBadge states={states} version={scan.version} />
+            <div className="ml-auto flex items-center gap-2">
+              {session && editing.status && (
+                <EditBar
+                  scanId={scanId}
+                  session={session}
+                  status={editing.status}
+                  readings={ready.readings}
+                  onUndo={undo}
+                  onRedo={redo}
+                  onRetry={editing.retry}
+                  onResolve={editing.resolve}
+                  onShow={(row, col) => grid.current && focusReading(grid.current, row, col)}
+                />
+              )}
+              <ExportMenu
+                scanId={scanId}
+                preview={preview}
+                beforeExport={async () => ((await editing.flush()) && session ? session.base : null)}
+              />
+            </div>
           </>
         ) : (
           <span className="text-muted-foreground">{opened && "failed" in opened ? "" : "Opening…"}</span>
@@ -119,8 +212,11 @@ export function ScanScreen({ scanId }: { scanId: string }) {
           <ReadingsGrid
             readings={ready.readings}
             codes={classes?.codes ?? null}
+            session={session}
             view={view}
             density={density}
+            onEdit={editing.edit}
+            onRejected={say}
             onFocus={setFocused}
             onReady={(gridApi) => (grid.current = gridApi as unknown as GridApi)}
             onRendered={() => setRenderedMs(performance.now() - started.current)}
@@ -129,18 +225,35 @@ export function ScanScreen({ scanId }: { scanId: string }) {
       </div>
 
       {ready && (
-        <FocusLine readings={ready.readings} cell={focused} codes={classes?.codes ?? null} names={classes?.summary.class_names ?? {}} />
+        <FocusLine
+          readings={ready.readings}
+          cell={focused}
+          codes={classes?.codes ?? null}
+          names={classes?.summary.class_names ?? {}}
+          state={focused && session ? session.stateOf(focused.row * ready.readings.nCols + focused.col) : null}
+          notice={notice}
+        />
       )}
     </div>
   );
 }
 
-function FocusLine(props: { readings: Readings; cell: FocusedCell; codes: Uint8Array | null; names: Record<string, string> }) {
-  const { readings, cell, codes, names } = props;
+function FocusLine(props: {
+  readings: Readings;
+  cell: FocusedCell;
+  codes: Uint8Array | null;
+  names: Record<string, string>;
+  state: "unsaved" | "conflict" | null;
+  notice: string | null;
+}) {
+  const { readings, cell, codes, names, state, notice } = props;
+  const noticeLine = notice && <span className="ml-auto text-destructive">{notice}</span>;
   if (!cell) {
     return (
       <div className="flex h-7 shrink-0 items-center border-t bg-surface px-3 text-xs text-muted-foreground">
-        Click a reading, then move with the arrow keys, Page Up/Down and Ctrl+Home/End; Ctrl+C copies it.
+        Click a reading, then move with the arrow keys. Type a value or press Enter to edit, Delete to clear; paste a
+        block from Excel with Ctrl+V; Ctrl+Z undoes.
+        {noticeLine}
       </div>
     );
   }
@@ -160,7 +273,10 @@ function FocusLine(props: { readings: Readings; cell: FocusedCell; codes: Uint8A
       <span className="font-medium">
         {value === undefined || Number.isNaN(value) ? "no reading" : `${readingFormat.format(value)} mm`}
       </span>
-      {code !== undefined && <span className="text-muted-foreground">{names[String(code)] ?? ""}</span>}
+      {state === "unsaved" && <span className="text-primary">edited · saving</span>}
+      {state === "conflict" && <span className="text-destructive">conflicts with a save made elsewhere</span>}
+      {state === null && code !== undefined && <span className="text-muted-foreground">{names[String(code)] ?? ""}</span>}
+      {noticeLine}
     </div>
   );
 }
