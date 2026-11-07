@@ -2,7 +2,7 @@
 // results: its results, the readings it covers in thickness bands with its
 // profiles, and the engine's year-by-year tables. When it can't be rebuilt
 // to match what was stored, it says so plainly, and why.
-import { ChevronLeft, ChevronRight, CircleAlert, Loader2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, Grid3x3, Loader2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { ApiFailure, fetchWindow, type AlongScan, type RemainingLifeLimits, type WindowView } from "@/api/client";
@@ -24,11 +24,12 @@ type Props = {
   along: AlongScan | undefined;
   limits: RemainingLifeLimits;
   onOpen: (window: OpenWindow | null) => void;
+  onShowInGrid: (window: OpenWindow) => void;
 };
 
 type Loaded = { key: string; view: WindowView } | { key: string; failed: string; why: string };
 
-export function WindowDetail({ assessmentId, open, along, limits, onOpen }: Props) {
+export function WindowDetail({ assessmentId, open, along, limits, onOpen, onShowInGrid }: Props) {
   const key = `${assessmentId}/${open.check}/${open.window}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
@@ -75,6 +76,10 @@ export function WindowDetail({ assessmentId, open, along, limits, onOpen }: Prop
           {shown && !loading && <span className="truncate text-sm text-muted-foreground tabular-nums">at {mm(shown.position_mm)}</span>}
           {loading && <Loader2 className="size-4 animate-spin text-primary" aria-label="Rebuilding" />}
           <div className="ml-auto flex items-center gap-1">
+            <Button variant="outline" size="sm" title="The window's readings in the scan's grid, outlined" onClick={() => onShowInGrid(open)}>
+              <Grid3x3 />
+              Show in the grid
+            </Button>
             <Button variant="outline" size="sm" disabled={previous === null} title="The window before" onClick={() => previous !== null && onOpen({ ...open, window: previous })}>
               <ChevronLeft />
               Previous

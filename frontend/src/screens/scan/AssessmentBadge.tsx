@@ -1,6 +1,6 @@
 // Whether the scan's newest assessment still describes it: up to date, or
 // stale because its readings or inputs changed since (all decided by
-// the backend from fingerprints).
+// the backend from fingerprints). Given onOpen, it opens the assessment.
 import { CircleDashed, CircleCheck, CircleAlert } from "lucide-react";
 
 import type { AssessmentState } from "@/api/client";
@@ -18,28 +18,40 @@ export function why(state: AssessmentState, version?: number): string {
   return reasons.join("; ");
 }
 
-export function AssessmentBadge({ states, version }: { states: AssessmentState[] | null; version: number }) {
+type Props = { states: AssessmentState[] | null; version: number; onOpen?: () => void };
+
+export function AssessmentBadge({ states, version, onOpen }: Props) {
   if (states === null) return null;
   const latest = states[0];
+  const Tag = onOpen ? "button" : "span";
+  const link = onOpen ? "cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-ring" : "";
   if (!latest) {
     return (
-      <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground" title="This scan has no assessment yet">
+      <Tag
+        type={onOpen ? "button" : undefined}
+        onClick={onOpen}
+        className={cn("flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground", link)}
+        title={onOpen ? "This scan has no assessment yet: open its inputs" : "This scan has no assessment yet"}
+      >
         <CircleDashed className="size-3.5" />
         Not assessed
-      </span>
+      </Tag>
     );
   }
   const made = `Assessed ${when.format(new Date(latest.created_at))}${latest.older_engine ? ` by engine ${latest.engine_version}` : ""}`;
   return (
-    <span
+    <Tag
+      type={onOpen ? "button" : undefined}
+      onClick={onOpen}
       className={cn(
         "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs",
         latest.stale ? "bg-warning text-warning-foreground" : "text-muted-foreground",
+        link,
       )}
-      title={latest.stale ? `${made}: ${why(latest, version)}` : made}
+      title={`${latest.stale ? `${made}: ${why(latest, version)}` : made}${onOpen ? ". Open its results" : ""}`}
     >
       {latest.stale ? <CircleAlert className="size-3.5" /> : <CircleCheck className="size-3.5 text-emerald-600" />}
       {latest.stale ? "Assessment stale" : "Assessment up to date"}
-    </span>
+    </Tag>
   );
 }

@@ -27,6 +27,8 @@ import { parseReading, pasteChanges, type Change, type EditSession } from "./edi
 export type View = "all" | "valid";
 export type Density = "compact" | "normal" | "wide";
 export type FocusedCell = { row: number; col: number } | null;
+/** Rows outlined in the grid, first to end (exclusive): an assessment window's. */
+export type MarkedRows = { first: number; end: number } | null;
 
 type Row = { i: number };
 
@@ -78,14 +80,17 @@ type Props = {
   onFocus: (cell: FocusedCell) => void;
   onReady: (api: GridApi<Row>) => void;
   onRendered: () => void;
+  marked?: MarkedRows;
 };
 
 const OWN_KEYS = new Set(["Delete"]); // handled here rather than by the grid when not editing
 
-export function ReadingsGrid({ readings, codes, session, view, density, onEdit, onRejected, onFocus, onReady, onRendered }: Props) {
+export function ReadingsGrid(props: Props) {
+  const { readings, codes, session, view, density, onEdit, onRejected, onFocus, onReady, onRendered, marked = null } = props;
   // Cell callbacks read these refs, so new classes or a new view only need a refresh, not new columns
   const codesRef = useRef(codes);
   const viewRef = useRef(view);
+  const markedRef = useRef(marked);
   const sessionRef = useRef(session);
   const editRef = useRef({ onEdit, onRejected });
   editRef.current = { onEdit, onRejected };
@@ -95,8 +100,9 @@ export function ReadingsGrid({ readings, codes, session, view, density, onEdit, 
   useEffect(() => {
     codesRef.current = codes;
     viewRef.current = view;
+    markedRef.current = marked;
     api.current?.refreshCells({ force: true });
-  }, [codes, view]);
+  }, [codes, view, marked?.first, marked?.end]);
 
   useEffect(() => {
     const grid = api.current;
@@ -129,6 +135,12 @@ export function ReadingsGrid({ readings, codes, session, view, density, onEdit, 
   const columns = useMemo<ColDef<Row>[]>(() => {
     const { values, nCols, rowLabels, columnLabels } = readings;
     const code = (i: number, j: number) => codesRef.current?.[i * nCols + j];
+    // The outline of the marked rows: an edge on its first and last row, and its labels picked out
+    const edge = (i: number) => {
+      const m = markedRef.current;
+      if (!m || i < m.first || i >= m.end) return "";
+      return `${i === m.first ? " win-top" : ""}${i === m.end - 1 ? " win-bottom" : ""}`;
+    };
     const label: ColDef<Row> = {
       colId: "label",
       headerName: "Position",
@@ -137,7 +149,11 @@ export function ReadingsGrid({ readings, codes, session, view, density, onEdit, 
       editable: false,
       valueGetter: (p: ValueGetterParams<Row>) => (p.data ? shownLabel(rowLabels[p.data.i] ?? "") : ""),
       tooltipValueGetter: (p) => (p.data ? rowLabels[p.data.i] : undefined),
-      cellClass: "text-muted-foreground",
+      cellClass: (p: CellClassParams<Row>) => {
+        const m = markedRef.current;
+        const inside = p.data && m && p.data.i >= m.first && p.data.i < m.end;
+        return `${inside ? "win-label" : "text-muted-foreground"}${p.data ? edge(p.data.i) : ""}`;
+      },
     };
     const reading = (j: number): ColDef<Row> => ({
       colId: `c${j}`,
@@ -166,7 +182,7 @@ export function ReadingsGrid({ readings, codes, session, view, density, onEdit, 
         const index = p.data.i * nCols + j;
         const state = sessionRef.current?.stateOf(index);
         const mark = state === "conflict" ? " cell-conflict" : state === "unsaved" ? " cell-unsaved" : "";
-        return `rc-${code(p.data.i, j) ?? 0}${mark}`;
+        return `rc-${code(p.data.i, j) ?? 0}${mark}${edge(p.data.i)}`;
       },
     });
     return [label, ...Array.from({ length: nCols }, (_, j) => reading(j))];

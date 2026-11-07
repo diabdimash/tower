@@ -1,11 +1,13 @@
 // One scan's readings: a row per axial position, a column per circumferential
 // position, coloured by thickness band against the scan's reading limits (or
 // a preview of others), with what the limits exclude. Readings are edited in
-// place and saved as you go, each save a new version (ADR 0008).
+// place and saved as you go, each save a new version (ADR 0008). Opened from
+// an assessment window's detail, it outlines that window's rows and selects
+// its thinnest reading.
 import type { GridApi } from "ag-grid-community";
 import { ArrowLeft, Calculator, Columns3, Eye, Grid3x3 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 
 import {
   ApiFailure,
@@ -19,6 +21,7 @@ import {
   type Scan,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { guardLeaving, leaveTo } from "@/lib/leaving";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { AssessmentBadge } from "./AssessmentBadge";
@@ -35,9 +38,12 @@ import {
   shownLabel,
   type Density,
   type FocusedCell,
+  type MarkedRows,
   type View,
 } from "./ReadingsGrid";
 import { useEditing } from "./useEditing";
+import { WindowBar, type FoundWindow } from "./WindowBar";
+import { formatWindow, parseWindow } from "../assessment/windows";
 import { useReadingClasses } from "./useReadingClasses";
 
 type Opened = { scan: Scan; readings: Readings; hasInputs: boolean };
@@ -57,7 +63,20 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   const [states, setStates] = useState<AssessmentState[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const grid = useRef<GridApi | null>(null);
+  const [gridReady, setGridReady] = useState(false);
   const started = useRef(performance.now());
+
+  // An assessment window's readings, when opened from its detail
+  const search = new URLSearchParams(useSearch());
+  const fromAssessment = search.get("assessment");
+  const shownWindow = fromAssessment ? parseWindow(search.get("window")) : null;
+  const [found, setFound] = useState<FoundWindow | null>(null);
+  const marked: MarkedRows = shownWindow && found ? { first: found.first, end: found.end } : null;
+  useEffect(() => {
+    if (!gridReady || !grid.current || !found) return;
+    if (found.thinnest) focusReading(grid.current, found.thinnest.row, found.thinnest.col);
+    else grid.current.ensureIndexVisible(found.first, "top");
+  }, [gridReady, found]);
 
   const ready = opened && "scan" in opened ? opened : null;
   const scan = saved ?? ready?.scan ?? null;
@@ -117,13 +136,19 @@ export function ScanScreen({ scanId }: { scanId: string }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [undo, redo]);
 
-  async function leave(to = "/") {
+  // Leaving by any way (these buttons, the command palette) asks first: conflicts aren't saved, and edits are flushed
+  const mayLeave = useRef(async () => true);
+  mayLeave.current = async () => {
     if (session && session.conflictCount > 0 &&
         !window.confirm(`${session.conflictCount} edited readings conflict with a save made elsewhere and aren't saved. Leave anyway?`)) {
-      return;
+      return false;
     }
-    if (!(await editing.flush()) && !window.confirm("Some edits couldn't be saved yet. Leave anyway?")) return;
-    navigate(to);
+    return (await editing.flush()) || window.confirm("Some edits couldn't be saved yet. Leave anyway?");
+  };
+  useEffect(() => guardLeaving(() => mayLeave.current()), []);
+
+  function leave(to = "/") {
+    void leaveTo(navigate, to);
   }
 
   return (
@@ -143,7 +168,11 @@ export function ScanScreen({ scanId }: { scanId: string }) {
             >
               {ready.readings.nRows} × {ready.readings.nCols} · {countFormat.format(ready.readings.values.length)} readings
             </span>
-            <AssessmentBadge states={states} version={scan.version} />
+            <AssessmentBadge
+              states={states}
+              version={scan.version}
+              onOpen={() => leave(states?.length ? `/scans/${scanId}/assessment?view=results` : `/scans/${scanId}/assessment`)}
+            />
             <div className="ml-auto flex items-center gap-2">
               {session && editing.status && (
                 <EditBar
@@ -210,6 +239,17 @@ export function ScanScreen({ scanId }: { scanId: string }) {
         </>
       )}
 
+      {ready && fromAssessment && shownWindow && (
+        <WindowBar
+          assessmentId={fromAssessment}
+          open={shownWindow}
+          currentVersion={scan?.version}
+          onFound={setFound}
+          onBack={() => leave(`/scans/${scanId}/assessment?view=results&assessment=${fromAssessment}&window=${formatWindow(shownWindow)}`)}
+          onClose={() => navigate(`/scans/${scanId}`, { replace: true })}
+        />
+      )}
+
       <div className="min-h-0 flex-1">
         {opened && "failed" in opened && <p className="p-6 text-destructive">Couldn't open the scan: {opened.failed}</p>}
         {classesFailed && <p className="p-6 text-destructive">Couldn't class the readings: {classesFailed}</p>}
@@ -223,7 +263,11 @@ export function ScanScreen({ scanId }: { scanId: string }) {
             onEdit={editing.edit}
             onRejected={say}
             onFocus={setFocused}
-            onReady={(gridApi) => (grid.current = gridApi as unknown as GridApi)}
+            marked={marked}
+            onReady={(gridApi) => {
+              grid.current = gridApi as unknown as GridApi;
+              setGridReady(true);
+            }}
             onRendered={() => setRenderedMs(performance.now() - started.current)}
           />
         )}

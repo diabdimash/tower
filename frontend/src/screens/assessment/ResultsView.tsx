@@ -26,9 +26,10 @@ type Props = {
   onChoose: (assessmentId: string | null) => void;
   openWindow: OpenWindow | null;      // the window open in detail
   onOpenWindow: (window: OpenWindow | null) => void;
+  onShowInGrid: (assessmentId: string, window: OpenWindow) => void;
 };
 
-export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow }: Props) {
+export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow, onShowInGrid }: Props) {
   const newest = states?.[0] ?? null;
   const shownId = chosen && states?.some((s) => s.assessment_id === chosen) ? chosen : (newest?.assessment_id ?? null);
   const [results, setResults] = useState<AssessmentResults | null>(null);
@@ -84,6 +85,7 @@ export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow
           along={showing.along.find((a) => a.check === openWindow.check)}
           limits={showing.limits}
           onOpen={onOpenWindow}
+          onShowInGrid={(w) => onShowInGrid(showing.state.assessment_id, w)}
         />
       )}
     </div>

@@ -1,11 +1,14 @@
 // The app shell: navigation on the left, the current screen on the right, and
 // a status bar saying which engine and data folder this window is working on.
-// Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment).
-import { Activity, FolderOpen, Layers, ScanLine } from "lucide-react";
+// Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment);
+// Ctrl+K finds any scan or screen from anywhere.
+import { Activity, FolderOpen, Layers, ScanLine, Search } from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Route, Switch, useLocation } from "wouter";
 
 import { api, data } from "@/api/client";
+import { CommandPalette, openPalette } from "@/components/CommandPalette";
+import { leaveTo } from "@/lib/leaving";
 import { ScanList } from "@/screens/ScanList";
 
 // The grid screen brings AG Grid (most of the app's code): it loads in its own chunk, fetched once
@@ -20,7 +23,7 @@ import { useApi } from "@/lib/use-api";
 
 export function App() {
   const health = useApi(() => data(api.GET("/api/health")));
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
 
   useEffect(() => {
     const preload = () => void loadScanScreen();
@@ -42,7 +45,22 @@ export function App() {
             </div>
             <span className="font-semibold tracking-tight">Tower</span>
           </div>
-          <NavItem icon={<ScanLine />} label="Scans" active={location === "/" || location.startsWith("/scans")} />
+          <button
+            type="button"
+            onClick={openPalette}
+            title="Find a scan or screen (Ctrl+K)"
+            className="mb-2 flex h-7 items-center gap-2 rounded-md border bg-background px-2 text-muted-foreground hover:text-foreground [&_svg]:size-4"
+          >
+            <Search />
+            <span>Go to…</span>
+            <kbd className="ml-auto text-[11px]">Ctrl K</kbd>
+          </button>
+          <NavItem
+            icon={<ScanLine />}
+            label="Scans"
+            active={location === "/" || location.startsWith("/scans")}
+            onClick={() => void leaveTo(navigate, "/")}
+          />
           <NavItem icon={<Layers />} label="Batches" soon />
           <NavItem icon={<Activity />} label="Fatigue" soon />
         </nav>
@@ -69,6 +87,7 @@ export function App() {
           </Switch>
         </main>
       </div>
+      <CommandPalette />
       <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-surface px-3 text-xs text-muted-foreground">
         {health.state === "ready" && (
           <>
@@ -87,18 +106,23 @@ export function App() {
   );
 }
 
-function NavItem({ icon, label, active, soon }: { icon: ReactNode; label: string; active?: boolean; soon?: boolean }) {
+function NavItem(props: { icon: ReactNode; label: string; active?: boolean; soon?: boolean; onClick?: () => void }) {
+  const { icon, label, active, soon, onClick } = props;
+  const Tag = onClick ? "button" : "div";
   return (
-    <div
+    <Tag
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
       className={cn(
-        "flex h-7 items-center gap-2 rounded-md px-2 [&_svg]:size-4",
+        "flex h-7 items-center gap-2 rounded-md px-2 text-left [&_svg]:size-4",
         active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground",
+        onClick && !active && "hover:text-foreground",
         soon && "opacity-60",
       )}
     >
       {icon}
       <span>{label}</span>
       {soon && <span className="ml-auto text-[11px]">soon</span>}
-    </div>
+    </Tag>
   );
 }

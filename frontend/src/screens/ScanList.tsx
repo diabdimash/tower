@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
 
+import { LEVEL_STYLE } from "./assessment/RemainingLife";
 import { why } from "./scan/AssessmentBadge";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -199,7 +200,11 @@ function Table({ scans, states }: { scans: Scan[]; states: Record<string, Assess
                 {scan.n_rows} × {scan.n_cols}
               </td>
               <td className="px-3 py-1.5">
-                <AssessmentCell state={states[scan.id]} version={scan.version} />
+                <AssessmentCell
+                  state={states[scan.id]}
+                  version={scan.version}
+                  onOpen={() => navigate(`/scans/${scan.id}/assessment?view=results`)}
+                />
               </td>
               <td className="px-3 py-1.5 text-right text-muted-foreground">
                 {dateFormat.format(new Date(scan.created_at))}
@@ -212,15 +217,35 @@ function Table({ scans, states }: { scans: Scan[]; states: Record<string, Assess
   );
 }
 
-function AssessmentCell({ state, version }: { state: AssessmentState | undefined; version: number }) {
+/** The newest assessment's lowest remaining life and whether it is stale; a click opens its results. */
+function AssessmentCell({ state, version, onOpen }: { state: AssessmentState | undefined; version: number; onOpen: () => void }) {
   if (!state) return <span className="text-muted-foreground">–</span>;
-  if (!state.stale) return <span className="text-muted-foreground">Up to date</span>;
+  const years = state.lowest_remaining_life_years;
   return (
-    <span className="rounded bg-warning px-1.5 py-0.5 text-xs text-warning-foreground" title={why(state, version)}>
-      Stale
-    </span>
+    <button
+      type="button"
+      title={`Open its results${state.stale ? `: stale, ${why(state, version)}` : ""}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      className="flex items-center gap-2 rounded hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {years !== null && years !== undefined && (
+        <span className={cn("font-medium tabular-nums", state.lowest_level && LEVEL_STYLE[state.lowest_level].ink)}>
+          {lifeFormat.format(years)} y
+        </span>
+      )}
+      {state.stale ? (
+        <span className="rounded bg-warning px-1.5 py-0.5 text-xs text-warning-foreground">Stale</span>
+      ) : (
+        <span className="text-muted-foreground">Up to date</span>
+      )}
+    </button>
   );
 }
+
+const lifeFormat = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function Empty({ onImport }: { onImport: () => void }) {
   return (

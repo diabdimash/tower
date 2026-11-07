@@ -4,11 +4,12 @@
 // the readings and inputs as shown (saved first) and follows the run here;
 // and the results of the scan's assessments, the newest shown once a run ends.
 import { ArrowLeft, ChartLine, Check, CircleAlert, CloudOff, Grid3x3, Loader2, Play, SlidersHorizontal } from "lucide-react";
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import { api, data, fetchAssessmentStates, type AssessmentState, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { guardLeaving, leaveTo as leaveGuarded } from "@/lib/leaving";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { AssessmentBadge } from "../scan/AssessmentBadge";
@@ -100,17 +101,15 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
     await Promise.all([loadScan(), inputs.reload()]);
   }, [runs, loadScan, inputs]);
 
-  const leaveTo = useCallback(
-    async (path: string) => {
-      if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Leave anyway?")) return;
-      const refused = draft?.refusedCount ?? 0;
-      if (refused > 0 && !window.confirm(`${refused} typed input${refused === 1 ? " was" : "s were"} refused and not saved. Leave anyway?`)) {
-        return;
-      }
-      navigate(path);
-    },
-    [flush, navigate, draft],
-  );
+  // Leaving by any way (these buttons, the command palette) asks first: typed inputs are flushed, refused ones said
+  const mayLeave = useRef(async () => true);
+  mayLeave.current = async () => {
+    if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Leave anyway?")) return false;
+    const refused = draft?.refusedCount ?? 0;
+    return refused === 0 || window.confirm(`${refused} typed input${refused === 1 ? " was" : "s were"} refused and not saved. Leave anyway?`);
+  };
+  useEffect(() => guardLeaving(() => mayLeave.current()), []);
+  const leave = useCallback((path: string) => leaveGuarded(navigate, path), [navigate]);
 
   if (inputs.failed) return <p className="p-6 text-destructive">Couldn't open the inputs: {inputs.failed}</p>;
 
@@ -118,14 +117,14 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title="Back to scans" onClick={() => void leaveTo("/")}>
+        <Button variant="ghost" size="icon" title="Back to scans" onClick={() => void leave("/")}>
           <ArrowLeft />
         </Button>
         <h1 className="min-w-24 truncate font-semibold" title={scan?.name}>
           {scan?.name ?? "Opening…"}
         </h1>
         {scan && <span className="shrink-0 text-muted-foreground tabular-nums max-lg:hidden">Readings v{scan.version}</span>}
-        {scan && <AssessmentBadge states={states} version={scan.version} />}
+        {scan && <AssessmentBadge states={states} version={scan.version} onOpen={() => show("results")} />}
         <div className="ml-auto flex items-center gap-2">
           {status && <SaveStatus status={status} onRetry={inputs.retry} />}
           <Button
@@ -136,7 +135,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
             {going ? <Loader2 className="animate-spin" /> : <Play />}
             {going ? "Assessing…" : "Assess"}
           </Button>
-          <Button variant="outline" title="The scan's readings" onClick={() => void leaveTo(`/scans/${scanId}`)}>
+          <Button variant="outline" title="The scan's readings" onClick={() => void leave(`/scans/${scanId}`)}>
             <Grid3x3 />
             Readings
           </Button>
@@ -172,6 +171,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
           onChoose={(id) => show("results", id)}
           openWindow={openWindow}
           onOpenWindow={(w) => show("results", chosen, w)}
+          onShowInGrid={(assessmentId, w) => void leave(`/scans/${scanId}?assessment=${assessmentId}&window=${formatWindow(w)}`)}
         />
       )}
 

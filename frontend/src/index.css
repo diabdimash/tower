@@ -140,6 +140,21 @@
     background: repeating-linear-gradient(135deg, var(--excluded) 0 3px, transparent 3px 7px);
   }
 
+  /* An assessment window's rows, shown from its detail: outlined, with their positions picked out */
+  .win-top {
+    box-shadow: inset 0 2px 0 var(--foreground);
+  }
+  .win-bottom {
+    box-shadow: inset 0 -2px 0 var(--foreground);
+  }
+  .win-top.win-bottom {
+    box-shadow: inset 0 2px 0 var(--foreground), inset 0 -2px 0 var(--foreground);
+  }
+  .win-label {
+    font-weight: 600;
+    color: var(--foreground);
+    background: var(--accent);
+  }
   /* Edited readings: unsaved ones (until the save is confirmed), and ones that conflict with a save
      made elsewhere (kept, but not saved until the engineer chooses) */
   .cell-unsaved {
