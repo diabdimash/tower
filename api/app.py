@@ -1,23 +1,28 @@
 # api/app.py
-"""Builds the FastAPI app over a backend."""
+"""Builds the FastAPI app over a backend, and the frontend beside it when given."""
+
+from pathlib import Path
+from typing import Optional
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
-from api import errors
+from api import errors, static
 from api.routes import scans, system
 from backend.wiring import Backend
 
 API_PREFIX = '/api'
 
 
-def create_app(backend: Backend) -> FastAPI:
+def create_app(backend: Backend, frontend: Optional[Path] = None) -> FastAPI:
     app = FastAPI(title='Tower', version=backend.engine_version, openapi_url=f'{API_PREFIX}/openapi.json',
                   docs_url=f'{API_PREFIX}/docs', redoc_url=None, generate_unique_id_function=_operation_id)
     app.state.backend = backend
     errors.install(app)
     for module in (system, scans):
         app.include_router(module.router, prefix=API_PREFIX, responses=errors.RESPONSES)
+    if frontend is not None:
+        static.serve_frontend(app, frontend, API_PREFIX)
     return app
 
 

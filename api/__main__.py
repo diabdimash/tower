@@ -15,6 +15,7 @@ from pathlib import Path
 import uvicorn
 
 from api.app import create_app
+from api.static import frontend_dist
 from backend.wiring import build_backend
 
 
@@ -24,7 +25,9 @@ def main() -> None:
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8081)
     args = parser.parse_args()
-    uvicorn.run(create_app(build_backend(args.data_root)), host=args.host, port=args.port)
+    # The built frontend too, when there is one (npm run build); `npm run dev` serves it with hot reload instead
+    uvicorn.run(create_app(build_backend(args.data_root), frontend_dist()), host=args.host, port=args.port,
+                ws='none')   # no websockets
 
 
 if __name__ in {'__main__', '__mp_main__'}:

@@ -1,0 +1,65 @@
+// The app shell: navigation on the left, the current screen on the right, and
+// a status bar saying which engine and data folder this window is working on.
+// Only the scan list exists so far (M4 slices 5-7 build on it).
+import { Activity, FolderOpen, Layers, ScanLine } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { api, data } from "@/api/client";
+import { ScanList } from "@/screens/ScanList";
+import { cn } from "@/lib/utils";
+import { useApi } from "@/lib/use-api";
+
+export function App() {
+  const health = useApi(() => data(api.GET("/api/health")));
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex min-h-0 flex-1">
+        <nav className="flex w-52 shrink-0 flex-col gap-0.5 border-r bg-surface px-2 py-3">
+          <div className="mb-3 flex items-center gap-2 px-2">
+            <div className="flex size-6 items-center justify-center rounded-md bg-primary text-[11px] font-semibold text-primary-foreground">
+              T
+            </div>
+            <span className="font-semibold tracking-tight">Tower</span>
+          </div>
+          <NavItem icon={<ScanLine />} label="Scans" active />
+          <NavItem icon={<Layers />} label="Batches" soon />
+          <NavItem icon={<Activity />} label="Fatigue" soon />
+        </nav>
+        <main className="min-w-0 flex-1 overflow-auto">
+          <ScanList />
+        </main>
+      </div>
+      <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-surface px-3 text-xs text-muted-foreground">
+        {health.state === "ready" && (
+          <>
+            <span className="shrink-0 whitespace-nowrap">Engine {health.value.engine_version}</span>
+            <span className="flex min-w-0 items-center gap-1">
+              <FolderOpen className="size-3.5 shrink-0" />
+              <span className="truncate" title={health.value.data_root}>
+                {health.value.data_root}
+              </span>
+            </span>
+          </>
+        )}
+        {health.state === "failed" && <span className="text-destructive">Backend not reachable</span>}
+      </footer>
+    </div>
+  );
+}
+
+function NavItem({ icon, label, active, soon }: { icon: ReactNode; label: string; active?: boolean; soon?: boolean }) {
+  return (
+    <div
+      className={cn(
+        "flex h-7 items-center gap-2 rounded-md px-2 [&_svg]:size-4",
+        active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground",
+        soon && "opacity-60",
+      )}
+    >
+      {icon}
+      <span>{label}</span>
+      {soon && <span className="ml-auto text-[11px]">soon</span>}
+    </div>
+  );
+}

@@ -41,7 +41,7 @@ Slices, in order, each verifiable on its own:
 
 1. **API skeleton** (done) — `api/` package: FastAPI app built from the backend, errors mapped to HTTP, boundary test (api may import `backend/`, never `app/` or `engine/` directly), tested in-process.
 2. **Typed contract** (done) — TypeScript types generated from the OpenAPI schema into `frontend/`, committed; a test fails when they are out of date.
-3. **Frontend and desktop shell** — Vite + React + TypeScript in `frontend/`; FastAPI serves the build; a v2 launcher opens it in pywebview; Vite's dev server proxies API calls to FastAPI.
+3. **Frontend and desktop shell** (done; bundling the v2 window into the installer waits until v2 ships, ADR 0005) — Vite + React + TypeScript in `frontend/`; FastAPI serves the build; a v2 launcher opens it in pywebview; Vite's dev server proxies API calls to FastAPI.
 4. **Measurement-file import** — v1's parser ported to `backend/` (equality test against v1's), upload route creating a scan.
 5. **Scan list and opening a scan** — the whole scan in one binary response; AG Grid's client-side row model.
 6. **Grid view** — thickness bands and legend from one backend definition, valid-readings view and cleanliness from the backend, column fit, keyboard navigation.

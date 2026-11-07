@@ -16,6 +16,7 @@ from typing import List, Optional, Union
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 from pydantic import BaseModel, ValidationError
 
 from backend.services.assessments import DetailUnavailable
@@ -73,6 +74,12 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def request_rejected(request: Request, error: RequestValidationError):
         return _rejected(error.errors(), 'the request does not match what this route takes')
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, error: HTTPException):   # no such route, wrong method
+        name = {404: 'NotFound', 405: 'MethodNotAllowed'}.get(error.status_code, 'HTTPError')
+        return JSONResponse(status_code=error.status_code, content={'error': name, 'detail': str(error.detail)},
+                            headers=getattr(error, 'headers', None))
 
     for kind in NOT_FOUND:
         app.add_exception_handler(kind, _not_found)

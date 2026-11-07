@@ -137,7 +137,7 @@ a = Analysis(
             'engine', 'engine.corrosion', 'engine.fatigue',
 
             # HTTP API over the application layer (ADR 0005)
-            'api', 'api.app', 'api.deps', 'api.errors', 'api.routes', 'api.routes.system', 'api.routes.scans',
+            'api', 'api.app', 'api.deps', 'api.errors', 'api.static', 'api.routes', 'api.routes.system', 'api.routes.scans',
 
             # Application layer (ADR 0007)
             'backend', 'backend.wiring', 'backend.domain', 'backend.domain.scan',
