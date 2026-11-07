@@ -13,6 +13,7 @@ from typing import Optional
 from backend.jobs.runner import JobRunner
 from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
+from backend.services.reading_view import ReadingViewService
 from backend.services.scan_import import ScanImportService
 from backend.services.v1_comparison import V1ComparisonService
 from backend.services.v1_fatigue_comparison import V1FatigueComparisonService
@@ -66,6 +67,7 @@ class Backend:
     db: Database
     scans: ScanStore
     scan_import: ScanImportService
+    reading_view: ReadingViewService
     assessments: AssessmentService
     batches: BatchStore
     presets: PresetStore
@@ -109,6 +111,7 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     scans = ScanStore(db, root / 'scans')
     flaws = FlawStore(db, root / 'histograms')
     return Backend(data_root=root, db=db, scans=scans, scan_import=ScanImportService(scans),
+                   reading_view=ReadingViewService(scans),
                    assessments=AssessmentService(scans, AssessmentStore(db)),
                    batches=BatchStore(db), presets=PresetStore(db),
                    flaws=flaws, fatigue=FatigueService(flaws, FatigueAssessmentStore(db)),

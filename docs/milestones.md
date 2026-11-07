@@ -44,6 +44,6 @@ Slices, in order, each verifiable on its own:
 3. **Frontend and desktop shell** (done; bundling the v2 window into the installer waits until v2 ships, ADR 0005) — Vite + React + TypeScript in `frontend/`; FastAPI serves the build; a v2 launcher opens it in pywebview; Vite's dev server proxies API calls to FastAPI.
 4. **Measurement-file import** (done) — v1's parser ported to `backend/` (equality test against v1's), upload route creating a scan.
 5. **Scan list and opening a scan** (done; the 644k-reading scan opens in ~0.2 s and scrolls at 60 fps) — the whole scan in one binary response; AG Grid's client-side row model.
-6. **Grid view** — thickness bands and legend from one backend definition, valid-readings view and cleanliness from the backend, column fit, keyboard navigation.
+6. **Grid view** (done) — thickness bands and legend from one backend definition, valid-readings view and cleanliness from the backend, column fit, keyboard navigation.
 7. **Editing** — patches with undo/redo, readings versions (ADR 0008), conflicts that never lose an edit, stale assessments shown, Excel export in the background.
 8. **Proving review** — measured on the largest scan (644k readings) against NiceGUI: time to open, scrolling, edit-to-saved; plus a side-by-side checklist. ADR 0005 is confirmed or revisited.

@@ -63,3 +63,34 @@ export async function fetchReadings(scanId: string, signal?: AbortSignal): Promi
   );
   return decodeReadings(buffer as unknown as ArrayBuffer);
 }
+
+export type ReadingSummary = Schemas["ReadingSummary"];
+export type ReadingLimits = Schemas["ReadingLimits"];
+/** Limits to try instead of the scan's own; nothing is saved. minimum_real_value_mm 0 means none. */
+export type PreviewLimits = Partial<Pick<ReadingLimits, "nominal_wall_in" | "minimum_real_value_mm" | "upper_reading_limit">>;
+
+function previewQuery(preview: PreviewLimits | null) {
+  return Object.fromEntries(Object.entries(preview ?? {}).filter(([, v]) => v !== null && v !== undefined));
+}
+
+/** How the readings stand against the scan's reading limits (or the preview's). */
+export function fetchReadingSummary(scanId: string, preview: PreviewLimits | null, signal?: AbortSignal) {
+  return data(
+    api.GET("/api/scans/{scan_id}/reading-summary", {
+      params: { path: { scan_id: scanId }, query: previewQuery(preview) },
+      ...(signal ? { signal } : {}),
+    }),
+  );
+}
+
+/** One class code per reading, row by row (engine/corrosion/bands.py; names in ReadingSummary.class_names). */
+export async function fetchReadingClasses(scanId: string, preview: PreviewLimits | null, signal?: AbortSignal) {
+  const buffer = await data(
+    api.GET("/api/scans/{scan_id}/reading-classes", {
+      params: { path: { scan_id: scanId }, query: previewQuery(preview) },
+      parseAs: "arrayBuffer",
+      ...(signal ? { signal } : {}),
+    }),
+  );
+  return new Uint8Array(buffer as unknown as ArrayBuffer);
+}

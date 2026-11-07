@@ -283,6 +283,63 @@
         "title": "AssessmentInputs",
         "type": "object"
       },
+      "BandCount": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "high_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Mm"
+          },
+          "high_pct": {
+            "title": "High Pct",
+            "type": "number"
+          },
+          "low_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Mm"
+          },
+          "low_pct": {
+            "title": "Low Pct",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "low_pct",
+          "high_pct",
+          "low_mm",
+          "high_mm",
+          "count"
+        ],
+        "title": "BandCount",
+        "type": "object"
+      },
       "Body_import_scan": {
         "properties": {
           "file": {
@@ -296,6 +353,34 @@
           "file"
         ],
         "title": "Body_import_scan",
+        "type": "object"
+      },
+      "ExcludedCounts": {
+        "properties": {
+          "above_limit": {
+            "title": "Above Limit",
+            "type": "integer"
+          },
+          "below_min_real": {
+            "title": "Below Min Real",
+            "type": "integer"
+          },
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "no_reading": {
+            "title": "No Reading",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "no_reading",
+          "negative",
+          "above_limit",
+          "below_min_real"
+        ],
+        "title": "ExcludedCounts",
         "type": "object"
       },
       "Health": {
@@ -357,6 +442,166 @@
           "type"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "ReadingLimits": {
+        "additionalProperties": false,
+        "description": "The inputs that decide which readings are valid; the same fields as AssessmentInputs.",
+        "properties": {
+          "minimum_real_value_mm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Real Value Mm"
+          },
+          "nominal_wall_in": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal Wall In"
+          },
+          "upper_reading_limit": {
+            "default": 1.2,
+            "exclusiveMinimum": 0.0,
+            "title": "Upper Reading Limit",
+            "type": "number"
+          }
+        },
+        "title": "ReadingLimits",
+        "type": "object"
+      },
+      "ReadingSummary": {
+        "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/BandCount"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "class_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Class Names",
+            "type": "object"
+          },
+          "excluded": {
+            "$ref": "#/components/schemas/ExcludedCounts"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ReadingLimits"
+          },
+          "limits_are_the_scans": {
+            "title": "Limits Are The Scans",
+            "type": "boolean"
+          },
+          "low_valid_share": {
+            "title": "Low Valid Share",
+            "type": "boolean"
+          },
+          "nominal_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal Mm"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unbanded": {
+            "title": "Unbanded",
+            "type": "integer"
+          },
+          "upper_limit_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper Limit Mm"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "integer"
+          },
+          "valid_max_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Max Mm"
+          },
+          "valid_mean_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Mean Mm"
+          },
+          "valid_min_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Min Mm"
+          },
+          "valid_pct": {
+            "title": "Valid Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "limits",
+          "limits_are_the_scans",
+          "nominal_mm",
+          "upper_limit_mm",
+          "total",
+          "valid",
+          "valid_pct",
+          "low_valid_share",
+          "excluded",
+          "bands",
+          "unbanded",
+          "valid_min_mm",
+          "valid_max_mm",
+          "valid_mean_mm",
+          "class_names"
+        ],
+        "title": "ReadingSummary",
         "type": "object"
       },
       "Scan": {
@@ -784,6 +1029,230 @@
           }
         },
         "summary": "Set Inputs",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/reading-classes": {
+      "get": {
+        "description": "Each reading's class against the scan's reading limits (or the ones given), for colouring the grid.",
+        "operationId": "get_reading_classes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nominal_wall_in",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nominal Wall In"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minimum_real_value_mm",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Minimum Real Value Mm"
+            }
+          },
+          {
+            "in": "query",
+            "name": "upper_reading_limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Upper Reading Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "One byte per reading, row by row: its class code (engine/corrosion/bands.py)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Reading Classes",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/reading-summary": {
+      "get": {
+        "description": "How the scan's readings stand against its reading limits (or the ones given): valid, excluded, bands.",
+        "operationId": "get_reading_summary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nominal_wall_in",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nominal Wall In"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minimum_real_value_mm",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Minimum Real Value Mm"
+            }
+          },
+          {
+            "in": "query",
+            "name": "upper_reading_limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Upper Reading Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Reading Summary",
         "tags": [
           "scans"
         ]

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import backend.store as store_package
 from api import errors
 from api.app import create_app
+from backend.domain.assessment import AssessmentInputs
 from backend.domain.scan import ScanGrid
 from backend.wiring import build_backend
 
@@ -136,3 +137,24 @@ def test_the_frontends_readings_fixture_is_what_the_encoder_writes():
 def write_fixture():
     from api import readings
     FIXTURE.write_bytes(readings.encode(fixture_grid()))
+
+
+def test_the_reading_summary_follows_the_scans_limits_or_a_preview(client, scan, backend):
+    from engine.corrosion import bands
+    body = client.get(f'/api/scans/{scan.id}/reading-summary').json()
+    assert body['limits_are_the_scans'] and body['nominal_mm'] is None and body['valid'] == 6
+    assert body['unbanded'] == 6 and all(b['count'] == 0 and b['low_mm'] is None for b in body['bands'])
+
+    backend.scans.set_inputs(scan.id, AssessmentInputs(nominal_wall_in=1.0, minimum_real_value_mm=24.1))
+    body = client.get(f'/api/scans/{scan.id}/reading-summary').json()
+    assert body['limits_are_the_scans'] and body['nominal_mm'] == pytest.approx(25.4)
+    assert body['excluded']['below_min_real'] == 2 and body['valid'] == 4   # 24.0 and 23.9 are under 24.1
+    assert sum(b['count'] for b in body['bands']) == 4 and body['bands'][0]['name'] == bands.BANDS[0].name
+
+    preview = client.get(f'/api/scans/{scan.id}/reading-summary', params={'minimum_real_value_mm': 0}).json()
+    assert not preview['limits_are_the_scans'] and preview['valid'] == 6
+    assert backend.scans.inputs(scan.id).minimum_real_value_mm == 24.1   # a preview saves nothing
+
+    codes = client.get(f'/api/scans/{scan.id}/reading-classes').content
+    assert len(codes) == 6 and codes[0] == bands.BELOW_MIN_REAL and codes[1] >= bands.FIRST_BAND
+    assert client.get(f'/api/scans/{scan.id}/reading-summary', params={'nominal_wall_in': -1}).status_code == 422

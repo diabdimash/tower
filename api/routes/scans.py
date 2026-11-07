@@ -3,12 +3,13 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
 from api import readings as readings_format
 from api.deps import get_backend
 from backend.domain.assessment import AssessmentInputs
+from backend.domain.reading_view import ReadingLimits, ReadingSummary
 from backend.domain.scan import Scan
 from backend.wiring import Backend
 
@@ -46,6 +47,43 @@ def get_readings(scan_id: str, request: Request, backend: Backend = Depends(get_
     if request.headers.get('if-none-match') == tag:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
     return Response(readings_format.encode(grid), media_type=readings_format.MEDIA_TYPE, headers=headers)
+
+
+class PreviewLimits:
+    """
+    Reading limits to try instead of the scan's own: any given replaces the
+    scan's value (minimum_real_value_mm=0 means no minimum). Nothing is saved.
+    """
+
+    def __init__(self, nominal_wall_in: Optional[float] = Query(None, gt=0),
+                 minimum_real_value_mm: Optional[float] = Query(None, ge=0),
+                 upper_reading_limit: Optional[float] = Query(None, gt=0)):
+        self.given = {k: v for k, v in (('nominal_wall_in', nominal_wall_in),
+                                        ('minimum_real_value_mm', minimum_real_value_mm),
+                                        ('upper_reading_limit', upper_reading_limit)) if v is not None}
+
+    def limits(self, backend: Backend, scan_id: str) -> Optional[ReadingLimits]:
+        if not self.given:
+            return None
+        own = ReadingLimits.of(backend.scans.inputs(scan_id))
+        return ReadingLimits(**{**own.model_dump(), **self.given})
+
+
+@router.get('/{scan_id}/reading-summary', response_model=ReadingSummary)
+def get_reading_summary(scan_id: str, preview: PreviewLimits = Depends(),
+                        backend: Backend = Depends(get_backend)) -> ReadingSummary:
+    """How the scan's readings stand against its reading limits (or the ones given): valid, excluded, bands."""
+    return backend.reading_view.summary(scan_id, preview.limits(backend, scan_id))
+
+
+@router.get('/{scan_id}/reading-classes', response_class=Response, responses={
+    200: {'content': {'application/octet-stream': {}},
+          'description': "One byte per reading, row by row: its class code (engine/corrosion/bands.py)"}})
+def get_reading_classes(scan_id: str, preview: PreviewLimits = Depends(),
+                        backend: Backend = Depends(get_backend)) -> Response:
+    """Each reading's class against the scan's reading limits (or the ones given), for colouring the grid."""
+    codes = backend.reading_view.classes(scan_id, preview.limits(backend, scan_id))
+    return Response(codes.tobytes(), media_type='application/octet-stream', headers={'Cache-Control': 'no-store'})
 
 
 @router.get('/{scan_id}/inputs', response_model=Optional[AssessmentInputs])

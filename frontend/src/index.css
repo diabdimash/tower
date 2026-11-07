@@ -23,6 +23,16 @@
   --destructive: oklch(0.58 0.22 27);
   --destructive-foreground: oklch(0.985 0 0);
   --radius: 0.5rem;
+
+  /* Thickness bands (engine/corrosion/bands.py), thinnest first, and excluded readings */
+  --band-0: oklch(0.83 0.11 22);
+  --band-1: oklch(0.86 0.1 50);
+  --band-2: oklch(0.89 0.11 80);
+  --band-3: oklch(0.93 0.12 100);
+  --band-4: oklch(0.92 0.12 125);
+  --band-5: oklch(0.9 0.1 150);
+  --band-6: oklch(0.88 0.08 170);
+  --excluded: oklch(0.9 0.004 286);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -41,6 +51,14 @@
     --accent-foreground: oklch(0.88 0.06 262);
     --destructive: oklch(0.65 0.2 27);
     --destructive-foreground: oklch(0.16 0.004 286);
+    --band-0: oklch(0.42 0.12 22);
+    --band-1: oklch(0.44 0.1 50);
+    --band-2: oklch(0.46 0.09 80);
+    --band-3: oklch(0.47 0.09 100);
+    --band-4: oklch(0.45 0.09 125);
+    --band-5: oklch(0.42 0.08 150);
+    --band-6: oklch(0.4 0.06 170);
+    --excluded: oklch(0.3 0.006 286);
   }
 }
 
@@ -77,5 +95,23 @@
   body {
     @apply bg-background text-foreground font-sans text-[13px] antialiased;
     font-feature-settings: "cv11", "ss01";
+  }
+}
+
+/* Grid cells by reading class code: rc-10..16 the bands, rc-1..3 excluded (negative, above the
+   upper limit, below min real). No reading (0) and unbanded valid readings (9) stay plain. */
+@layer components {
+  .rc-10 { background: var(--band-0); }
+  .rc-11 { background: var(--band-1); }
+  .rc-12 { background: var(--band-2); }
+  .rc-13 { background: var(--band-3); }
+  .rc-14 { background: var(--band-4); }
+  .rc-15 { background: var(--band-5); }
+  .rc-16 { background: var(--band-6); }
+  .rc-1,
+  .rc-2,
+  .rc-3 {
+    color: var(--muted-foreground);
+    background: repeating-linear-gradient(135deg, var(--excluded) 0 3px, transparent 3px 7px);
   }
 }

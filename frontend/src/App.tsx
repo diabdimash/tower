@@ -9,7 +9,7 @@ import { api, data } from "@/api/client";
 import { ScanList } from "@/screens/ScanList";
 
 // The grid screen brings AG Grid (most of the app's code), so it loads when first opened
-const ScanScreen = lazy(() => import("@/screens/ScanScreen").then((m) => ({ default: m.ScanScreen })));
+const ScanScreen = lazy(() => import("@/screens/scan/ScanScreen").then((m) => ({ default: m.ScanScreen })));
 import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
 
