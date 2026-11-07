@@ -76,3 +76,20 @@ def test_every_not_found_in_the_backend_is_mapped():
 def test_the_schema_is_served(client):
     paths = client.get('/api/openapi.json').json()['paths']
     assert {'/api/health', '/api/scans', '/api/scans/{scan_id}', '/api/scans/{scan_id}/inputs'} <= set(paths)
+
+
+def test_a_measurement_file_becomes_a_scan(client, backend):
+    from test_ingest import csv_bytes
+    response = client.post('/api/scans/import', files={'file': ('joint-7.csv', csv_bytes(12, 9), 'text/csv')})
+    assert response.status_code == 201
+    scan = response.json()
+    assert (scan['name'], scan['source_filename'], scan['n_rows'], scan['n_cols']) == ('joint-7.csv', 'joint-7.csv', 12, 9)
+    assert backend.scans.get(scan['id']).fingerprint == scan['fingerprint']
+    assert client.get(f"/api/scans/{scan['id']}/inputs").json() is None
+
+
+def test_an_unreadable_file_is_422_and_adds_nothing(client, backend):
+    response = client.post('/api/scans/import', files={'file': ('notes.txt', b'hello', 'text/plain')})
+    assert response.status_code == 422
+    assert response.json()['error'] == 'UnreadableFile' and 'notes.txt' in response.json()['detail']
+    assert backend.scans.list() == []

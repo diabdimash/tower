@@ -30,6 +30,7 @@ from backend.store.fatigue_presets import FatiguePresetNotFound
 from backend.store.flaw_batches import FlawBatchNotFound
 from backend.store.flaws import FlawNotFound
 from backend.store.histogram_source import HistogramUnavailable
+from backend.store.measurement_files import UnreadableFile
 from backend.store.jobs import JobBusy, JobFinished, JobNotFound
 from backend.store.presets import PresetNotFound
 from backend.store.scans import ScanNotFound
@@ -38,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound)
+REJECTED = (UnreadableFile,)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished)
 
@@ -85,6 +87,8 @@ def install(app: FastAPI) -> None:
         app.add_exception_handler(kind, _not_found)
     for kind in CONFLICTS:
         app.add_exception_handler(kind, _conflict)
+    for kind in REJECTED:
+        app.add_exception_handler(kind, _unusable)
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception):
@@ -99,6 +103,10 @@ def _rejected(problems, detail: str) -> JSONResponse:
 
 async def _not_found(request: Request, error: Exception):
     return JSONResponse(status_code=404, content=body(error))
+
+
+async def _unusable(request: Request, error: Exception):
+    return JSONResponse(status_code=422, content=body(error))
 
 
 async def _conflict(request: Request, error: Exception):

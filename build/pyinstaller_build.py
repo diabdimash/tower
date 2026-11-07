@@ -153,7 +153,7 @@ a = Analysis(
             'backend.domain.flaw', 'backend.domain.fatigue_assessment', 'backend.domain.flaw_batch',
             'backend.domain.fatigue_preset', 'backend.store.flaws', 'backend.store.fatigue_assessments',
             'backend.store.flaw_batches', 'backend.store.fatigue_presets', 'backend.store.histogram_source',
-            'backend.services.fatigue', 'backend.services.v1_fatigue_comparison', 'backend.jobs.assess_fatigue',
+            'backend.services.fatigue', 'backend.services.scan_import', 'backend.store.measurement_files', 'backend.services.v1_fatigue_comparison', 'backend.jobs.assess_fatigue',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',

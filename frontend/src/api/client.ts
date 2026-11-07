@@ -34,3 +34,17 @@ export async function data<T>(
   }
   return value as T;
 }
+
+/** Upload a measurement file as a new scan. The schema types a file as a string; it is sent as form data. */
+export function importScan(file: File): Promise<Scan> {
+  return data(
+    api.POST("/api/scans/import", {
+      body: { file: file as unknown as string },
+      bodySerializer: () => {
+        const form = new FormData();
+        form.append("file", file, file.name);
+        return form;
+      },
+    }),
+  );
+}

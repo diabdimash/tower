@@ -3,7 +3,8 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 
 from api.deps import get_backend
 from backend.domain.assessment import AssessmentInputs
@@ -16,6 +17,15 @@ router = APIRouter(prefix='/scans', tags=['scans'])
 @router.get('', response_model=List[Scan])
 def list_scans(backend: Backend = Depends(get_backend)) -> List[Scan]:
     return backend.scans.list()
+
+
+@router.post('/import', response_model=Scan, status_code=status.HTTP_201_CREATED)
+async def import_scan(file: UploadFile = File(description='A measurement file: .csv, .xlsx or .xls'),
+                      backend: Backend = Depends(get_backend)) -> Scan:
+    """A new scan from a measurement file, named after it and with no inputs yet. Unreadable files are 422."""
+    content = await file.read()
+    # Reading a workbook takes a moment; off the event loop, so other requests carry on
+    return await run_in_threadpool(backend.scan_import.import_file, content, file.filename or 'scan')
 
 
 @router.get('/{scan_id}', response_model=Scan)

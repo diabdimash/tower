@@ -283,6 +283,21 @@
         "title": "AssessmentInputs",
         "type": "object"
       },
+      "Body_import_scan": {
+        "properties": {
+          "file": {
+            "description": "A measurement file: .csv, .xlsx or .xls",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_scan",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "data_root": {
@@ -503,6 +518,68 @@
           }
         },
         "summary": "List Scans",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/import": {
+      "post": {
+        "description": "A new scan from a measurement file, named after it and with no inputs yet. Unreadable files are 422.",
+        "operationId": "import_scan",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_scan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Import Scan",
         "tags": [
           "scans"
         ]
