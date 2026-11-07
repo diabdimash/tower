@@ -61,7 +61,8 @@ export function ScanScreen({ scanId }: { scanId: string }) {
 
   const ready = opened && "scan" in opened ? opened : null;
   const scan = saved ?? ready?.scan ?? null;
-  const { classes, failed: classesFailed } = useReadingClasses(scanId, preview, scan?.fingerprint);
+  // Fetched alongside the readings on open, and again after each save (saved is null until the first)
+  const { classes, failed: classesFailed } = useReadingClasses(scanId, preview, saved?.fingerprint);
 
   useEffect(() => {
     const abort = new AbortController();

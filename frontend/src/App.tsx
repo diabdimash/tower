@@ -2,20 +2,32 @@
 // a status bar saying which engine and data folder this window is working on.
 // Screens: the scan list (/) and one scan's grid (/scans/<id>).
 import { Activity, FolderOpen, Layers, ScanLine } from "lucide-react";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Route, Switch, useLocation } from "wouter";
 
 import { api, data } from "@/api/client";
 import { ScanList } from "@/screens/ScanList";
 
-// The grid screen brings AG Grid (most of the app's code), so it loads when first opened
-const ScanScreen = lazy(() => import("@/screens/scan/ScanScreen").then((m) => ({ default: m.ScanScreen })));
+// The grid screen brings AG Grid (most of the app's code): it loads in its own chunk, fetched once
+// the shell is idle, so opening the first scan doesn't wait for it (~0.3 s on a cold start)
+const loadScanScreen = () => import("@/screens/scan/ScanScreen");
+const ScanScreen = lazy(() => loadScanScreen().then((m) => ({ default: m.ScanScreen })));
 import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
 
 export function App() {
   const health = useApi(() => data(api.GET("/api/health")));
   const [location] = useLocation();
+
+  useEffect(() => {
+    const preload = () => void loadScanScreen();
+    if ("requestIdleCallback" in window) {
+      const id = requestIdleCallback(preload, { timeout: 2000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(preload, 500);
+    return () => clearTimeout(id);
+  }, []);
 
   return (
     <div className="flex h-full flex-col">

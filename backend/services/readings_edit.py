@@ -5,7 +5,9 @@ reading by reading with anything saved since the editor's base version
 (backend/domain/readings_edit.py).
 """
 
-from typing import List, Optional
+import threading
+from collections import defaultdict
+from typing import DefaultDict, List, Optional
 
 import numpy as np
 
@@ -14,7 +16,7 @@ from backend.domain.scan import ReadingsVersion, ScanGrid
 from backend.store.scans import ReadingsMoved, ScanStore
 
 MAX_OTHERS = 10_000    # beyond this the editor reloads the readings rather than patching them
-SAVE_ATTEMPTS = 3      # a save that keeps losing the race to other saves gives up (ReadingsBusy)
+SAVE_ATTEMPTS = 5      # against saves from another process; ones in this process queue (see save)
 
 
 class RejectedEdit(ValueError):
@@ -28,17 +30,27 @@ class ReadingsBusy(Exception):
 class ReadingsEditService:
     def __init__(self, scans: ScanStore):
         self.scans = scans
+        self._locks: DefaultDict[str, threading.Lock] = defaultdict(threading.Lock)
+        self._locks_lock = threading.Lock()
 
     def versions(self, scan_id: str) -> List[ReadingsVersion]:
         return self.scans.versions(scan_id)
 
     def save(self, scan_id: str, edit: ReadingsEdit) -> EditOutcome:
-        for _ in range(SAVE_ATTEMPTS):
-            try:
-                return self._save_once(scan_id, edit)
-            except ReadingsMoved:
-                continue   # another save landed between reading and saving: merge again on top of it
+        # Saves to one scan from this process (the API's threads) take turns, so they merge one on top
+        # of another instead of racing; the store's check on the current version still guards against
+        # another process saving in between, and then the merge is simply done again.
+        with self._lock(scan_id):
+            for _ in range(SAVE_ATTEMPTS):
+                try:
+                    return self._save_once(scan_id, edit)
+                except ReadingsMoved:
+                    continue
         raise ReadingsBusy(f'{scan_id}: other saves kept landing first')
+
+    def _lock(self, scan_id: str) -> threading.Lock:
+        with self._locks_lock:
+            return self._locks[scan_id]
 
     def _save_once(self, scan_id: str, edit: ReadingsEdit) -> EditOutcome:
         scan = self.scans.get(scan_id)

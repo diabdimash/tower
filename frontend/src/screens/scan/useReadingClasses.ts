@@ -6,9 +6,9 @@ export type Classes = { summary: ReadingSummary; codes: Uint8Array };
 
 /**
  * The scan's reading summary and per-reading classes, reloaded whenever the
- * preview limits or the saved readings (their fingerprint) change.
+ * preview limits change or new readings are saved (savedFingerprint: undefined until the first save).
  */
-export function useReadingClasses(scanId: string, preview: PreviewLimits | null, fingerprint: string | undefined) {
+export function useReadingClasses(scanId: string, preview: PreviewLimits | null, savedFingerprint: string | undefined) {
   const [classes, setClasses] = useState<Classes | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -25,7 +25,7 @@ export function useReadingClasses(scanId: string, preview: PreviewLimits | null,
       },
     );
     return () => abort.abort();
-  }, [scanId, preview, fingerprint]);
+  }, [scanId, preview, savedFingerprint]);
 
   return { classes, failed };
 }

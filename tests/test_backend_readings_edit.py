@@ -153,6 +153,27 @@ def test_saves_racing_each_other_all_land(backend, scan):
     assert [v.number for v in backend.scans.versions(scan.id)] == [1, 2, 3, 4, 5]
 
 
+def test_a_save_from_another_process_landing_in_between_is_merged_on_top(tmp_path):
+    backend = build_backend(tmp_path)
+    scan = backend.scans.add('joint.csv', grid())
+    other = build_backend(tmp_path)   # e.g. a second app window: its own process, its own lock
+    real_save = backend.scans.save_readings
+    calls = []
+
+    def save_after_the_other(*args, **kwargs):
+        if not calls:   # the other process's save lands after ours read the readings, before ours is saved
+            save(other, scan.id, scan.fingerprint, (0, 3, 30.0))
+        calls.append(1)
+        return real_save(*args, **kwargs)
+
+    backend.scans.save_readings = save_after_the_other
+    out = save(backend, scan.id, scan.fingerprint, (2, 0, 20.0))
+    assert out.outcome == 'saved' and len(calls) == 2   # refused once, merged again, saved
+    now = backend.scans.grid(scan.id).readings
+    assert now[0, 3] == 30.0 and now[2, 0] == 20.0
+    assert [v.number for v in backend.scans.versions(scan.id)] == [1, 2, 3]
+
+
 # ---------------------------------------------------------------- storage
 def test_scans_saved_before_versions_are_moved_into_place(tmp_path):
     backend = build_backend(tmp_path)

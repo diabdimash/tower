@@ -8,7 +8,7 @@ import { ApiFailure, fetchReadings, saveReadingsEdit, type Readings, type Scan }
 
 import { EditSession, type Change } from "./editSession";
 
-const SAVE_AFTER_MS = 600;
+const SAVE_AFTER_MS = 300; // groups quick runs (Delete, arrow, Delete...); typing a value takes longer
 const RETRY_MS = [1000, 3000, 10000, 30000];
 
 export type SaveStatus =
