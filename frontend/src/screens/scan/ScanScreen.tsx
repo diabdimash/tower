@@ -3,7 +3,7 @@
 // a preview of others), with what the limits exclude. Readings are edited in
 // place and saved as you go, each save a new version (ADR 0008).
 import type { GridApi } from "ag-grid-community";
-import { ArrowLeft, Columns3, Eye, Grid3x3 } from "lucide-react";
+import { ArrowLeft, Calculator, Columns3, Eye, Grid3x3 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
@@ -117,13 +117,13 @@ export function ScanScreen({ scanId }: { scanId: string }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [undo, redo]);
 
-  async function leave() {
+  async function leave(to = "/") {
     if (session && session.conflictCount > 0 &&
         !window.confirm(`${session.conflictCount} edited readings conflict with a save made elsewhere and aren't saved. Leave anyway?`)) {
       return;
     }
     if (!(await editing.flush()) && !window.confirm("Some edits couldn't be saved yet. Leave anyway?")) return;
-    navigate("/");
+    navigate(to);
   }
 
   return (
@@ -158,6 +158,10 @@ export function ScanScreen({ scanId }: { scanId: string }) {
                   onShow={(row, col) => grid.current && focusReading(grid.current, row, col)}
                 />
               )}
+              <Button variant="outline" title="The scan's assessment inputs" onClick={() => void leave(`/scans/${scanId}/assessment`)}>
+                <Calculator />
+                Assessment
+              </Button>
               <ExportMenu
                 scanId={scanId}
                 preview={preview}

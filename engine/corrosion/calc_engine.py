@@ -7,6 +7,7 @@ from math import isfinite
 # NEW:
 from .pipeline_analysis import run_all
 from .pipeline_analysis.constants import PSI_PER_FT_WATER, PSI_PER_FT_MUD_PER_PPG, MM_PER_IN
+from .hydrostatics import bottom_pressures
 
 GridMatrix = List[List[Optional[float]]]
 
@@ -163,9 +164,8 @@ class CalcEngine:
             print(f"DEBUG: Payload is CalcInputs with run_cf_sensitivity = {payload.run_cf_sensitivity}")
             x = payload
         # --- Hydrostatics for KPIs only (do NOT override design collapse). ---
-            bottom_internal = float(x.top_internal_pressure_psi) + (float(x.internal_mud_ppg) * PSI_PER_FT_MUD_PER_PPG * float(x.water_depth_ft))
-            bottom_external = PSI_PER_FT_WATER * float(x.water_depth_ft)
-            differential = bottom_internal - bottom_external
+            bottom = bottom_pressures(x.top_internal_pressure_psi, x.internal_mud_ppg, x.water_depth_ft)
+            bottom_internal, bottom_external, differential = bottom.internal_psi, bottom.external_psi, bottom.differential_psi
         # except Exception:
         #     bottom_internal = bottom_external = differential = 0.0
         

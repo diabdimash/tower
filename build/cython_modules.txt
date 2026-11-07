@@ -13,6 +13,7 @@
 
 engine/corrosion/calc_engine.py
 engine/corrosion/corrosion_rate.py
+engine/corrosion/hydrostatics.py
 engine/corrosion/assessment.py
 engine/corrosion/bands.py
 app/analyses/corrosion_lml.py

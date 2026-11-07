@@ -25,6 +25,7 @@ from backend.services.fatigue import HistoryUnavailable, NoHistogram
 from backend.services.fatigue import NoInputs as NoFlawInputs
 from backend.services.readings_edit import ReadingsBusy, RejectedEdit
 from backend.services.readings_export import ExportNotFound, ExportNotReady, TooWideForExcel
+from backend.services.scan_inputs import NoCorrosionRate, RejectedInputs
 from backend.store.assessments import AssessmentNotFound
 from backend.store.batches import BatchNotFound
 from backend.store.fatigue_assessments import FatigueAssessmentNotFound
@@ -44,7 +45,8 @@ NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, Fl
              ReadingsVersionNotFound, ExportNotFound)
 REJECTED = (UnreadableFile, RejectedEdit)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
-             HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady)
+             HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
+             NoCorrosionRate)
 
 
 class Problem(BaseModel):
@@ -85,6 +87,10 @@ def install(app: FastAPI) -> None:
         name = {404: 'NotFound', 405: 'MethodNotAllowed'}.get(error.status_code, 'HTTPError')
         return JSONResponse(status_code=error.status_code, content={'error': name, 'detail': str(error.detail)},
                             headers=getattr(error, 'headers', None))
+
+    @app.exception_handler(RejectedInputs)
+    async def inputs_rejected(request: Request, error: RejectedInputs):
+        return _rejected(error.problems, str(error))
 
     for kind in NOT_FOUND:
         app.add_exception_handler(kind, _not_found)

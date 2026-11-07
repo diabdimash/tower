@@ -14,7 +14,7 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 import pyarrow as pa
@@ -171,6 +171,32 @@ class ScanStore:
             if conn.execute('UPDATE scans SET inputs_json = ? WHERE id = ?',
                             (inputs.model_dump_json(), scan_id)).rowcount == 0:
                 raise ScanNotFound(scan_id)
+
+    def change_inputs(self, scan_id: str, change: Callable[[Optional[AssessmentInputs], Optional[str]],
+                                                         Tuple[AssessmentInputs, Optional[str]]]
+                      ) -> Tuple[AssessmentInputs, Optional[str]]:
+        """
+        Read the scan's inputs and preset id, and store what change makes of
+        them, under one write lock: a change saved meanwhile by another window
+        or process is never overwritten by one made from an older read.
+        """
+        with self.db.transaction() as conn:
+            row = conn.execute('SELECT inputs_json, inputs_preset_id FROM scans WHERE id = ?', (scan_id,)).fetchone()
+            if row is None:
+                raise ScanNotFound(scan_id)
+            current = AssessmentInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
+            inputs, preset_id = change(current, row['inputs_preset_id'])
+            conn.execute('UPDATE scans SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
+                         (inputs.model_dump_json(), preset_id, scan_id))
+        return inputs, preset_id
+
+    def inputs_preset_id(self, scan_id: str) -> Optional[str]:
+        """The preset the scan's inputs were last filled from, if any."""
+        with self.db.read() as conn:
+            row = conn.execute('SELECT inputs_preset_id FROM scans WHERE id = ?', (scan_id,)).fetchone()
+        if row is None:
+            raise ScanNotFound(scan_id)
+        return row['inputs_preset_id']
 
     def inputs(self, scan_id: str) -> Optional[AssessmentInputs]:
         """The scan's current inputs; None until set."""

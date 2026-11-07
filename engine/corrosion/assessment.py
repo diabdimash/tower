@@ -25,6 +25,13 @@ def circumferential_spacing_mm(inputs: dict, grid: List[List[Any]]) -> float:
 
     v1 batch runs used this; v1 single runs used a fixed 64 readings.
     """
+    if not grid or not grid[0]:
+        return 0.0
+    return circumferential_spacing_for_shape(inputs, len(grid), len(grid[0]))
+
+
+def circumferential_spacing_for_shape(inputs: dict, n_rows: int, n_cols: int) -> float:
+    """circumferential_spacing_mm for a scan of this shape, without its readings."""
     internal_in = float(inputs.get('internal_diameter_in') or 0)
     if internal_in > 0:
         d_in_mm = internal_in * MM_PER_IN
@@ -32,10 +39,8 @@ def circumferential_spacing_mm(inputs: dict, grid: List[List[Any]]) -> float:
         external_in = float(inputs.get('external_diameter_in') or 0)
         nominal_in = float(inputs.get('nominal_wall_in') or 0)
         d_in_mm = max(0.0, (external_in - 2.0 * nominal_in) * MM_PER_IN)
-    if not grid or not grid[0]:
-        return 0.0
-    readings = min(len(grid), len(grid[0]))
-    if d_in_mm <= 0:
+    readings = min(n_rows, n_cols)
+    if readings <= 0 or d_in_mm <= 0:
         return 0.0
     return round(math.pi * d_in_mm / readings, 3)
 

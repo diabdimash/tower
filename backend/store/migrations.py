@@ -275,6 +275,11 @@ MIGRATIONS: Tuple[Migration, ...] = (
         'INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed) '
         'SELECT id, 1, fingerprint, created_at, 0 FROM scans',
     )),
+    Migration(8, 'inputs_preset', (
+        # The preset a scan's inputs were last filled from, so the screen can say
+        # which and what has been changed since; not part of the inputs or their fingerprint
+        'ALTER TABLE scans ADD COLUMN inputs_preset_id TEXT REFERENCES presets(id) ON DELETE SET NULL',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

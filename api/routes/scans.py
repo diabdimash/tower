@@ -14,6 +14,7 @@ from backend.domain.assessment import AssessmentInputs, AssessmentState
 from backend.domain.reading_view import ReadingLimits, ReadingSummary
 from backend.domain.readings_edit import EditOutcome, ReadingsEdit
 from backend.domain.scan import ReadingsVersion, Scan
+from backend.domain.scan_inputs import AutoCorrosionRate, InputsChange, PresetChoice, ScanInputs
 from backend.services.readings_export import ExportStatus, ExportView
 from backend.wiring import Backend
 
@@ -145,6 +146,33 @@ def export_readings(scan_id: str, order: ExportOrder, backend: Backend = Depends
 def get_inputs(scan_id: str, backend: Backend = Depends(get_backend)) -> Optional[AssessmentInputs]:
     """The scan's current inputs; null until set."""
     return backend.scans.inputs(scan_id)
+
+
+@router.get('/{scan_id}/input-sheet', response_model=ScanInputs)
+def get_input_sheet(scan_id: str, backend: Backend = Depends(get_backend)) -> ScanInputs:
+    """The scan's inputs as the inputs screen shows them (the defaults until set), with their preset and derived values."""
+    return backend.scan_inputs.get(scan_id)
+
+
+@router.patch('/{scan_id}/inputs', response_model=ScanInputs)
+def change_inputs(scan_id: str, change: InputsChange, backend: Backend = Depends(get_backend)) -> ScanInputs:
+    """
+    Save some inputs' new values over the inputs as they are saved now. A value
+    that can't be used is rejected (422, each problem at its input) and nothing is saved.
+    """
+    return backend.scan_inputs.change(scan_id, change)
+
+
+@router.post('/{scan_id}/inputs/preset', response_model=ScanInputs)
+def apply_preset(scan_id: str, choice: PresetChoice, backend: Backend = Depends(get_backend)) -> ScanInputs:
+    """Fill the inputs the preset holds; the others stay as they are."""
+    return backend.scan_inputs.apply_preset(scan_id, choice.preset_id)
+
+
+@router.get('/{scan_id}/auto-corrosion-rate', response_model=AutoCorrosionRate)
+def get_auto_corrosion_rate(scan_id: str, backend: Backend = Depends(get_backend)) -> AutoCorrosionRate:
+    """The corrosion rate the scan's thinnest valid reading implies with its saved inputs; not saved. 409 when there is none."""
+    return backend.scan_inputs.auto_corrosion_rate(scan_id)
 
 
 @router.put('/{scan_id}/inputs', response_model=AssessmentInputs)

@@ -138,7 +138,7 @@ a = Analysis(
 
             # HTTP API over the application layer (ADR 0005)
             'api', 'api.app', 'api.deps', 'api.errors', 'api.static', 'api.readings', 'api.routes', 'api.routes.system', 'api.routes.scans',
-            'api.background', 'api.routes.assessments', 'api.routes.exports',
+            'api.background', 'api.routes.assessments', 'api.routes.exports', 'api.routes.presets',
 
             # Application layer (ADR 0007)
             'backend', 'backend.wiring', 'backend.domain', 'backend.domain.scan',
@@ -156,11 +156,12 @@ a = Analysis(
             'backend.store.flaw_batches', 'backend.store.fatigue_presets', 'backend.store.histogram_source',
             'backend.services.fatigue', 'backend.services.scan_import', 'backend.store.measurement_files', 'backend.services.reading_view', 'backend.domain.reading_view', 'backend.services.v1_fatigue_comparison', 'backend.jobs.assess_fatigue',
             'backend.domain.readings_edit', 'backend.services.readings_edit', 'backend.services.readings_export',
+            'backend.domain.scan_inputs', 'backend.services.scan_inputs',
             'backend.jobs.export_readings', 'xlsxwriter',
 
             # Corrosion - core services (may be Cython .pyd)
             'app.services', 'engine.corrosion.calc_engine',
-            'engine.corrosion.corrosion_rate', 'app.services.corrosion_rate_service',
+            'engine.corrosion.corrosion_rate', 'engine.corrosion.hydrostatics', 'app.services.corrosion_rate_service',
             'app.services.core', 'app.services.core.analysis_service',
             'app.services.core.session_service', 'app.services.core.input_service',
             'app.services.core.analysis_registry',

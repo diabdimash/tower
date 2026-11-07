@@ -341,6 +341,55 @@
         "title": "AssessmentState",
         "type": "object"
       },
+      "AutoCorrosionRate": {
+        "description": "The corrosion rate a scan's thinnest valid reading implies, and how it was worked out.",
+        "properties": {
+          "calculated_mm_per_yr": {
+            "title": "Calculated Mm Per Yr",
+            "type": "number"
+          },
+          "floor_mm_per_yr": {
+            "title": "Floor Mm Per Yr",
+            "type": "number"
+          },
+          "floored": {
+            "title": "Floored",
+            "type": "boolean"
+          },
+          "nominal_wall_mm": {
+            "title": "Nominal Wall Mm",
+            "type": "number"
+          },
+          "rate_mm_per_yr": {
+            "title": "Rate Mm Per Yr",
+            "type": "number"
+          },
+          "thinnest_reading_mm": {
+            "title": "Thinnest Reading Mm",
+            "type": "number"
+          },
+          "valid_readings": {
+            "title": "Valid Readings",
+            "type": "integer"
+          },
+          "years_service": {
+            "title": "Years Service",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rate_mm_per_yr",
+          "calculated_mm_per_yr",
+          "thinnest_reading_mm",
+          "nominal_wall_mm",
+          "years_service",
+          "floor_mm_per_yr",
+          "floored",
+          "valid_readings"
+        ],
+        "title": "AutoCorrosionRate",
+        "type": "object"
+      },
       "BandCount": {
         "properties": {
           "code": {
@@ -473,6 +522,45 @@
           "value"
         ],
         "title": "CellValue",
+        "type": "object"
+      },
+      "DerivedInputs": {
+        "description": "Worked out from the inputs and the scan by the same engine code an assessment uses; never typed in.",
+        "properties": {
+          "bottom_external_pressure_psi": {
+            "title": "Bottom External Pressure Psi",
+            "type": "number"
+          },
+          "bottom_internal_pressure_psi": {
+            "title": "Bottom Internal Pressure Psi",
+            "type": "number"
+          },
+          "c_mm": {
+            "title": "C Mm",
+            "type": "number"
+          },
+          "corrosion_rate_floor_mm_per_yr": {
+            "title": "Corrosion Rate Floor Mm Per Yr",
+            "type": "number"
+          },
+          "differential_pressure_psi": {
+            "title": "Differential Pressure Psi",
+            "type": "number"
+          },
+          "nominal_wall_mm": {
+            "title": "Nominal Wall Mm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "c_mm",
+          "nominal_wall_mm",
+          "corrosion_rate_floor_mm_per_yr",
+          "bottom_internal_pressure_psi",
+          "bottom_external_pressure_psi",
+          "differential_pressure_psi"
+        ],
+        "title": "DerivedInputs",
         "type": "object"
       },
       "EditConflict": {
@@ -730,6 +818,140 @@
           "data_root"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "InputsChange": {
+        "additionalProperties": false,
+        "description": "Some inputs' new values; the others stay as they are now, including ones changed elsewhere meanwhile.",
+        "properties": {
+          "values": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "InputsChange",
+        "type": "object"
+      },
+      "Preset": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "joint_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joint Type"
+          },
+          "manufacturer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manufacturer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pipe_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipe Type"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "inputs",
+          "created_at"
+        ],
+        "title": "Preset",
+        "type": "object"
+      },
+      "PresetChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset_id"
+        ],
+        "title": "PresetChoice",
+        "type": "object"
+      },
+      "PresetName": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PresetName",
         "type": "object"
       },
       "Problem": {
@@ -1032,6 +1254,59 @@
         ],
         "title": "Scan",
         "type": "object"
+      },
+      "ScanInputs": {
+        "properties": {
+          "changed_from_preset": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed From Preset",
+            "type": "array"
+          },
+          "derived": {
+            "$ref": "#/components/schemas/DerivedInputs"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/AssessmentInputs"
+          },
+          "is_set": {
+            "title": "Is Set",
+            "type": "boolean"
+          },
+          "pipe_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pipe Types",
+            "type": "array"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresetName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_id",
+          "inputs",
+          "is_set",
+          "preset",
+          "changed_from_preset",
+          "derived",
+          "pipe_types"
+        ],
+        "title": "ScanInputs",
+        "type": "object"
       }
     }
   },
@@ -1266,6 +1541,61 @@
         "summary": "Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/presets": {
+      "get": {
+        "operationId": "list_presets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Preset"
+                  },
+                  "title": "Response List Presets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Presets",
+        "tags": [
+          "presets"
         ]
       }
     },
@@ -1515,6 +1845,69 @@
         ]
       }
     },
+    "/api/scans/{scan_id}/auto-corrosion-rate": {
+      "get": {
+        "description": "The corrosion rate the scan's thinnest valid reading implies with its saved inputs; not saved. 409 when there is none.",
+        "operationId": "get_auto_corrosion_rate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCorrosionRate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Auto Corrosion Rate",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
     "/api/scans/{scan_id}/exports": {
       "post": {
         "description": "Start writing the readings as an Excel workbook in the background; follow it at /api/exports/{job_id}.",
@@ -1583,6 +1976,69 @@
           }
         },
         "summary": "Export Readings",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/input-sheet": {
+      "get": {
+        "description": "The scan's inputs as the inputs screen shows them (the defaults until set), with their preset and derived values.",
+        "operationId": "get_input_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanInputs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Input Sheet",
         "tags": [
           "scans"
         ]
@@ -1658,6 +2114,77 @@
           "scans"
         ]
       },
+      "patch": {
+        "description": "Save some inputs' new values over the inputs as they are saved now. A value\nthat can't be used is rejected (422, each problem at its input) and nothing is saved.",
+        "operationId": "change_inputs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InputsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanInputs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Change Inputs",
+        "tags": [
+          "scans"
+        ]
+      },
       "put": {
         "description": "Replace the scan's current inputs; unknown or invalid values are rejected (422).",
         "operationId": "set_inputs",
@@ -1725,6 +2252,79 @@
           }
         },
         "summary": "Set Inputs",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/inputs/preset": {
+      "post": {
+        "description": "Fill the inputs the preset holds; the others stay as they are.",
+        "operationId": "apply_preset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanInputs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Apply Preset",
         "tags": [
           "scans"
         ]

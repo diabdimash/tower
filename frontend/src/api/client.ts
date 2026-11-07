@@ -137,3 +137,50 @@ export function fetchExport(jobId: string) {
 export function exportFileUrl(jobId: string): string {
   return `/api/exports/${encodeURIComponent(jobId)}/file`;
 }
+
+export type ScanInputs = Schemas["ScanInputs"];
+export type DerivedInputs = Schemas["DerivedInputs"];
+export type InputsChange = Schemas["InputsChange"];
+export type Preset = Schemas["Preset"];
+export type AutoCorrosionRate = Schemas["AutoCorrosionRate"];
+
+/** A scan's inputs as the inputs screen shows them: the defaults until set, its preset, derived values. */
+export function fetchInputSheet(scanId: string) {
+  return data(api.GET("/api/scans/{scan_id}/input-sheet", { params: { path: { scan_id: scanId } } }));
+}
+
+/** Save some inputs' new values; a 422's problems say which were refused and why (nothing is saved then). */
+export function changeInputs(scanId: string, change: InputsChange, keepalive = false) {
+  return data(
+    api.PATCH("/api/scans/{scan_id}/inputs", {
+      params: { path: { scan_id: scanId } },
+      body: change,
+      ...(keepalive ? { keepalive: true } : {}),
+    }),
+  );
+}
+
+export function applyPreset(scanId: string, presetId: string) {
+  return data(
+    api.POST("/api/scans/{scan_id}/inputs/preset", { params: { path: { scan_id: scanId } }, body: { preset_id: presetId } }),
+  );
+}
+
+export function fetchPresets() {
+  return data(api.GET("/api/presets"));
+}
+
+/** The rate the scan's thinnest valid reading implies with its saved inputs; a 409 says why there is none. */
+export function fetchAutoCorrosionRate(scanId: string) {
+  return data(api.GET("/api/scans/{scan_id}/auto-corrosion-rate", { params: { path: { scan_id: scanId } } }));
+}
+
+/** A 422's problems by the input they are about (the last name in each location). */
+export function problemsByInput(failure: ApiFailure): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const problem of failure.body.problems ?? []) {
+    const key = [...problem.loc].reverse().find((part) => typeof part === "string");
+    if (typeof key === "string" && !(key in found)) found[key] = problem.msg;
+  }
+  return found;
+}

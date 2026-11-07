@@ -1,6 +1,6 @@
 // The app shell: navigation on the left, the current screen on the right, and
 // a status bar saying which engine and data folder this window is working on.
-// Screens: the scan list (/) and one scan's grid (/scans/<id>).
+// Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment).
 import { Activity, FolderOpen, Layers, ScanLine } from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Route, Switch, useLocation } from "wouter";
@@ -12,6 +12,9 @@ import { ScanList } from "@/screens/ScanList";
 // the shell is idle, so opening the first scan doesn't wait for it (~0.3 s on a cold start)
 const loadScanScreen = () => import("@/screens/scan/ScanScreen");
 const ScanScreen = lazy(() => loadScanScreen().then((m) => ({ default: m.ScanScreen })));
+const AssessmentScreen = lazy(() =>
+  import("@/screens/assessment/AssessmentScreen").then((m) => ({ default: m.AssessmentScreen })),
+);
 import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
 
@@ -46,6 +49,13 @@ export function App() {
         <main className="min-w-0 flex-1 overflow-auto">
           <Switch>
             <Route path="/" component={ScanList} />
+            <Route path="/scans/:id/assessment">
+              {(params) => (
+                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                  <AssessmentScreen key={params.id} scanId={params.id} />
+                </Suspense>
+              )}
+            </Route>
             <Route path="/scans/:id">
               {(params) => (
                 <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>

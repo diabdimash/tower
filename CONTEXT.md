@@ -93,8 +93,12 @@ Assessing every scan in a batch, each with its own inputs. A batch run is a sing
 _Avoid_: bulk run, parallel run
 
 **Preset**:
-Named values for some of the inputs — typically one riser model's pipe and load figures — applied over a scan's inputs.
+Named values for some of the inputs — typically one riser model's pipe and load figures — applied over a scan's inputs. A scan's inputs keep which preset they were last filled from, and which of its values have been changed since.
 _Avoid_: template, config
+
+**Auto corrosion rate**:
+The corrosion rate a scan's readings imply: the nominal wall thickness less the thinnest valid reading, over the years in service, never below the pipe type's floor rate. Worked out on request and used only when the engineer takes it.
+_Avoid_: calculated rate, measured rate
 
 **Fatigue preset**:
 Named values for some of a flaw's inputs — typically a riser's pipe, material and environment — applied over a flaw's inputs. Separate from corrosion presets, whose inputs differ.
