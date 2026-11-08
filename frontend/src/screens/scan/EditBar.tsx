@@ -68,7 +68,7 @@ function Saved({ scanId, status, onRetry }: { scanId: string; status: SaveStatus
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80">
+      <PopoverContent className="w-96">
         {(status.state === "retrying" || status.state === "refused") && (
           <div className="mb-3 rounded-md bg-destructive/10 p-2 text-destructive">
             <p>
@@ -93,7 +93,11 @@ function Saved({ scanId, status, onRetry }: { scanId: string; status: SaveStatus
                 <span className="w-8 font-medium">v{v.number}</span>
                 <span className="whitespace-nowrap text-muted-foreground">{when.format(new Date(v.saved_at))}</span>
                 <span className="ml-auto whitespace-nowrap text-muted-foreground">
-                  {v.number === 1 ? "as imported" : plural(v.changed, "reading")}
+                  {v.number === 1
+                    ? "as imported"
+                    : v.compression
+                      ? `compressed ${v.compression.from_cols} → ${v.compression.to_cols}`
+                      : plural(v.changed, "reading")}
                 </span>
                 {i === 0 && <span className="rounded bg-accent px-1 text-xs text-accent-foreground">current</span>}
               </li>

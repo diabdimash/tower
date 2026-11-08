@@ -306,6 +306,11 @@ MIGRATIONS: Tuple[Migration, ...] = (
         )
         """,
     )),
+    Migration(12, 'compressed_versions', (
+        # A readings version made by compress (M6 slice 8) says so: the pipe type and the
+        # readings round the pipe before and after. NULL for a version saved by editing.
+        'ALTER TABLE readings_versions ADD COLUMN compression_json TEXT',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

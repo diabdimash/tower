@@ -5,7 +5,7 @@
 // an assessment window's detail, it outlines that window's rows and selects
 // its thinnest reading.
 import type { GridApi } from "ag-grid-community";
-import { ArrowLeft, Calculator, Columns3, Eye, Grid3x3 } from "lucide-react";
+import { ArrowLeft, Calculator, Columns3, Eye, Grid3x3, MoreHorizontal, Shrink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -21,6 +21,7 @@ import {
   type Scan,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
 import { guardLeaving, leaveTo } from "@/lib/leaving";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -45,6 +46,7 @@ import {
 import { useEditing } from "./useEditing";
 import { WindowBar, type FoundWindow } from "./WindowBar";
 import { BatchStrip } from "../batches/BatchStrip";
+import { CompressDialog } from "../compress/CompressDialog";
 import { formatWindow, parseWindow } from "../assessment/windows";
 import { useReadingClasses } from "./useReadingClasses";
 
@@ -62,6 +64,9 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   const [density, setDensity] = useState<Density>("normal");
   const [focused, setFocused] = useState<FocusedCell>(null);
   const [saved, setSaved] = useState<Scan | null>(null); // the scan as last saved, once edited
+  const [opens, setOpens] = useState(0);   // bumped to open the scan again (after compress)
+  const [advanced, setAdvanced] = useState(false);
+  const [compressing, setCompressing] = useState<{ base: string } | null>(null);
   const [states, setStates] = useState<AssessmentState[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const grid = useRef<GridApi | null>(null);
@@ -85,7 +90,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   const ready = opened && "scan" in opened ? opened : null;
   const scan = saved ?? ready?.scan ?? null;
   // Fetched alongside the readings on open, and again after each save (saved is null until the first)
-  const { classes, failed: classesFailed } = useReadingClasses(scanId, preview, saved?.fingerprint);
+  const { classes, failed: classesFailed } = useReadingClasses(scanId, preview, saved?.fingerprint, opens);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -101,7 +106,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
       },
     );
     return () => abort.abort();
-  }, [scanId]);
+  }, [scanId, opens]);
 
   // Whether the assessments still describe the readings, checked again after every save
   useEffect(() => {
@@ -200,6 +205,34 @@ export function ScanScreen({ scanId }: { scanId: string }) {
                 preview={preview}
                 beforeExport={async () => ((await editing.flush()) && session ? session.base : null)}
               />
+              <Popover open={advanced} onOpenChange={setAdvanced}>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="icon" title="Advanced">
+                    <MoreHorizontal />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-72 p-1">
+                  <button
+                    type="button"
+                    className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted [&_svg]:mt-0.5 [&_svg]:size-4"
+                    onClick={async () => {
+                      setAdvanced(false);
+                      // What's typed is saved first, so the version compressed is the one on screen
+                      if (!(await editing.flush()) || !session) {
+                        say("Your edits couldn't be saved first, so nothing was compressed");
+                        return;
+                      }
+                      setCompressing({ base: session.base });
+                    }}
+                  >
+                    <Shrink />
+                    <span>
+                      <span className="block">Compress readings…</span>
+                      <span className="block text-xs text-muted-foreground">To the pipe type's standard count round the pipe, as v1</span>
+                    </span>
+                  </button>
+                </PopoverContent>
+              </Popover>
             </div>
           </>
         ) : (
@@ -207,6 +240,18 @@ export function ScanScreen({ scanId }: { scanId: string }) {
         )}
       </header>
       {walk && <BatchStrip scanId={scanId} walk={walk} kind="readings" onGo={(path) => leave(path)} />}
+      {compressing && (
+        <CompressDialog
+          scanIds={[scanId]}
+          bases={{ [scanId]: compressing.base }}
+          onClose={() => setCompressing(null)}
+          onDone={(n) => {
+            if (!n) return;
+            setSaved(null);   // the compressed readings are opened afresh, with their own shape
+            setOpens((k) => k + 1);
+          }}
+        />
+      )}
 
       {ready && classes && (
         <>

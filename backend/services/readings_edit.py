@@ -27,6 +27,14 @@ class ReadingsBusy(Exception):
     """Other saves kept landing first; try again."""
 
 
+class ReadingsReshaped(Exception):
+    """
+    The readings were compressed since the version the edit was made on, so
+    they have another number of readings round the pipe: the edit is refused,
+    never merged (no reading of the old shape is one of the new).
+    """
+
+
 class ReadingsEditService:
     def __init__(self, scans: ScanStore):
         self.scans = scans
@@ -57,9 +65,13 @@ class ReadingsEditService:
         rows = np.fromiter((c.row for c in edit.cells), dtype=np.int64, count=len(edit.cells))
         cols = np.fromiter((c.col for c in edit.cells), dtype=np.int64, count=len(edit.cells))
         yours = np.array([np.nan if c.value is None else c.value for c in edit.cells], dtype=np.float64)
+        base = self.scans.grid(scan_id, edit.base)
+        if base.shape != (scan.n_rows, scan.n_cols):
+            raise ReadingsReshaped(f'the readings were compressed to {scan.n_cols} round the pipe since these edits '
+                                   f'were made on {base.shape[1]}; they were not saved. Open the scan again to edit '
+                                   'the compressed readings')
         _check_cells(rows, cols, scan.n_rows, scan.n_cols)
 
-        base = self.scans.grid(scan_id, edit.base)
         current = base if edit.base == scan.fingerprint else self.scans.grid(scan_id)
         was, now = base.readings[rows, cols], current.readings[rows, cols]
         untouched = _same(now, was)            # nobody else changed it

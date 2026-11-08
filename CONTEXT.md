@@ -105,7 +105,7 @@ A named, ordered set of flaws assessed together for fatigue, each with its own i
 _Avoid_: fatigue batch session
 
 **Compress**:
-Resampling a scan's readings around the pipe to the standard count for its pipe type (main tube 64, choke/kill 45, booster 45), each new reading the thinnest of its group of neighbours. It changes the readings and so c and the answers; it is saved as a new readings version, the original kept.
+Resampling a scan's readings around the pipe to the standard count for its pipe type (main tube 64, choke/kill 45, booster 45), each new reading the thinnest of its group of neighbours. It changes the readings and so c and the answers; it is saved as a new readings version, the original kept. The pipe type is read from the number of readings round the pipe; a scan already at a standard count is never compressed again.
 _Avoid_: drop columns, reduce grid
 
 **Batch run**:

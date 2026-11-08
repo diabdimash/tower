@@ -16,6 +16,7 @@ engine/corrosion/corrosion_rate.py
 engine/corrosion/hydrostatics.py
 engine/corrosion/assessment.py
 engine/corrosion/bands.py
+engine/corrosion/grid_compression.py
 app/analyses/corrosion_lml.py
 
 # ===========================================================================

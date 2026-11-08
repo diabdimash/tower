@@ -848,6 +848,16 @@
             "title": "Checks",
             "type": "array"
           },
+          "compressed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Compression"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "failure": {
             "anyOf": [
               {
@@ -1629,6 +1639,187 @@
           "ran"
         ],
         "title": "CheckCell",
+        "type": "object"
+      },
+      "CompressFailure": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "error"
+        ],
+        "title": "CompressFailure",
+        "type": "object"
+      },
+      "CompressOrder": {
+        "additionalProperties": false,
+        "description": "Compress these scans. bases: the readings version each was shown as (the grid's), else its current one.",
+        "properties": {
+          "bases": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Bases",
+            "type": "object"
+          },
+          "scan_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Scan Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scan_ids"
+        ],
+        "title": "CompressOrder",
+        "type": "object"
+      },
+      "CompressPlan": {
+        "description": "What compress would do to one scan: a Compression, or why it can't.",
+        "properties": {
+          "compression": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Compression"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "version"
+        ],
+        "title": "CompressPlan",
+        "type": "object"
+      },
+      "CompressRun": {
+        "description": "A compress job: how many of its scans are compressed, and why any weren't.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/CompressFailure"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "refused": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CompressPlan"
+            },
+            "title": "Refused",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "working",
+              "finished"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "state",
+          "total",
+          "done",
+          "failures"
+        ],
+        "title": "CompressRun",
+        "type": "object"
+      },
+      "Compression": {
+        "description": "What compress did to make a readings version: v1's resampling round the pipe for a pipe type.",
+        "properties": {
+          "from_cols": {
+            "title": "From Cols",
+            "type": "integer"
+          },
+          "pipe_type": {
+            "title": "Pipe Type",
+            "type": "string"
+          },
+          "to_cols": {
+            "title": "To Cols",
+            "type": "integer"
+          },
+          "unread_cols": {
+            "default": 0,
+            "title": "Unread Cols",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pipe_type",
+          "from_cols",
+          "to_cols"
+        ],
+        "title": "Compression",
         "type": "object"
       },
       "DerivedInputs": {
@@ -2589,6 +2780,16 @@
           "changed": {
             "title": "Changed",
             "type": "integer"
+          },
+          "compression": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Compression"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fingerprint": {
             "title": "Fingerprint",
@@ -4890,6 +5091,196 @@
         "summary": "Remove Scans",
         "tags": [
           "batches"
+        ]
+      }
+    },
+    "/api/compress": {
+      "post": {
+        "description": "Compress the scans that can be, in the background; those that can't are listed. Follow it at /compress/{job_id}.",
+        "operationId": "start_compress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompressOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompressRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Start Compress",
+        "tags": [
+          "compress"
+        ]
+      }
+    },
+    "/api/compress/preview": {
+      "post": {
+        "description": "What compress would do to each scan, or why it can't; nothing is written.",
+        "operationId": "preview_compress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompressPlan"
+                  },
+                  "title": "Response Preview Compress",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Preview Compress",
+        "tags": [
+          "compress"
+        ]
+      }
+    },
+    "/api/compress/{job_id}": {
+      "get": {
+        "operationId": "get_compress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompressRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Compress",
+        "tags": [
+          "compress"
         ]
       }
     },

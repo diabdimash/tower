@@ -153,6 +153,25 @@ export function startExport(scanId: string, order: ExportOrder) {
   return data(api.POST("/api/scans/{scan_id}/exports", { params: { path: { scan_id: scanId } }, body: order }));
 }
 
+export type Compression = Schemas["Compression"];
+export type CompressPlan = Schemas["CompressPlan"];
+export type CompressRun = Schemas["CompressRun"];
+export type CompressOrder = Schemas["CompressOrder"];
+
+/** What compress would do to each scan, or why it can't; nothing is written. */
+export function previewCompress(scanIds: string[]) {
+  return data(api.POST("/api/compress/preview", { body: { scan_ids: scanIds } }));
+}
+
+/** Compress the scans that can be, in the background; follow it with fetchCompress. */
+export function startCompress(order: CompressOrder) {
+  return data(api.POST("/api/compress", { body: order }));
+}
+
+export function fetchCompress(jobId: string) {
+  return data(api.GET("/api/compress/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
 /** Start writing a batch as v1's Excel workbook in the background; follow it with fetchExport. */
 export function startBatchExport(batchId: string) {
   return data(api.POST("/api/batches/{batch_id}/exports", { params: { path: { batch_id: batchId } } }));

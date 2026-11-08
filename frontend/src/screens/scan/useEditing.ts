@@ -63,7 +63,8 @@ export function useEditing(scanId: string, readings: Readings | null, scan: Scan
       const status = error instanceof ApiFailure ? error.status : 0;
       const why = error instanceof ApiFailure ? error.body.detail : "the app's server didn't answer";
       // A refusal (bad request, unknown version) won't change by retrying; a busy or unreachable server might
-      const retrying = !(status >= 400 && status < 500 && status !== 409);
+      const reshaped = error instanceof ApiFailure && error.body.error === "ReadingsReshaped";   // compressed since: never saveable
+      const retrying = !reshaped && !(status >= 400 && status < 500 && status !== 409);
       setProblem({ why, retrying });
       if (retrying) {
         const wait = RETRY_MS[Math.min(failures.current, RETRY_MS.length - 1)];

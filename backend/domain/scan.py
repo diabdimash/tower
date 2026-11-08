@@ -30,6 +30,16 @@ class Scan(BaseModel):
     batch_id: Optional[str] = None   # the batch it is in; a scan is in at most one
 
 
+class Compression(BaseModel):
+    """What compress did to make a readings version: v1's resampling round the pipe for a pipe type."""
+    model_config = ConfigDict(frozen=True)
+
+    pipe_type: str         # as the inputs name it: 'Main Tube', 'Choke/Kill Line', 'Booster Line'
+    from_cols: int         # readings round the pipe before
+    to_cols: int           # and after
+    unread_cols: int = 0   # readings round the pipe past the pipe type's standard count, not read (as v1)
+
+
 class ReadingsVersion(BaseModel):
     """One saved version of a scan's readings: 1 is as imported, each save adds the next."""
     model_config = ConfigDict(frozen=True)
@@ -37,7 +47,8 @@ class ReadingsVersion(BaseModel):
     number: int
     fingerprint: str
     saved_at: datetime
-    changed: int           # readings that differ from the version before
+    changed: int           # readings that differ from the version before (all of them, when compressed)
+    compression: Optional[Compression] = None   # made by compress, not by editing
 
 
 @dataclass(frozen=True, eq=False)

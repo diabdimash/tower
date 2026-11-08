@@ -21,7 +21,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from backend.domain.assessment import AssessmentInputs
-from backend.domain.scan import ReadingsVersion, Scan, ScanGrid
+from backend.domain.scan import Compression, ReadingsVersion, Scan, ScanGrid
 from backend.store.database import Database
 
 READING_COLUMN = 'reading'                     # row by row, NaN for no reading
@@ -109,37 +109,53 @@ class ScanStore:
                 raise ReadingsVersionNotFound(f'{scan_id} has no saved readings {fingerprint}')
         return _read_grid(self._path(scan_id, fingerprint or scan.fingerprint))
 
-    def save_readings(self, scan_id: str, grid: ScanGrid, replacing: str, changed: int) -> Scan:
+    def save_readings(self, scan_id: str, grid: ScanGrid, replacing: str, changed: int,
+                      compression: Optional[Compression] = None) -> Scan:
         """
         Save new readings as the scan's next version, provided its current
         readings are still `replacing` (a fingerprint); ReadingsMoved if not.
+        Only compress changes the readings round the pipe (`compression` says how).
         """
         scan = self.get(scan_id)
-        if grid.shape != (scan.n_rows, scan.n_cols):
-            raise ValueError(f'readings are {grid.shape}, the scan is {(scan.n_rows, scan.n_cols)}')
+        expected = (scan.n_rows, compression.to_cols if compression else scan.n_cols)
+        if grid.shape != expected:
+            raise ValueError(f'readings are {grid.shape}, the scan is {(scan.n_rows, scan.n_cols)}'
+                             + (f', compressed to {expected[1]} round the pipe' if compression else ''))
         path = self._path(scan_id, grid.fingerprint)
         if not path.exists():   # written first: a crash leaves an unlisted file, never a listed one missing
             _write_grid(path, grid)
         saved_at = datetime.now(timezone.utc).isoformat()
         with self.db.transaction() as conn:
-            moved = conn.execute('UPDATE scans SET fingerprint = ?, version = version + 1 '
-                                 'WHERE id = ? AND fingerprint = ?', (grid.fingerprint, scan_id, replacing))
+            moved = conn.execute('UPDATE scans SET fingerprint = ?, version = version + 1, n_cols = ? '
+                                 'WHERE id = ? AND fingerprint = ?',
+                                 (grid.fingerprint, grid.shape[1], scan_id, replacing))
             if moved.rowcount == 0:
                 if conn.execute('SELECT 1 FROM scans WHERE id = ?', (scan_id,)).fetchone() is None:
                     raise ScanNotFound(scan_id)
                 raise ReadingsMoved(scan_id)
             number = conn.execute('SELECT version FROM scans WHERE id = ?', (scan_id,)).fetchone()[0]
-            conn.execute('INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed) '
-                         'VALUES (?, ?, ?, ?, ?)', (scan_id, number, grid.fingerprint, saved_at, changed))
+            conn.execute('INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed, '
+                         'compression_json) VALUES (?, ?, ?, ?, ?, ?)',
+                         (scan_id, number, grid.fingerprint, saved_at, changed,
+                          compression.model_dump_json() if compression else None))
         return self.get(scan_id)
 
     def versions(self, scan_id: str) -> List[ReadingsVersion]:
         """Every saved version, oldest first."""
         self.get(scan_id)
         with self.db.read() as conn:
-            rows = conn.execute('SELECT number, fingerprint, saved_at, changed FROM readings_versions '
-                                'WHERE scan_id = ? ORDER BY number', (scan_id,)).fetchall()
-        return [ReadingsVersion(**dict(r)) for r in rows]
+            rows = conn.execute('SELECT number, fingerprint, saved_at, changed, compression_json '
+                                'FROM readings_versions WHERE scan_id = ? ORDER BY number', (scan_id,)).fetchall()
+        return [_version(r) for r in rows]
+
+    def compressions(self, scan_ids: Optional[Sequence[str]] = None) -> Dict[str, Compression]:
+        """Each scan's newest compress (a scan never compressed is left out)."""
+        with self.db.read() as conn:
+            rows = conn.execute(
+                'SELECT v.scan_id, v.compression_json FROM readings_versions v JOIN scans s ON s.id = v.scan_id '
+                'WHERE v.compression_json IS NOT NULL AND v.number <= s.version ORDER BY v.number').fetchall()
+        wanted = set(scan_ids) if scan_ids is not None else None
+        return {r[0]: Compression.model_validate_json(r[1]) for r in rows if wanted is None or r[0] in wanted}
 
     def version_numbers(self, scan_id: str) -> Dict[str, int]:
         """Fingerprint -> the first version that had those readings."""
@@ -263,6 +279,12 @@ class ScanStore:
 
 # A scan with the batch it is in (at most one: the index on batch_scans.scan_id is unique)
 _SELECT = 'SELECT s.*, b.batch_id FROM scans s LEFT JOIN batch_scans b ON b.scan_id = s.id'
+
+
+def _version(row) -> ReadingsVersion:
+    found = dict(row)
+    compression = found.pop('compression_json')
+    return ReadingsVersion(**found, compression=Compression.model_validate_json(compression) if compression else None)
 
 
 def _write_grid(path: Path, grid: ScanGrid) -> None:

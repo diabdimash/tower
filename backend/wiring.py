@@ -21,6 +21,7 @@ from backend.services.fatigue import FatigueService
 from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
 from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
+from backend.services.compress import CompressService
 from backend.services.export_jobs import ExportJobs
 from backend.services.readings_export import EXPORT_JOB, ReadingsExportService
 from backend.services.scan_import import ScanImportService
@@ -98,6 +99,7 @@ class Backend:
     exports: ExportJobs = field(init=False)   # every export written by a job: its state and its file
     readings_export: ReadingsExportService = field(init=False)
     batch_export: BatchExportService = field(init=False)
+    compress: CompressService = field(init=False)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
@@ -126,6 +128,7 @@ class Backend:
         object.__setattr__(self, 'exports', ExportJobs(self.jobs, self.data_root / 'exports',
                                                        (EXPORT_JOB, BATCH_EXPORT_JOB)))
         object.__setattr__(self, 'readings_export', ReadingsExportService(self.scans, self.jobs, self.exports))
+        object.__setattr__(self, 'compress', CompressService(self.scans, self.jobs))
         object.__setattr__(self, 'batch_export', BatchExportService(
             self.batch_service, self.batch_runs, self.scans, self.presets, self.jobs, self.exports))
         imports = V1ImportStore(self.db)

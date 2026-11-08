@@ -26,7 +26,8 @@ from backend.services.batches import NotInBatch, ScanBusy
 from backend.services.assessments import NoInputs as NoScanInputs
 from backend.services.fatigue import HistoryUnavailable, NoHistogram
 from backend.services.fatigue import NoInputs as NoFlawInputs
-from backend.services.readings_edit import ReadingsBusy, RejectedEdit
+from backend.services.compress import NotCompressible, NothingToCompress, ReadingsSavedSince
+from backend.services.readings_edit import ReadingsBusy, ReadingsReshaped, RejectedEdit
 from backend.services.readings_export import ExportNotFound, ExportNotReady, TooWideForExcel
 from backend.services.scan_inputs import NoCorrosionRate, RejectedInputs
 from backend.store.assessments import AssessmentNotFound
@@ -49,7 +50,8 @@ NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, Fl
 REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
-             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken)
+             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken,
+             ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible)
 
 
 class Problem(BaseModel):

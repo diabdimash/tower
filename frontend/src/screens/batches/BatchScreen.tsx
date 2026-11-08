@@ -10,7 +10,7 @@
 // Assess takes the scans that need it (or those selected), saying which before
 // it starts; the run is followed in a strip under the header, and rows update
 // as each scan finishes.
-import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ChevronDown, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, Shrink, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -32,6 +32,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { keepOrder, screenPath, withWalk } from "@/lib/batchWalk";
 import { cn } from "@/lib/utils";
 
+import { CompressDialog } from "../compress/CompressDialog";
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "../imports";
 import { DeleteBatch, Rename } from "./BatchDialogs";
 import { BatchExport } from "./BatchExport";
@@ -56,7 +57,8 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   const [qualityFailed, setQualityFailed] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [dialog, setDialog] = useState<"rename" | "move" | "delete" | "inputs" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "move" | "delete" | "inputs" | "compress" | null>(null);
+  const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState<{ ids?: string[] } | null>(null);   // Assess, before it starts
@@ -358,6 +360,28 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                 <Button variant="ghost" size="sm" onClick={remove}>
                   Take out of the batch
                 </Button>
+                <Popover open={advanced} onOpenChange={setAdvanced}>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" size="sm" title="Less common actions on the selected scans">
+                      Advanced
+                      <ChevronDown />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-72 p-1">
+                    <MenuItem
+                      onClick={() => {
+                        setAdvanced(false);
+                        setDialog("compress");
+                      }}
+                    >
+                      <Shrink />
+                      <span>
+                        <span className="block">Compress readings…</span>
+                        <span className="block text-xs text-muted-foreground">To the pipe type's standard count round the pipe, as v1</span>
+                      </span>
+                    </MenuItem>
+                  </PopoverContent>
+                </Popover>
                 <Button variant="ghost" size="icon" className="ml-auto size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
                   <X />
                 </Button>
@@ -425,6 +449,17 @@ export function BatchScreen({ batchId }: { batchId: string }) {
               text: `${what}: ${n} scan${n === 1 ? "" : "s"} changed${outcome.unchanged.length ? `, ${outcome.unchanged.length} had them already` : ""}${stale ? `; ${stale} answer${stale === 1 ? " is" : "s are"} now stale` : ""}.`,
             });
             setQuality(null);   // the limits may have changed
+            void load();
+          }}
+        />
+      )}
+      {dialog === "compress" && (
+        <CompressDialog
+          scanIds={chosen.map((r) => r.scan.id)}
+          onClose={() => setDialog(null)}
+          onDone={(n) => {
+            if (n) setNotice({ text: `${n} scan${n === 1 ? "" : "s"} compressed; ${n === 1 ? "its answer is" : "their answers are"} stale until assessed again.` });
+            setQuality(null);
             void load();
           }}
         />

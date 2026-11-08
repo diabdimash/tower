@@ -138,6 +138,7 @@ class BatchService:
         presets = {p.id: p for p in self.presets.list()}
         preset_ids = self.scans.all_inputs_preset_ids()
         failed = self.failures()
+        compressed = self.scans.compressions(ids)
         rows = []
         for position, scan_id in enumerate(ids, start=1):
             preset = presets.get(preset_ids.get(scan_id) or '')
@@ -146,7 +147,8 @@ class BatchService:
                        if preset else [])
             rows.append(_row(position, scans[scan_id], latest.get(scan_id), states.get(scan_id), current,
                              failed.get(scan_id),
-                             PresetName(id=preset.id, name=preset.name) if preset else None, changed))
+                             PresetName(id=preset.id, name=preset.name) if preset else None, changed)
+                        .model_copy(update={'compressed': compressed.get(scan_id)}))
         return BatchOverview(batch=batch, engine_version_now=ENGINE_VERSION, limits=REMAINING_LIFE_LIMITS, rows=rows,
                              summary=_summary(rows))
 

@@ -2,7 +2,7 @@
 // quality), sortable by any column. Rows are selected with their checkboxes
 // (Shift-click for a range) and, while the table shows the batch's own order
 // unfiltered, reordered by dragging.
-import { ArrowDown, ArrowUp, CircleAlert, GripVertical, Loader2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleAlert, GripVertical, Loader2, Shrink } from "lucide-react";
 import { useMemo, useRef, useState, type DragEvent } from "react";
 
 import type { BatchRow, RemainingLifeLimits, ScanQuality } from "@/api/client";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 import { LEVEL_STYLE } from "../assessment/RemainingLife";
 import { LABELS } from "../assessment/inputFields";
+import { compressedText } from "../compress/compressText";
 import { NAME_COLUMN, STATE_COLUMN, STATE_LABEL, formatCell, stateWhy, type Column, type TableState } from "./tableState";
 
 const ROWS = "application/x-tower-scans";   // what a row being dragged carries
@@ -141,9 +142,21 @@ export function BatchTable(props: Props) {
                 </td>
                 <td className="px-1 py-1.5 text-right text-muted-foreground tabular-nums">{row.position}</td>
                 <td className="max-w-0 truncate px-2 py-1.5" title={row.scan.name}>
-                  <button type="button" className="max-w-full truncate text-left hover:underline" onClick={() => onOpen(id)} title={row.assessment ? `Open ${row.scan.name}'s results` : `Open ${row.scan.name}'s inputs (never assessed)`}>
-                    {row.scan.name}
-                  </button>
+                  <span className="flex min-w-0 items-baseline gap-1.5">
+                    <button type="button" className="min-w-0 truncate text-left hover:underline" onClick={() => onOpen(id)} title={row.assessment ? `Open ${row.scan.name}'s results` : `Open ${row.scan.name}'s inputs (never assessed)`}>
+                      {row.scan.name}
+                    </button>
+                    {row.compressed && (
+                      <span
+                        className="flex shrink-0 items-center gap-0.5 rounded bg-muted px-1 text-xs text-muted-foreground tabular-nums"
+                        title={`Compressed ${compressedText(row.compressed)} readings round the pipe (${row.compressed.pipe_type.toLowerCase()})`}
+                        aria-label={`compressed ${compressedText(row.compressed)}`}
+                      >
+                        <Shrink className="size-3" />
+                        {compressedText(row.compressed)}
+                      </span>
+                    )}
+                  </span>
                 </td>
                 {columns.map((col) => (
                   <Cell key={col.key} row={row} col={col} quality={q} qualityLoading={qualityLoading} onOpenResults={() => onOpen(id)} />

@@ -15,7 +15,7 @@ from backend.domain.assessment import AssessmentInputs, AssessmentState
 from backend.domain.batch import Batch
 from backend.domain.reading_view import ReadingSummary
 from backend.domain.remaining_life import RemainingLifeLevel, RemainingLifeLimits
-from backend.domain.scan import Scan
+from backend.domain.scan import Compression, Scan
 from backend.domain.scan_inputs import PresetName
 
 # What a scan's answer is now. Those but up_to_date and no_inputs need assessing.
@@ -51,6 +51,7 @@ class BatchRow(BaseModel):
     inputs: Optional[AssessmentInputs]  # current
     preset: Optional[PresetName]
     changed_from_preset: List[str]
+    compressed: Optional[Compression] = None   # its readings were compressed (its newest compress)
 
 
 class Lowest(BaseModel):
