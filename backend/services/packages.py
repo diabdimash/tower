@@ -149,6 +149,18 @@ class OpenedPackage:
             return read_grid(io.BytesIO(z.read(readings_member(scan_id, fingerprint))))
 
 
+def read_manifest(path: Path) -> PackageManifest:
+    """A package's manifest, for one opened and checked before (read_package)."""
+    with zipfile.ZipFile(path) as z:
+        return PackageManifest.model_validate(_json(z, MANIFEST, Path(path)))
+
+
+def read_scan(path: Path, scan_id: str) -> PackagedScan:
+    """One scan's record from a package opened and checked before."""
+    with zipfile.ZipFile(path) as z:
+        return PackagedScan.model_validate(_json(z, scan_file(scan_id), Path(path)))
+
+
 def read_package(path: Path, report: Report = lambda fraction, stage: None) -> OpenedPackage:
     """Open and check a package: UnreadablePackage (or PackageTooNew, DamagedPackage) with the reason if it can't be."""
     path = Path(path)

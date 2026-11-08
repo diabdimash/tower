@@ -2227,6 +2227,115 @@
         "title": "Health",
         "type": "object"
       },
+      "ImportFailure": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "error"
+        ],
+        "title": "ImportFailure",
+        "type": "object"
+      },
+      "ImportOrder": {
+        "additionalProperties": false,
+        "description": "copy: new scans and a new batch, unrelated to anything here (merge comes in slice 5).",
+        "properties": {
+          "mode": {
+            "const": "copy",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ImportOrder",
+        "type": "object"
+      },
+      "ImportRun": {
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportFailure"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "mode": {
+            "const": "copy",
+            "title": "Mode",
+            "type": "string"
+          },
+          "received_id": {
+            "title": "Received Id",
+            "type": "string"
+          },
+          "scan_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scan Ids",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "working",
+              "finished"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "received_id",
+          "mode",
+          "state",
+          "total",
+          "done"
+        ],
+        "title": "ImportRun",
+        "type": "object"
+      },
       "InputChange": {
         "properties": {
           "key": {
@@ -2374,7 +2483,7 @@
         "type": "object"
       },
       "Origin": {
-        "description": "Where and when a package was shared; received versions and assessments show it.",
+        "description": "The package something was shared in, and the machine and user that shared it.\nIn a package's manifest `package` is unset; a readings version or assessment\nreceived in it is stored with the package's file name too.",
         "properties": {
           "engine_version": {
             "title": "Engine Version",
@@ -2383,6 +2492,17 @@
           "machine": {
             "title": "Machine",
             "type": "string"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
           },
           "schema_version": {
             "title": "Schema Version",
@@ -3047,6 +3167,16 @@
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Origin"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "saved_at": {
             "format": "date-time",
@@ -5977,6 +6107,68 @@
         ]
       }
     },
+    "/api/packages/imports/{job_id}": {
+      "get": {
+        "operationId": "get_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Import",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
     "/api/packages/received": {
       "post": {
         "description": "Open a package sent to this machine: it is saved, then checked in the\nbackground and compared with this machine; follow it at\n/api/packages/received/{id} for the preview. Nothing is imported.",
@@ -6097,6 +6289,79 @@
           }
         },
         "summary": "Get Received",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/received/{received_id}/import": {
+      "post": {
+        "description": "Import a checked package (as copies), in the background; follow it at /api/packages/imports/{job_id}.",
+        "operationId": "import_package",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "received_id",
+            "required": true,
+            "schema": {
+              "title": "Received Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Import Package",
         "tags": [
           "packages"
         ]

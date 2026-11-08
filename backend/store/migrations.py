@@ -320,6 +320,13 @@ MIGRATIONS: Tuple[Migration, ...] = (
         'WHERE p.scan_id = readings_versions.scan_id AND p.number = readings_versions.number - 1) '
         'WHERE made_from IS NULL',
     )),
+    Migration(14, 'received_origin', (
+        # Where a readings version or assessment received from another machine came
+        # from (ADR 0009): the package, when it was shared, and the machine and user.
+        # NULL for what was made here.
+        'ALTER TABLE readings_versions ADD COLUMN origin_json TEXT',
+        'ALTER TABLE assessments ADD COLUMN origin_json TEXT',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

@@ -109,6 +109,16 @@ class V1ImportStore:
                 (source.scan_id, source.v1_dataset_id, json.dumps(source.v1_session_ids),
                  json.dumps(source.v1_batch_items), source.imported_at.isoformat(), json.dumps(source.notes)))
 
+    def add_results(self, results: Sequence[V1Result]) -> None:
+        """v1 results a scan received in a package carries (M7); one already kept is left as it is."""
+        with self.db.transaction() as conn:
+            conn.executemany(
+                'INSERT OR IGNORE INTO v1_results (id, scan_id, kept_for, shown_by_v1, made_at, readings_changed, '
+                'v1_inputs_json, inputs_json, results_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [(r.id, r.scan_id, r.kept_for, int(r.shown_by_v1), r.made_at.isoformat() if r.made_at else None,
+                  int(r.readings_changed), to_json(r.v1_inputs), r.inputs.model_dump_json() if r.inputs else None,
+                  to_json(r.results)) for r in results])
+
     def source(self, scan_id: str) -> Optional[V1Scan]:
         with self.db.read() as conn:
             row = conn.execute('SELECT * FROM v1_scans WHERE scan_id = ?', (scan_id,)).fetchone()

@@ -15,6 +15,8 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
+from backend.domain.origin import Origin
+
 
 class Scan(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -50,6 +52,7 @@ class ReadingsVersion(BaseModel):
     changed: int           # readings that differ from the version before (all of them, when compressed)
     compression: Optional[Compression] = None   # made by compress, not by editing
     made_from: Optional[str] = None   # the fingerprint of the version it was made from; None for the first
+    origin: Optional[Origin] = None   # received from another machine: where from; None when made here
 
 
 @dataclass(frozen=True, eq=False)

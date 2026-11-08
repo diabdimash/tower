@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from api.background import JobLauncher
 from api.deps import get_backend, get_job_launcher
 from backend.domain.package import ShareOrder
+from backend.domain.package_import import ImportOrder, ImportRun
 from backend.domain.package_preview import ReceivedPackage
 from backend.services.export_jobs import ExportStatus
 from backend.wiring import Backend
@@ -44,3 +45,17 @@ async def receive(file: UploadFile = File(description='A .corr package'), backen
 def get_received(received_id: str, backend: Backend = Depends(get_backend)) -> ReceivedPackage:
     """A received package: being checked, refused and why, or ready with what importing it would do here."""
     return backend.package_import.status(received_id)
+
+
+@router.post('/received/{received_id}/import', response_model=ImportRun, status_code=status.HTTP_202_ACCEPTED)
+def import_package(received_id: str, order: ImportOrder, backend: Backend = Depends(get_backend),
+                   launch: JobLauncher = Depends(get_job_launcher)) -> ImportRun:
+    """Import a checked package (as copies), in the background; follow it at /api/packages/imports/{job_id}."""
+    started = backend.package_import.start(received_id, order)
+    launch(started.job_id)
+    return started
+
+
+@router.get('/imports/{job_id}', response_model=ImportRun)
+def get_import(job_id: str, backend: Backend = Depends(get_backend)) -> ImportRun:
+    return backend.package_import.import_status(job_id)

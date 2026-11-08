@@ -167,7 +167,10 @@ Slices, in order, each verifiable on its own:
 
    Done as: `POST /api/packages/received` saves the upload (streamed) and an `open_package` job checks it and works out the preview (`services/package_import.py`), followed at `GET /api/packages/received/{id}`. Whether readings build on each other comes from each version's `made_from`. The 340-scan package (224 MB): uploaded in 0.9 s, checked and compared in ~14 s on a fresh data folder (all new) and ~21 s on the one it came from (all the same, nothing to add), progress reported throughout.
 
-4. **Import as copies.** New scans, versions, assessments (each with its origin) and a new batch, by a job. Safe to resume.
+4. **Import as copies** (done). New scans, versions, assessments (each with its origin) and a new batch, by a job. Safe to resume.
+
+   Done as: an `import_package` job, one item per scan (`services/package_import.py`), started at `POST /api/packages/received/{id}/import` for a checked package (409 otherwise). A copy keeps the packed versions' numbers, so "Readings v3" means the same on both machines; each received version and assessment records its origin (migration 14), keeping the one it already had if it was received before. The 340-scan package copied into a fresh data folder in 47 s; its batch table equals the original's row for row (states, every answer, inputs, presets).
+
 5. **Merge.** The rules above, by a job, idempotent; received versions and assessments show their origin in the versions list and the assessment's header.
 6. **The import dialog.**
    - Import files and dropping on the window take `.corr`;

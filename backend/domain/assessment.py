@@ -16,6 +16,7 @@ from typing import Any, Dict, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from backend.domain.origin import Origin
 from backend.domain.remaining_life import REMAINING_LIFE_LIMITS, RemainingLifeLevel
 
 CHECKS = ('collapse', 'burst', 'cf_bottom', 'cf_top')
@@ -136,6 +137,7 @@ class Assessment(BaseModel):
     inputs: AssessmentInputs
     results: Dict[str, Scalar]   # every scalar result at the top level of the engine output
     seconds: float
+    origin: Optional[Origin] = None   # received from another machine: where from; None when made here
 
     def check(self, name: str) -> CheckResult:
         """Minimum remaining life over the windows, and where, for one check."""

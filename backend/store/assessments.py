@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from backend.domain.assessment import Assessment, AssessmentInputs, WindowSummary
+from backend.domain.origin import Origin
 from backend.store.database import Database
 
 
@@ -51,10 +52,11 @@ class AssessmentStore:
         with self.db.transaction() as conn:
             conn.execute(
                 'INSERT INTO assessments (id, scan_id, created_at, engine_version, scan_fingerprint, '
-                'inputs_fingerprint, inputs_json, results_json, seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'inputs_fingerprint, inputs_json, results_json, seconds, origin_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 (assessment.id, assessment.scan_id, assessment.created_at.isoformat(), assessment.engine_version,
                  assessment.scan_fingerprint, assessment.inputs_fingerprint,
-                 assessment.inputs.model_dump_json(), to_json(assessment.results), assessment.seconds))
+                 assessment.inputs.model_dump_json(), to_json(assessment.results), assessment.seconds,
+                 assessment.origin.model_dump_json() if assessment.origin else None))
             conn.executemany(
                 'INSERT INTO assessment_windows (assessment_id, check_name, window_num, position_mm, '
                 'remaining_life_years, values_json, sensitivity_years) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -118,7 +120,8 @@ def _assessment(row) -> Assessment:
         id=row['id'], scan_id=row['scan_id'], created_at=row['created_at'], engine_version=row['engine_version'],
         scan_fingerprint=row['scan_fingerprint'], inputs_fingerprint=row['inputs_fingerprint'],
         inputs=AssessmentInputs.model_validate_json(row['inputs_json']),
-        results=json.loads(row['results_json']), seconds=row['seconds'])
+        results=json.loads(row['results_json']), seconds=row['seconds'],
+        origin=Origin.model_validate_json(row['origin_json']) if row['origin_json'] else None)
 
 
 def _window(row) -> WindowSummary:

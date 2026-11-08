@@ -11,24 +11,32 @@ the preview out again, as this machine may have changed meanwhile.
 Received packages are there to be imported, not kept: they go after a day.
 """
 
-import json
 import shutil
 import time
+import uuid
 from pathlib import Path
 from typing import BinaryIO, Dict, List, Optional, Set
 
 from backend.domain.assessment import AssessmentInputs
 from backend.domain.package import PackagedScan
+from backend.domain.package_import import ImportFailure, ImportOrder, ImportRun
+from backend.domain.scan import ReadingsVersion
 from backend.domain.package_preview import (BatchPreview, BatchRef, InputDifference, PackagePreview, PresetPreview,
                                             ReadingsRelation, ReceivedPackage, ScanPreview)
-from backend.services.packages import OpenedPackage, Report, read_package
+from backend.services.packages import OpenedPackage, Report, read_manifest, read_package, read_scan
 from backend.store.batches import BatchNotFound
 from backend.store.jobs import JobNotFound
 from backend.store.presets import PresetNotFound
 
 OPEN_JOB = 'open_package'
+IMPORT_JOB = 'import_package'
 KEY = 'package'
 KEEP_RECEIVED_SECONDS = 24 * 3600
+_IDS = uuid.UUID('6d7f1c64-0b0e-4f55-9d2b-7c2a6f0e2f11')   # copies' ids: uuid5 of the import's token and the package's id
+
+
+class PackageNotReady(Exception):
+    """The package is still being checked, or couldn't be opened; nothing is imported."""
 
 
 class PackageImportService:
@@ -94,6 +102,89 @@ class PackageImportService:
                                report=lambda f, s: report(0.6 + 0.4 * f, 'Comparing with this machine'))
         self._preview_path(received_id).write_text(preview.model_dump_json(), encoding='utf-8')
         return 'checked'
+
+    # ---- importing ----
+
+    def start(self, received_id: str, order: ImportOrder) -> ImportRun:
+        """
+        Queue importing a checked package as copies; the caller runs the job, one
+        item per scan. Presets and the batch are made now; each copy's id is fixed
+        now too, so an item run again finds its scan made.
+        """
+        received = self.status(received_id)
+        if received.state != 'ready':
+            raise PackageNotReady(f'{received.filename} is still being checked' if received.state == 'working'
+                                  else f'{received.filename} could not be opened: {received.error}')
+        manifest = read_manifest(self.path(received_id))
+        came_from = Path(received.filename).stem
+        for preset in manifest.presets:
+            if not self._has_preset(preset.id):   # one here already stays as it is, edits and all
+                self.presets.add(preset, came_from=came_from)
+        batch_id = None
+        if manifest.batch is not None:
+            batch_id = self.batches.add(_free_name(manifest.batch.name, {b.name for b in self.batches.list()}),
+                                        manifest.batch.description).id
+        token = uuid.uuid4().hex
+        copies = {i: uuid.uuid5(_IDS, f'{token}/{i}').hex for i in manifest.scan_ids}
+        job = self.jobs.create(IMPORT_JOB, manifest.scan_ids, name=received.filename, params={
+            'received_id': received_id, 'mode': order.mode, 'batch_id': batch_id, 'copies': copies,
+            'positions': {i: n for n, i in enumerate(manifest.batch.scan_ids)} if manifest.batch else {}})
+        return self.import_status(job.id)
+
+    def import_status(self, job_id: str) -> ImportRun:
+        job = self.jobs.get(job_id)
+        if job.kind != IMPORT_JOB:
+            raise JobNotFound(f'{job_id} is not a package import')
+        params = self.jobs.store.params(job_id)
+        items = self.jobs.items(job_id)
+        failures = [ImportFailure(scan_id=i.key, name=self._name(params['received_id'], i.key),
+                                  error=_message(i.error or 'cancelled'))
+                    for i in items if i.state in ('failed', 'cancelled')]
+        working = job.state in ('queued', 'running') or any(i.state == 'pending' for i in items)
+        return ImportRun(job_id=job_id, received_id=params['received_id'], mode=params['mode'],
+                         state='working' if working else 'finished', total=len(items),
+                         done=sum(i.state == 'done' for i in items), failures=failures, batch_id=params['batch_id'],
+                         scan_ids=[params['copies'][i.key] for i in items if i.state == 'done'])
+
+    def import_scan(self, job_id: str, scan_id: str) -> str:
+        """The job's task: one of the package's scans made here as a copy. Safe to run again. Gives its id here."""
+        params = self.jobs.store.params(job_id)
+        path = self.path(params['received_id'])
+        new_id = params['copies'][scan_id]
+        origin = read_manifest(path).origin.model_copy(update={'package': self.jobs.get(job_id).name})
+        packaged = read_scan(path, scan_id)
+        readings = OpenedPackage(path=path, manifest=None, scans={})
+        if not self.scans.exists(new_id):
+            versions = [(ReadingsVersion(**v.model_dump(exclude={'packed', 'origin'}), origin=v.origin or origin),
+                         readings.grid(scan_id, v.fingerprint)) for v in packaged.versions if v.packed]
+            self.scans.add_received(new_id, packaged.scan.name, packaged.scan.source_filename, versions)
+        if packaged.inputs is not None and self.scans.inputs(new_id) is None:
+            preset_id = packaged.preset_id if packaged.preset_id and self._has_preset(packaged.preset_id) else None
+            self.scans.change_inputs(new_id, lambda _inputs, _preset: (packaged.inputs, preset_id))
+        for shared in packaged.assessments:
+            assessment_id = uuid.uuid5(_IDS, f'{new_id}/{shared.assessment.id}').hex
+            if not self.assessments.exists(assessment_id):
+                self.assessments.save(shared.assessment.model_copy(update={
+                    'id': assessment_id, 'scan_id': new_id, 'origin': shared.assessment.origin or origin}),
+                    shared.windows)
+        self.v1_imports.add_results([r.model_copy(update={'id': uuid.uuid5(_IDS, f'{new_id}/{r.id}').hex,
+                                                          'scan_id': new_id}) for r in packaged.v1_results])
+        if params['batch_id'] is not None:
+            self.batches.add_scan(params['batch_id'], new_id, params['positions'].get(scan_id))
+        return new_id
+
+    def _name(self, received_id: str, scan_id: str) -> str:
+        try:
+            return read_scan(self.path(received_id), scan_id).scan.name
+        except Exception:   # the package is gone (a day on) or damaged: its id will do
+            return scan_id
+
+    def _has_preset(self, preset_id: str) -> bool:
+        try:
+            self.presets.get(preset_id)
+            return True
+        except PresetNotFound:
+            return False
 
     # ---- what importing it would do here ----
 
@@ -196,6 +287,15 @@ def input_differences(here: Optional[AssessmentInputs], package: Optional[Assess
         return []
     ours, theirs = here.model_dump(), package.model_dump()
     return [InputDifference(name=k, here=ours[k], package=theirs[k]) for k in ours if ours[k] != theirs[k]]
+
+
+def _free_name(name: str, taken: Set[str]) -> str:
+    """The batch's name, or "<name> (copy)", "<name> (copy 2)" ... when a batch here has it."""
+    found, n = name, 1
+    while found in taken:
+        found = f'{name} (copy{f" {n}" if n > 1 else ""})'
+        n += 1
+    return found
 
 
 def _message(error: str) -> str:

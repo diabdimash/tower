@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.domain.assessment import Assessment, AssessmentInputs, WindowSummary
 from backend.domain.filenames import safe_filename
+from backend.domain.origin import Origin
 from backend.domain.preset import Preset
 from backend.domain.scan import ReadingsVersion, Scan
 from backend.domain.v1_import import V1Result
@@ -31,17 +32,6 @@ CORR_EXTENSION = '.corr'
 FLAW_EXTENSION = '.flaw'   # fatigue's, designed in slice 8
 
 History = Literal['current', 'full']
-
-
-class Origin(BaseModel):
-    """Where and when a package was shared; received versions and assessments show it."""
-    model_config = ConfigDict(frozen=True)
-
-    shared_at: datetime
-    engine_version: str
-    schema_version: int
-    machine: str
-    user: str
 
 
 class PackagedBatch(BaseModel):

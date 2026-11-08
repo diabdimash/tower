@@ -27,4 +27,5 @@ TASKS = {
     'compress': 'backend.jobs.compress',
     'share': 'backend.jobs.share',
     'open_package': 'backend.jobs.open_package',
+    'import_package': 'backend.jobs.import_package',
 }

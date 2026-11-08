@@ -21,6 +21,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from backend.domain.assessment import AssessmentInputs
+from backend.domain.origin import Origin
 from backend.domain.scan import Compression, ReadingsVersion, Scan, ScanGrid
 from backend.store.database import Database
 
@@ -140,6 +141,38 @@ class ScanStore:
                           compression.model_dump_json() if compression else None, replacing))
         return self.get(scan_id)
 
+    def add_received(self, scan_id: str, name: str, source_filename: Optional[str],
+                     versions: Sequence[Tuple[ReadingsVersion, ScanGrid]]) -> Scan:
+        """
+        A scan received from another machine (M7), with its readings versions
+        oldest first, each kept as given - its number, when it was saved, what it
+        was made from, how it was made and where it came from. The last is current.
+        """
+        if not versions:
+            raise ValueError('a scan needs its readings')
+        current = versions[-1][1]
+        scan = Scan(id=scan_id, name=name, source_filename=source_filename, n_rows=current.shape[0],
+                    n_cols=current.shape[1], fingerprint=current.fingerprint, version=versions[-1][0].number,
+                    created_at=datetime.now(timezone.utc))
+        for version, grid in versions:   # files first: a crash leaves unlisted files, never a listed one missing
+            if grid.fingerprint != version.fingerprint:
+                raise ValueError(f'version {version.number} of {name} does not match its fingerprint')
+            path = self._path(scan_id, version.fingerprint)
+            if not path.exists():
+                write_grid(path, grid)
+        with self.db.transaction() as conn:
+            conn.execute('INSERT INTO scans (id, name, source_filename, n_rows, n_cols, fingerprint, version, created_at) '
+                         'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                         (scan.id, scan.name, scan.source_filename, scan.n_rows, scan.n_cols, scan.fingerprint,
+                          scan.version, scan.created_at.isoformat()))
+            conn.executemany(
+                'INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed, compression_json, '
+                'made_from, origin_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [(scan_id, v.number, v.fingerprint, v.saved_at.isoformat(), v.changed,
+                  v.compression.model_dump_json() if v.compression else None, v.made_from,
+                  v.origin.model_dump_json() if v.origin else None) for v, _ in versions])
+        return scan
+
     def readings_file(self, scan_id: str, fingerprint: str) -> Path:
         """Where a readings version of the scan is kept (it may be missing for a version saved before ADR 0008)."""
         return self._path(scan_id, fingerprint)
@@ -148,7 +181,7 @@ class ScanStore:
         """Every saved version, oldest first."""
         self.get(scan_id)
         with self.db.read() as conn:
-            rows = conn.execute('SELECT number, fingerprint, saved_at, changed, compression_json, made_from '
+            rows = conn.execute('SELECT number, fingerprint, saved_at, changed, compression_json, made_from, origin_json '
                                 'FROM readings_versions WHERE scan_id = ? ORDER BY number', (scan_id,)).fetchall()
         return [_version(r) for r in rows]
 
@@ -288,7 +321,9 @@ _SELECT = 'SELECT s.*, b.batch_id FROM scans s LEFT JOIN batch_scans b ON b.scan
 def _version(row) -> ReadingsVersion:
     found = dict(row)
     compression = found.pop('compression_json')
-    return ReadingsVersion(**found, compression=Compression.model_validate_json(compression) if compression else None)
+    origin = found.pop('origin_json')
+    return ReadingsVersion(**found, compression=Compression.model_validate_json(compression) if compression else None,
+                           origin=Origin.model_validate_json(origin) if origin else None)
 
 
 def write_grid(path: Path, grid: ScanGrid) -> None:

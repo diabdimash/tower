@@ -23,11 +23,12 @@ class PresetStore:
     def __init__(self, db: Database):
         self.db = db
 
-    def add(self, preset: Preset, v1_id: str = None) -> Preset:
+    def add(self, preset: Preset, v1_id: str = None, came_from: str = 'v1') -> Preset:
         """
         Store a new preset; one imported from v1 before (same id or v1 id) is
         left as it is, edits and all. If another preset has its name (one made
-        in v2, say), it is kept as "<name> (from v1)".
+        in v2, say), it is kept as "<name> (from v1)" - or, for one received in a
+        package, "<name> (from <came_from>)".
         """
         with self.db.transaction() as conn:
             kept = conn.execute('SELECT id FROM presets WHERE id = ? OR (v1_id IS NOT NULL AND v1_id = ?)',
@@ -37,7 +38,7 @@ class PresetStore:
             taken = {r['name'] for r in conn.execute('SELECT name FROM presets')}
             name, n = preset.name, 1
             while name in taken:
-                name = f'{preset.name} (from v1{f", {n}" if n > 1 else ""})'
+                name = f'{preset.name} (from {came_from}{f", {n}" if n > 1 else ""})'
                 n += 1
             conn.execute(
                 'INSERT INTO presets (id, name, description, category, manufacturer, pipe_type, joint_type, '
