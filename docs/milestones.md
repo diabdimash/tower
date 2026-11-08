@@ -148,11 +148,14 @@ Slices, in order, each verifiable on its own:
 
    Done as: `domain/package.py` (the manifest and scan records, format 3) and `services/packages.py` (`backend.packages.write`, `read_package`); migration 13 adds `made_from`, existing versions backfilled from the one numbered before. Reading checks every packed readings version against its fingerprint and refuses a v1 package for now (slice 7). The review's 340-scan batch (87 million readings, two versions each) packs to 224 MB (`current`; 228 MB `full`) in 16 s and reads back, checked, in 11 s; v1 packed 4 scans to 92 MB, carrying every window's tables.
 
-2. **Share.** From the batch screen, a selection (batch or scan list) and a scan's screens:
+2. **Share** (done). From the batch screen, a selection (batch or scan list) and a scan's screens:
    - Save As first, named "<batch or scan> <date>.corr";
    - Current or Full history;
    - written by a job, with progress, the screen usable throughout;
    - the note under the button says where it was saved.
+
+   Done as: "Share…" in the batch screen's header (the batch), its selection bar and the scan list's (the scans chosen: as their batch, in its order, when all are in one; otherwise as chosen), the grid's header (what's typed is saved first) and the assessment screens' (that scan). The dialog says what goes and that the package records this computer's name and Windows user, offers Current (the default) or Full history, then Save As, named "<batch> <date>.corr", "<batch> (n scans) <date>.corr", "n scans <date>.corr" or "<scan> <date>.corr" (its measurement file's extension left off); cancelling writes nothing. A `share` job writes the package, the dialog saying "Scan 33 of 340" and "Packing 9%" as it goes. The 340-scan batch: 224 MB in ~20 s from the press. Fixed on the way: below 1280 px the grid's header overflowed (Export and Advanced off-screen at 1024 px even before Share); its buttons now show icons only there, and the readings count is left out.
+
 3. **Reading a package.** It is opened and checked (fingerprints, format), and a preview says:
    - what it holds;
    - which scans are new here and which are here already;

@@ -3238,6 +3238,49 @@
         "title": "SensitivityStudy",
         "type": "object"
       },
+      "ShareOrder": {
+        "additionalProperties": false,
+        "description": "What to share: a whole batch, or scans (a selection, or one scan from its screens).",
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "history": {
+            "default": "current",
+            "enum": [
+              "current",
+              "full"
+            ],
+            "title": "History",
+            "type": "string"
+          },
+          "scan_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Ids"
+          }
+        },
+        "title": "ShareOrder",
+        "type": "object"
+      },
       "SingleRun": {
         "properties": {
           "assessment_id": {
@@ -5359,7 +5402,7 @@
     },
     "/api/exports/{job_id}/file": {
       "get": {
-        "description": "The written workbook; 409 while it is still being written or if writing it failed.",
+        "description": "The written file; 409 while it is still being written or if writing it failed.",
         "operationId": "get_export_file",
         "parameters": [
           {
@@ -5375,9 +5418,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
+              "application/zip": {}
             },
-            "description": "The workbook, offered under its export name"
+            "description": "The file, offered under its name"
           },
           "404": {
             "content": {
@@ -5464,6 +5508,68 @@
         "summary": "Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/packages": {
+      "post": {
+        "description": "Write a batch, or scans, as a .corr package in the background; follow it at\n/api/exports/{job_id}, and fetch it from /file once ready. Scans all in one\nbatch travel with it, in its order.",
+        "operationId": "share",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Share",
+        "tags": [
+          "packages"
         ]
       }
     },

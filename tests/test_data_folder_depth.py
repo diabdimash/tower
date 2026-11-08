@@ -31,8 +31,9 @@ def test_room_is_the_deepest_file_v2_writes(tmp_path):
     [readings] = (backend.data_root / 'scans').rglob('*.parquet')
     temporary = len('.12345678.tmp')            # written beside it first, then renamed
     assert len(str(readings.relative_to(backend.data_root))) + temporary == ROOM
-    export = backend.exports.path('0' * 32)      # job ids are 32 hex characters
-    assert len(str(export.relative_to(backend.data_root))) + temporary < ROOM
+    for kind in backend.exports.kinds:           # workbooks and packages
+        export = backend.exports.path(backend.jobs.create(kind, ['x']).id)
+        assert len(str(export.relative_to(backend.data_root))) + temporary < ROOM
     assert scan.id and len(scan.fingerprint) == 64
 
 

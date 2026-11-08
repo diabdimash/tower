@@ -2,7 +2,7 @@
 // (filtered by batch, kept in the address), importing measurement files into
 // it (the Import button, or files dropped anywhere on the list), and moving
 // selected scans into a batch. A row opens the scan.
-import { RefreshCw, ScanLine, Upload, X } from "lucide-react";
+import { RefreshCw, ScanLine, Share2, Upload, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -15,6 +15,8 @@ import { useWide } from "@/lib/useWide";
 import { AssessmentCell } from "./AssessmentCell";
 import { filterParam, keeps, parseFilter, type BatchFilter } from "./batches/batchNames";
 import { MoveToBatch } from "./batches/MoveToBatch";
+import { ShareDialog } from "./share/ShareDialog";
+import type { Sharing } from "./share/shareName";
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "./imports";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -28,6 +30,7 @@ export function ScanList() {
   const filter = parseFilter(new URLSearchParams(useSearch()).get("batch"));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [moving, setMoving] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const reload = () => {
@@ -110,6 +113,10 @@ export function ScanList() {
               <Button variant="ghost" size="sm" onClick={() => setMoving(true)}>
                 Move to a batch…
               </Button>
+              <Button variant="ghost" size="sm" title="Share the selected scans with another machine as a .corr package" onClick={() => setSharing(true)}>
+                <Share2 />
+                Share…
+              </Button>
               <Button variant="ghost" size="icon" className="ml-auto size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
                 <X />
               </Button>
@@ -136,6 +143,9 @@ export function ScanList() {
         ))}
 
       {drop.dragging && <DropHint text="Drop measurement files to import them" />}
+      {sharing && chosen.length > 0 && (
+        <ShareDialog what={{ scan_ids: chosen.map((s) => s.id) }} sharing={sharingOf(chosen, batchNames)} onClose={() => setSharing(false)} />
+      )}
       {moving && (
         <MoveToBatch
           scans={chosen}
@@ -150,6 +160,14 @@ export function ScanList() {
       )}
     </div>
   );
+}
+
+/** Scans all in one batch travel with it (the backend says the same); others on their own. */
+function sharingOf(chosen: Scan[], batchNames: Map<string, string>): Sharing {
+  const batches = new Set(chosen.map((s) => s.batch_id ?? null));
+  const [only] = batches;
+  const batchName = batches.size === 1 && only ? (batchNames.get(only) ?? null) : null;
+  return { batchName, scanName: chosen.length === 1 ? chosen[0]!.name : null, count: chosen.length, selection: true };
 }
 
 function newestFirst(scans: Scan[]): Scan[] {

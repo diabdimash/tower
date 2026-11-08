@@ -49,7 +49,7 @@ export function ExportMenu({ scanId, preview, beforeExport }: Props) {
       <PopoverTrigger asChild>
         <Button variant="outline" disabled={working} title="Export the readings to Excel">
           {working ? <Loader2 className="animate-spin" /> : <Download />}
-          {working ? "Exporting…" : "Export"}
+          <span className="max-xl:hidden">{working ? "Exporting…" : "Export"}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80" align="end">

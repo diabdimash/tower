@@ -18,6 +18,8 @@ export const XLSX: FileKind = {
   extension: ".xlsx",
 };
 
+export const CORR: FileKind = { description: "Tower package", mime: "application/zip", extension: ".corr" };
+
 const windowPicker = (): Picker | undefined =>
   (globalThis as { showSaveFilePicker?: Picker }).showSaveFilePicker?.bind(globalThis);
 

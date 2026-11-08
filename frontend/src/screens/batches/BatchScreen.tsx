@@ -10,7 +10,7 @@
 // Assess takes the scans that need it (or those selected), saying which before
 // it starts; the run is followed in a strip under the header, and rows update
 // as each scan finishes.
-import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ChevronDown, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, Shrink, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ChevronDown, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, Share2, Shrink, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -33,6 +33,7 @@ import { keepOrder, screenPath, withWalk } from "@/lib/batchWalk";
 import { cn } from "@/lib/utils";
 
 import { CompressDialog } from "../compress/CompressDialog";
+import { ShareDialog } from "../share/ShareDialog";
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "../imports";
 import { DeleteBatch, Rename } from "./BatchDialogs";
 import { BatchExport } from "./BatchExport";
@@ -57,7 +58,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   const [qualityFailed, setQualityFailed] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [dialog, setDialog] = useState<"rename" | "move" | "delete" | "inputs" | "compress" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "move" | "delete" | "inputs" | "compress" | "share" | "share-selection" | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -214,6 +215,10 @@ export function BatchScreen({ batchId }: { batchId: string }) {
             }}
           />
           {batch && <BatchExport batch={batch} disabled={!overview || rows.length === 0} />}
+          <Button variant="outline" disabled={!batch || !overview || rows.length === 0} title="Share the batch with another machine as a .corr package" onClick={() => setDialog("share")}>
+            <Share2 />
+            Share…
+          </Button>
           <Popover open={menu} onOpenChange={setMenu}>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon" title="More" disabled={!overview}>
@@ -357,6 +362,10 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                 <Button variant="ghost" size="sm" onClick={() => setDialog("move")}>
                   Move to another batch…
                 </Button>
+                <Button variant="ghost" size="sm" title="Share the selected scans with another machine as a .corr package" onClick={() => setDialog("share-selection")}>
+                  <Share2 />
+                  Share…
+                </Button>
                 <Button variant="ghost" size="sm" onClick={remove}>
                   Take out of the batch
                 </Button>
@@ -476,6 +485,17 @@ export function BatchScreen({ batchId }: { batchId: string }) {
             if (asking.ids) setSelected(new Set());
             if (started.joined) setNotice({ text: "A run of this batch was going already: it is shown above." });
           }}
+        />
+      )}
+      {(dialog === "share" || dialog === "share-selection") && batch && (
+        <ShareDialog
+          what={dialog === "share" ? { batch_id: batch.id } : { scan_ids: chosen.map((r) => r.scan.id) }}
+          sharing={
+            dialog === "share"
+              ? { batchName: batch.name, scanName: null, count: rows.length, selection: false }
+              : { batchName: batch.name, scanName: chosen.length === 1 ? chosen[0]!.scan.name : null, count: chosen.length, selection: true }
+          }
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog === "delete" && batch && <DeleteBatch batch={batch} onClose={() => setDialog(null)} onDeleted={() => navigate("/batches")} />}

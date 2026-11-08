@@ -1,0 +1,26 @@
+// npm test: a package's suggested name is the backend's (tests/test_backend_share.py test_package_names).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { packageName, shareTitle, sharingText } from "./shareName.ts";
+
+const when = new Date(2026, 10, 8, 14, 5);
+const of = (batchName: string | null, scanName: string | null, count: number, selection = false) => ({ batchName, scanName, count, selection });
+
+test("the name is the backend's", () => {
+  assert.equal(packageName(of("Brava: main tubes", null, 340), when), "Brava_ main tubes 2026-11-08.corr");
+  assert.equal(packageName(of("Riser A", null, 1), when), "Riser A 2026-11-08.corr");
+  assert.equal(packageName(of("Riser A", "joint.xlsx", 1), when), "joint 2026-11-08.corr");
+  assert.equal(packageName(of("Riser A", null, 3, true), when), "Riser A (3 scans) 2026-11-08.corr");
+  assert.equal(packageName(of(null, null, 3), when), "3 scans 2026-11-08.corr");
+  assert.equal(packageName(of(null, "BVS-001--MW.CSV", 1), when), "BVS-001--MW 2026-11-08.corr");
+  assert.equal(packageName(of(null, "///", 1), when), "___ 2026-11-08.corr");
+});
+
+test("what the dialog and button say", () => {
+  assert.equal(shareTitle(of("Riser A", null, 340)), "Share Riser A");
+  assert.equal(shareTitle(of("Riser A", null, 3, true)), "Share 3 scans");
+  assert.equal(shareTitle(of("Riser A", "BVS-001--MW.CSV", 1, true)), "Share BVS-001--MW.CSV");
+  assert.equal(sharingText(null), "Packing…");
+  assert.equal(sharingText(0.416), "Packing 41%");
+});

@@ -23,6 +23,8 @@ from backend.services.readings_edit import ReadingsEditService
 from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
 from backend.services.compress import CompressService
 from backend.services.packages import PackageService
+from backend.services.share import SHARE_JOB, ShareService
+from backend.domain.package import CORR_EXTENSION
 from backend.services.export_jobs import ExportJobs
 from backend.services.readings_export import EXPORT_JOB, ReadingsExportService
 from backend.services.scan_import import ScanImportService
@@ -108,6 +110,7 @@ class Backend:
     batch_export: BatchExportService = field(init=False)
     compress: CompressService = field(init=False)
     packages: PackageService = field(init=False)   # .corr packages (M7)
+    share: ShareService = field(init=False)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
@@ -134,7 +137,7 @@ class Backend:
         self.batch_service.failures = self.batch_runs.failures          # failed runs of either kind, for each row
         self.single_runs.assessing_in_batch = self.batch_runs.assessing_in   # a batch run still to do the scan
         object.__setattr__(self, 'exports', ExportJobs(self.jobs, self.data_root / 'exports',
-                                                       (EXPORT_JOB, BATCH_EXPORT_JOB)))
+                                                       {EXPORT_JOB: '.xlsx', BATCH_EXPORT_JOB: '.xlsx', SHARE_JOB: CORR_EXTENSION}))
         object.__setattr__(self, 'readings_export', ReadingsExportService(self.scans, self.jobs, self.exports))
         object.__setattr__(self, 'compress', CompressService(self.scans, self.jobs))
         object.__setattr__(self, 'batch_export', BatchExportService(
@@ -142,6 +145,8 @@ class Backend:
         imports = V1ImportStore(self.db)
         object.__setattr__(self, 'packages', PackageService(
             self.db, self.scans, self.assessments.store, self.batches, self.presets, imports, ENGINE_VERSION))
+        object.__setattr__(self, 'share', ShareService(self.scans, self.batch_service, self.packages, self.jobs,
+                                                       self.exports))
         object.__setattr__(self, 'v1_import', V1ImportService(
             self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,
             self.flaws, self.flaw_batches, self.fatigue_presets))

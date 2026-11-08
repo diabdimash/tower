@@ -5,7 +5,7 @@
 // an assessment window's detail, it outlines that window's rows and selects
 // its thinnest reading.
 import type { GridApi } from "ag-grid-community";
-import { ArrowLeft, Calculator, Columns3, Eye, Grid3x3, MoreHorizontal, Shrink } from "lucide-react";
+import { ArrowLeft, Calculator, Columns3, Eye, Grid3x3, MoreHorizontal, Share2, Shrink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -30,6 +30,7 @@ import { AssessmentBadge } from "./AssessmentBadge";
 import { Cleanliness } from "./Cleanliness";
 import { EditBar } from "./EditBar";
 import { ExportMenu } from "./ExportMenu";
+import { ShareDialog } from "../share/ShareDialog";
 import { Legend } from "./Legend";
 import { Limits } from "./Limits";
 import {
@@ -67,6 +68,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   const [opens, setOpens] = useState(0);   // bumped to open the scan again (after compress)
   const [advanced, setAdvanced] = useState(false);
   const [compressing, setCompressing] = useState<{ base: string } | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [states, setStates] = useState<AssessmentState[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const grid = useRef<GridApi | null>(null);
@@ -172,7 +174,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
               {scan.name}
             </h1>
             <span
-              className="shrink-0 text-muted-foreground tabular-nums max-lg:hidden"
+              className="shrink-0 text-muted-foreground tabular-nums max-xl:hidden"   // under 1280 px the buttons need the room
               title={renderedMs !== null ? `Opened in ${Math.round(renderedMs)} ms (fetch, decode, first render)` : undefined}
             >
               {ready.readings.nRows} × {ready.readings.nCols} · {countFormat.format(ready.readings.values.length)} readings
@@ -198,7 +200,22 @@ export function ScanScreen({ scanId }: { scanId: string }) {
               )}
               <Button variant="outline" title="The scan's assessment inputs" onClick={() => void leave(withWalk(`/scans/${scanId}/assessment`, walk))}>
                 <Calculator />
-                Assessment
+                <span className="max-xl:hidden">Assessment</span>
+              </Button>
+              <Button
+                variant="outline"
+                title="Share the scan with another machine as a .corr package"
+                onClick={async () => {
+                  // What's typed is saved first, so the package holds what's on screen
+                  if (!(await editing.flush())) {
+                    say("Your edits couldn't be saved first, so nothing was shared");
+                    return;
+                  }
+                  setSharing(true);
+                }}
+              >
+                <Share2 />
+                <span className="max-xl:hidden">Share…</span>
               </Button>
               <ExportMenu
                 scanId={scanId}
@@ -240,6 +257,9 @@ export function ScanScreen({ scanId }: { scanId: string }) {
         )}
       </header>
       {walk && <BatchStrip scanId={scanId} walk={walk} kind="readings" onGo={(path) => leave(path)} />}
+      {sharing && scan && (
+        <ShareDialog what={{ scan_ids: [scanId] }} sharing={{ batchName: null, scanName: scan.name, count: 1, selection: true }} onClose={() => setSharing(false)} />
+      )}
       {compressing && (
         <CompressDialog
           scanIds={[scanId]}

@@ -14,12 +14,14 @@ The file is a zip:
 Formats 1 and 2 are v1's .corr; v2 writes format 3 onwards.
 """
 
+import re
 from datetime import datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.domain.assessment import Assessment, AssessmentInputs, WindowSummary
+from backend.domain.filenames import safe_filename
 from backend.domain.preset import Preset
 from backend.domain.scan import ReadingsVersion, Scan
 from backend.domain.v1_import import V1Result
@@ -85,3 +87,37 @@ class PackagedScan(BaseModel):
     preset_id: Optional[str] = None
     assessments: List[PackagedAssessment] = []   # oldest first
     v1_results: List[V1Result] = []
+
+
+class ShareOrder(BaseModel):
+    """What to share: a whole batch, or scans (a selection, or one scan from its screens)."""
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    batch_id: Optional[str] = None
+    scan_ids: Optional[List[str]] = Field(None, min_length=1)
+    history: History = 'current'
+
+    @model_validator(mode='after')
+    def _one_of(self) -> 'ShareOrder':
+        if (self.batch_id is None) == (self.scan_ids is None):
+            raise ValueError('name a batch or scans to share, not both')
+        return self
+
+
+MEASUREMENT_FILE = re.compile(r'\.(csv|xlsx|xls|txt)$', re.IGNORECASE)
+
+
+def package_filename(batch_name: Optional[str], scan_name: Optional[str], n_scans: int, when,
+                     selection: bool = False) -> str:
+    """
+    The name a package is offered under (frontend/src/screens/share/shareName.ts says the same):
+    one scan by its name (its measurement file's extension left off), a batch by its name,
+    some of a batch's scans as "<batch> (n scans)", other scans as "n scans"; then the date.
+    """
+    if n_scans == 1 and scan_name:
+        stem = safe_filename(MEASUREMENT_FILE.sub('', scan_name.strip()), 'scan')
+    elif batch_name is not None:
+        stem = safe_filename(batch_name, 'batch') + (f' ({n_scans} scans)' if selection else '')
+    else:
+        stem = f'{n_scans} scans'
+    return f'{stem} {when:%Y-%m-%d}{CORR_EXTENSION}'

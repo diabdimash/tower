@@ -3,7 +3,7 @@
 // values the engine derives from them beside them; Assess, which assesses
 // the readings and inputs as shown (saved first) and follows the run here;
 // and the results of the scan's assessments, the newest shown once a run ends.
-import { ArrowLeft, ChartLine, Check, CircleAlert, CloudOff, Grid3x3, Loader2, Play, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ChartLine, Check, CircleAlert, CloudOff, Grid3x3, Loader2, Play, Share2, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -13,6 +13,7 @@ import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
 import { guardLeaving, leaveTo as leaveGuarded } from "@/lib/leaving";
 
 import { BatchStrip } from "../batches/BatchStrip";
+import { ShareDialog } from "../share/ShareDialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { AssessmentBadge } from "../scan/AssessmentBadge";
@@ -30,6 +31,7 @@ import { useInputs, type InputsStatus } from "./useInputs";
 export function AssessmentScreen({ scanId }: { scanId: string }) {
   const [, navigate] = useLocation();
   const [scan, setScan] = useState<Scan | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [states, setStates] = useState<AssessmentState[] | null>(null);
   const inputs = useInputs(scanId);
   const { sheet, draft, status, set, commit, flush } = inputs;
@@ -145,8 +147,14 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
             <Grid3x3 />
             Readings
           </Button>
+          <Button variant="outline" size="icon" title="Share the scan with another machine as a .corr package" disabled={!scan} onClick={() => setSharing(true)}>
+            <Share2 />
+          </Button>
         </div>
       </header>
+      {sharing && scan && (
+        <ShareDialog what={{ scan_ids: [scanId] }} sharing={{ batchName: null, scanName: scan.name, count: 1, selection: true }} onClose={() => setSharing(false)} />
+      )}
       {walk && <BatchStrip scanId={scanId} walk={walk} kind={view === "results" ? "results" : "inputs"} onGo={(path) => void leave(path)} />}
 
       <RunState

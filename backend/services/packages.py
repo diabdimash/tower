@@ -96,7 +96,7 @@ class PackageService:
         try:
             with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
                 for i, scan in enumerate(scans):
-                    report(i / max(1, len(scans)), scan.name)
+                    report(i / max(1, len(scans)), f'Scan {i + 1} of {len(scans)}')
                     packaged = self._scan(scan, history)
                     for version in packaged.versions:
                         member = readings_member(scan.id, version.fingerprint)

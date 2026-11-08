@@ -9,7 +9,7 @@ from fastapi.routing import APIRoute
 
 from api import errors, static
 from api.background import thread_launcher
-from api.routes import (single_runs, assessments, batch_runs, batches, compress, exports, presets, scan_inputs,
+from api.routes import (single_runs, assessments, batch_runs, batches, compress, exports, packages, presets, scan_inputs,
                         scans, system)
 from backend.wiring import Backend
 
@@ -22,7 +22,7 @@ def create_app(backend: Backend, frontend: Optional[Path] = None) -> FastAPI:
     app.state.backend = backend
     app.state.launch_job = thread_launcher(backend)
     errors.install(app)
-    for module in (system, scans, scan_inputs, batches, batch_runs, assessments, single_runs, exports, presets,
+    for module in (system, scans, scan_inputs, batches, batch_runs, assessments, single_runs, exports, packages, presets,
                    compress):
         app.include_router(module.router, prefix=API_PREFIX, responses=errors.RESPONSES)
     if frontend is not None:
