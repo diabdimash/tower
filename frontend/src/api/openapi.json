@@ -1240,6 +1240,155 @@
         "title": "Body_import_scan",
         "type": "object"
       },
+      "BulkChange": {
+        "additionalProperties": false,
+        "description": "Set these inputs on every scan chosen: a preset's inputs first, then the values typed. Nothing else changes.",
+        "properties": {
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "scan_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Scan Ids",
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "scan_ids"
+        ],
+        "title": "BulkChange",
+        "type": "object"
+      },
+      "BulkOutcome": {
+        "properties": {
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "now_stale": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Now Stale",
+            "type": "array"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresetName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unchanged": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unchanged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "unchanged",
+          "now_stale",
+          "preset"
+        ],
+        "title": "BulkOutcome",
+        "type": "object"
+      },
+      "BulkSheet": {
+        "description": "The chosen scans' inputs together: each input they agree on with its\nvalue, each they differ on with how many values it has. A scan without\ninputs counts as the defaults, as its own inputs screen shows them.",
+        "properties": {
+          "agreed": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Agreed",
+            "type": "object"
+          },
+          "mixed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Mixed",
+            "type": "object"
+          },
+          "pipe_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pipe Types",
+            "type": "array"
+          },
+          "presets": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Presets",
+            "type": "object"
+          },
+          "scans": {
+            "title": "Scans",
+            "type": "integer"
+          },
+          "without_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Inputs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scans",
+          "agreed",
+          "mixed",
+          "without_inputs",
+          "presets",
+          "pipe_types"
+        ],
+        "title": "BulkSheet",
+        "type": "object"
+      },
       "CellEdit": {
         "additionalProperties": false,
         "properties": {
@@ -2053,6 +2202,26 @@
         "title": "Problem",
         "type": "object"
       },
+      "RatesUsed": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/BulkOutcome"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/ScanRate"
+            },
+            "title": "Rates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rates",
+          "outcome"
+        ],
+        "title": "RatesUsed",
+        "type": "object"
+      },
       "Reading": {
         "properties": {
           "col": {
@@ -2372,6 +2541,24 @@
         "title": "Scan",
         "type": "object"
       },
+      "ScanChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "scan_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Scan Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scan_ids"
+        ],
+        "title": "ScanChoice",
+        "type": "object"
+      },
       "ScanIds": {
         "additionalProperties": false,
         "description": "Scans to move into a batch, take out of it, or its scans in a new order.",
@@ -2513,6 +2700,53 @@
           "summary"
         ],
         "title": "ScanQuality",
+        "type": "object"
+      },
+      "ScanRate": {
+        "description": "A scan's auto corrosion rate, or why it has none.",
+        "properties": {
+          "current_mm_per_yr": {
+            "title": "Current Mm Per Yr",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoCorrosionRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "rate",
+          "why",
+          "current_mm_per_yr"
+        ],
+        "title": "ScanRate",
         "type": "object"
       },
       "SensitivityAnswer": {
@@ -4665,6 +4899,320 @@
         "summary": "List Presets",
         "tags": [
           "presets"
+        ]
+      }
+    },
+    "/api/scan-inputs": {
+      "post": {
+        "description": "Set the values given (after a preset's, if one is named) on every scan\nchosen, and nothing else; under the rules one scan's inputs follow. A\nvalue refused for any scan is 422 with the scans named, and saves nothing.",
+        "operationId": "bulk_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOutcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Bulk Change",
+        "tags": [
+          "scan inputs"
+        ]
+      }
+    },
+    "/api/scan-inputs/auto-corrosion-rates": {
+      "post": {
+        "description": "Each scan's auto corrosion rate with its saved inputs, or why it has none; nothing saved.",
+        "operationId": "auto_corrosion_rates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScanRate"
+                  },
+                  "title": "Response Auto Corrosion Rates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Auto Corrosion Rates",
+        "tags": [
+          "scan inputs"
+        ]
+      }
+    },
+    "/api/scan-inputs/auto-corrosion-rates/use": {
+      "post": {
+        "description": "Work each rate out again and save it as that scan's corrosion rate; scans without one are left as they are.",
+        "operationId": "use_auto_corrosion_rates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatesUsed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Use Auto Corrosion Rates",
+        "tags": [
+          "scan inputs"
+        ]
+      }
+    },
+    "/api/scan-inputs/preview": {
+      "post": {
+        "description": "What the change would do (the scans it changes, the answers it makes stale), or 422 for what it refuses; nothing saved.",
+        "operationId": "bulk_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOutcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Bulk Preview",
+        "tags": [
+          "scan inputs"
+        ]
+      }
+    },
+    "/api/scan-inputs/sheet": {
+      "post": {
+        "description": "The chosen scans' inputs together: those they agree on, and how many values each of the others has.",
+        "operationId": "bulk_sheet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Bulk Sheet",
+        "tags": [
+          "scan inputs"
         ]
       }
     },

@@ -15,6 +15,28 @@ const selectClass =
 
 export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: string) => Promise<void> }) {
   const { sheet, onChoose } = props;
+  const changed = sheet.changed_from_preset.map((k) => LABELS[k as InputKey] ?? k);
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-sm">
+      <PresetChooser
+        onChoose={(preset) => onChoose(preset.id)}
+        note="The inputs the preset holds are replaced (geometry, material, loads, corrosion rate, years); the rest stay as they are."
+      />
+      {sheet.preset ? (
+        <span className="min-w-0 truncate text-muted-foreground" title={changed.join(", ")}>
+          Filled from <span className="font-medium text-foreground">{sheet.preset.name}</span>
+          {changed.length > 0 ? ` · ${changed.length} changed since: ${changed.join(", ")}` : " · unchanged"}
+        </span>
+      ) : (
+        <span className="text-muted-foreground">No preset</span>
+      )}
+    </div>
+  );
+}
+
+/** "Fill from preset": riser model, then pipe type, then joint type, as v1 offered them. */
+export function PresetChooser(props: { onChoose: (preset: Preset) => Promise<void> | void; note: string }) {
+  const { onChoose, note } = props;
   const [open, setOpen] = useState(false);
   const [presets, setPresets] = useState<Preset[] | "failed" | null>(null);
   const [model, setModel] = useState("");
@@ -41,17 +63,15 @@ export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: st
   async function choose(preset: Preset) {
     setBusy(null);
     try {
-      await onChoose(preset.id);
+      await onChoose(preset);
       setOpen(false);
     } catch (error) {
       setBusy(error instanceof Error ? error.message : String(error));
     }
   }
 
-  const changed = sheet.changed_from_preset.map((k) => LABELS[k as InputKey] ?? k);
   return (
-    <div className="flex min-w-0 items-center gap-2 text-sm">
-      <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button variant="outline">
             <ListRestart />
@@ -60,10 +80,7 @@ export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: st
         </PopoverTrigger>
         <PopoverContent className="w-80">
           <p className="mb-2 font-medium">Fill the inputs from a preset</p>
-          <p className="mb-3 text-xs text-muted-foreground">
-            The inputs the preset holds are replaced (geometry, material, loads, corrosion rate, years); the rest stay as
-            they are.
-          </p>
+          <p className="mb-3 text-xs text-muted-foreground">{note}</p>
           {presets === null && <p className="text-muted-foreground">Loading…</p>}
           {presets === "failed" && <p className="text-destructive">Couldn't load the presets.</p>}
           {Array.isArray(presets) && models.length === 0 && <p className="text-muted-foreground">No presets yet.</p>}
@@ -86,16 +103,7 @@ export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: st
             </div>
           )}
         </PopoverContent>
-      </Popover>
-      {sheet.preset ? (
-        <span className="min-w-0 truncate text-muted-foreground" title={changed.join(", ")}>
-          Filled from <span className="font-medium text-foreground">{sheet.preset.name}</span>
-          {changed.length > 0 ? ` · ${changed.length} changed since: ${changed.join(", ")}` : " · unchanged"}
-        </span>
-      ) : (
-        <span className="text-muted-foreground">No preset</span>
-      )}
-    </div>
+    </Popover>
   );
 }
 

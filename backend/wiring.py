@@ -12,6 +12,7 @@ from typing import Optional
 
 from backend.jobs.runner import JobRunner
 from backend.services.batch_runs import BatchRunService
+from backend.services.bulk_inputs import BulkInputsService
 from backend.services.batches import BatchService
 from backend.services.single_runs import SingleRunService
 from backend.services.assessments import AssessmentService
@@ -89,6 +90,7 @@ class Backend:
     single_runs: SingleRunService = field(init=False)
     batch_service: BatchService = field(init=False)   # batches and their scans; the store is `batches`
     batch_runs: BatchRunService = field(init=False)
+    bulk_inputs: BulkInputsService = field(init=False)
     readings_export: ReadingsExportService = field(init=False)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
@@ -110,6 +112,8 @@ class Backend:
             self.reading_view))
         object.__setattr__(self, 'batch_runs', BatchRunService(
             self.batches, self.scans, self.jobs, self.batch_service, self.single_runs))
+        object.__setattr__(self, 'bulk_inputs', BulkInputsService(
+            self.scans, self.presets, self.scan_inputs, self.assessments.store))
         self.batch_service.failures = self.batch_runs.failures          # failed runs of either kind, for each row
         self.single_runs.assessing_in_batch = self.batch_runs.assessing_in   # a batch run still to do the scan
         object.__setattr__(self, 'readings_export',

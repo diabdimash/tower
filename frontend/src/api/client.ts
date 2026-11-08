@@ -332,3 +332,31 @@ export function fetchBatchRun(jobId: string) {
 export function cancelBatchRun(jobId: string) {
   return data(api.POST("/api/batch-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
 }
+
+// ---------------------------------------------------------------- inputs for many scans (M6 slice 4)
+export type BulkSheet = Schemas["BulkSheet"];
+export type BulkChange = Schemas["BulkChange"];
+export type BulkOutcome = Schemas["BulkOutcome"];
+export type ScanRate = Schemas["ScanRate"];
+export type RatesUsed = Schemas["RatesUsed"];
+
+export function fetchBulkSheet(scanIds: string[]) {
+  return data(api.POST("/api/scan-inputs/sheet", { body: { scan_ids: scanIds } }));
+}
+
+/** What the change would do, or a 422 naming what it refuses; nothing saved. */
+export function previewBulkChange(change: BulkChange) {
+  return data(api.POST("/api/scan-inputs/preview", { body: change }));
+}
+
+export function applyBulkChange(change: BulkChange) {
+  return data(api.POST("/api/scan-inputs", { body: change }));
+}
+
+export function fetchAutoRates(scanIds: string[]) {
+  return data(api.POST("/api/scan-inputs/auto-corrosion-rates", { body: { scan_ids: scanIds } }));
+}
+
+export function applyAutoRates(scanIds: string[]) {
+  return data(api.POST("/api/scan-inputs/auto-corrosion-rates/use", { body: { scan_ids: scanIds } }));
+}

@@ -160,6 +160,7 @@ a = Analysis(
             'backend.domain.single_run', 'backend.services.single_runs', 'backend.jobs.single_run', 'api.routes.single_runs',
             'backend.services.batches', 'api.routes.batches', 'backend.domain.batch_view', 'backend.store.reading_summaries',
             'backend.domain.batch_run', 'backend.services.batch_runs', 'backend.jobs.batch_run', 'backend.jobs.lane', 'api.routes.batch_runs',
+            'backend.domain.bulk_inputs', 'backend.services.bulk_inputs', 'api.routes.scan_inputs',
             'backend.jobs.export_readings', 'xlsxwriter',
 
             # Corrosion - core services (may be Cython .pyd)

@@ -96,7 +96,7 @@ class ScanInputsService:
         def merge(current: Optional[AssessmentInputs], preset_id: Optional[str]):
             base = current or AssessmentInputs()
             changed = {k for k, v in change.values.items() if k not in AssessmentInputs.model_fields or getattr(base, k) != v}
-            return _checked(base, change.values, changed), preset_id
+            return checked(base, change.values, changed), preset_id
 
         inputs, preset_id = self.scans.change_inputs(scan_id, merge)
         return self._sheet(scan_id, inputs, preset_id)
@@ -157,7 +157,7 @@ def derived(inputs: AssessmentInputs, n_rows: int, n_cols: int) -> DerivedInputs
         differential_pressure_psi=bottom.differential_psi)
 
 
-def _checked(base: AssessmentInputs, values: Dict[str, Any], changed: Set[str]) -> AssessmentInputs:
+def checked(base: AssessmentInputs, values: Dict[str, Any], changed: Set[str]) -> AssessmentInputs:
     try:
         inputs = AssessmentInputs(**{**base.model_dump(), **values})
     except pydantic.ValidationError as e:

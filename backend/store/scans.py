@@ -14,7 +14,7 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pyarrow as pa
@@ -189,6 +189,30 @@ class ScanStore:
             conn.execute('UPDATE scans SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
                          (inputs.model_dump_json(), preset_id, scan_id))
         return inputs, preset_id
+
+    def change_many_inputs(self, scan_ids: Sequence[str],
+                           change: Callable[[str, Optional[AssessmentInputs], Optional[str]],
+                                            Tuple[AssessmentInputs, Optional[str]]],
+                           verdict: Callable[[], None]
+                           ) -> Dict[str, Tuple[AssessmentInputs, Optional[str]]]:
+        """
+        change_inputs for many scans under one write lock: each scan's inputs
+        and preset id as change makes them, then verdict(), which may raise
+        to leave every scan as it was.
+        """
+        out = {}
+        with self.db.transaction() as conn:
+            for scan_id in scan_ids:
+                row = conn.execute('SELECT inputs_json, inputs_preset_id FROM scans WHERE id = ?', (scan_id,)).fetchone()
+                if row is None:
+                    raise ScanNotFound(scan_id)
+                current = AssessmentInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
+                inputs, preset_id = change(scan_id, current, row['inputs_preset_id'])
+                conn.execute('UPDATE scans SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
+                             (inputs.model_dump_json(), preset_id, scan_id))
+                out[scan_id] = (inputs, preset_id)
+            verdict()
+        return out
 
     def all_inputs_preset_ids(self) -> Dict[str, Optional[str]]:
         """Scan id -> the preset its inputs were last filled from, for every scan."""

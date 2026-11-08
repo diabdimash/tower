@@ -9,7 +9,7 @@
 // Assess takes the scans that need it (or those selected), saying which before
 // it starts; the run is followed in a strip under the header, and rows update
 // as each scan finishes.
-import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -37,6 +37,7 @@ import { planText } from "./batchRun";
 import { BatchRunStrip } from "./BatchRunStrip";
 import { BatchSummary } from "./BatchSummary";
 import { BatchTable } from "./BatchTable";
+import { BulkInputs } from "./BulkInputs";
 import { columnsFor, nextSort, parseTable, tableSearch, visibleRows, withValidSort, type TableState, type View } from "./tableState";
 import { MoveToBatch } from "./MoveToBatch";
 import { useBatchRun } from "./useBatchRun";
@@ -52,7 +53,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   const [qualityFailed, setQualityFailed] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [dialog, setDialog] = useState<"rename" | "move" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "move" | "delete" | "inputs" | null>(null);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState<{ ids?: string[] } | null>(null);   // Assess, before it starts
@@ -325,6 +326,10 @@ export function BatchScreen({ batchId }: { batchId: string }) {
             ) : (
               <div className="sticky top-0 z-10 flex h-9 items-center gap-1 overflow-x-auto rounded-lg border bg-accent px-2 text-accent-foreground">
                 <span className="shrink-0 px-1 font-medium">{chosen.length} selected</span>
+                <Button variant="ghost" size="sm" onClick={() => setDialog("inputs")}>
+                  <SlidersHorizontal />
+                  Inputs…
+                </Button>
                 <Button variant="ghost" size="sm" disabled={batchRun.going} onClick={() => setAsking({ ids: chosen.map((r) => r.scan.id) })}>
                   <Play />
                   Assess
@@ -394,6 +399,22 @@ export function BatchScreen({ batchId }: { batchId: string }) {
             setDialog(null);
             setSelected(new Set());
             setNotice({ text: `${chosen.length} scan${chosen.length === 1 ? "" : "s"} moved to ${to.name}` });
+            void load();
+          }}
+        />
+      )}
+      {dialog === "inputs" && (
+        <BulkInputs
+          scanIds={chosen.map((r) => r.scan.id)}
+          onClose={() => setDialog(null)}
+          onDone={(outcome, what) => {
+            setDialog(null);
+            const n = outcome.changed.length;
+            const stale = outcome.now_stale.length;
+            setNotice({
+              text: `${what}: ${n} scan${n === 1 ? "" : "s"} changed${outcome.unchanged.length ? `, ${outcome.unchanged.length} had them already` : ""}${stale ? `; ${stale} answer${stale === 1 ? " is" : "s are"} now stale` : ""}.`,
+            });
+            setQuality(null);   // the limits may have changed
             void load();
           }}
         />
