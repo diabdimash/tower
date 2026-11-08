@@ -295,3 +295,17 @@ export function importIntoBatch(batchId: string, file: File): Promise<Scan> {
     }),
   );
 }
+
+export type BatchOverview = Schemas["BatchOverview"];
+export type BatchRow = Schemas["BatchRow"];
+export type BatchSummary = Schemas["BatchSummary"];
+export type ScanQuality = Schemas["ScanQuality"];
+
+export function fetchBatchOverview(batchId: string) {
+  return data(api.GET("/api/batches/{batch_id}/overview", { params: { path: { batch_id: batchId } } }));
+}
+
+/** Each scan's valid readings; the first time, the backend reads every scan's readings (a few seconds for hundreds). */
+export function fetchBatchQuality(batchId: string) {
+  return data(api.GET("/api/batches/{batch_id}/quality", { params: { path: { batch_id: batchId } } }));
+}

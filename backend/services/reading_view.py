@@ -1,19 +1,27 @@
 # backend/services/reading_view.py
-"""A scan's readings against its reading limits (or others, to preview them): classes and a summary."""
+"""
+A scan's readings against its reading limits (or others, to preview them):
+classes and a summary. Summaries are kept by readings fingerprint, limits and
+engine version (store/reading_summaries.py), so a batch's quality view reads
+them rather than classifying every scan each time.
+"""
 
 from typing import Optional, Tuple
 
 import numpy as np
 
 from backend.domain.reading_view import BandCount, ExcludedCounts, ReadingLimits, ReadingSummary
+from backend.store.reading_summaries import ReadingSummaryStore
 from backend.store.scans import ScanStore
+from engine import ENGINE_VERSION
 from engine.corrosion import bands
 from engine.corrosion.cleanliness import LOW_CLEANLINESS_WARNING_THRESHOLD, reading_limits
 
 
 class ReadingViewService:
-    def __init__(self, scans: ScanStore):
+    def __init__(self, scans: ScanStore, kept: Optional[ReadingSummaryStore] = None):
         self.scans = scans
+        self.kept = kept
 
     def limits(self, scan_id: str, preview: Optional[ReadingLimits] = None) -> Tuple[ReadingLimits, bool]:
         """The limits to use, and whether they are the scan's own (from its current inputs)."""
@@ -27,8 +35,20 @@ class ReadingViewService:
 
     def summary(self, scan_id: str, preview: Optional[ReadingLimits] = None) -> ReadingSummary:
         limits, own = self.limits(scan_id, preview)
+        fingerprint = self.scans.get(scan_id).fingerprint   # the readings summarised are this version's, saved or not since
+        if self.kept is not None:
+            kept = self.kept.get(fingerprint, limits, ENGINE_VERSION)
+            if kept is not None:
+                return kept.model_copy(update={'limits_are_the_scans': own})
+        summary = self._summarise(self.scans.grid(scan_id, fingerprint).readings, limits, own)
+        if self.kept is not None:
+            self.kept.put(fingerprint, limits, ENGINE_VERSION, summary)
+        return summary
+
+    @staticmethod
+    def _summarise(readings: np.ndarray, limits: ReadingLimits, own: bool) -> ReadingSummary:
         engine_limits = reading_limits(limits.model_dump())
-        result = self._classify(scan_id, limits)
+        result = bands.classify(readings, **engine_limits)
         nominal = engine_limits['nominal_mm']
         counts = result.counts
         ranges = bands.band_ranges_mm(nominal)

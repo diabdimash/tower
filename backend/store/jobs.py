@@ -69,6 +69,17 @@ class JobStore:
                                (kind, key)).fetchone()
         return self.get(row['id']) if row else None
 
+    def newest_failed_keys(self, kind: str) -> Dict[str, str]:
+        """Key -> job id, for each key whose newest job of this kind failed on it."""
+        with self.db.read() as conn:
+            rows = conn.execute(
+                'SELECT item_key, job_id, state FROM ('
+                '  SELECT i.item_key, i.job_id, i.state, ROW_NUMBER() OVER ('
+                '    PARTITION BY i.item_key ORDER BY j.created_at DESC, j.rowid DESC) AS newest'
+                '  FROM job_items i JOIN jobs j ON j.id = i.job_id WHERE j.kind = ?'
+                ') WHERE newest = 1 AND state = ?', (kind, 'failed')).fetchall()
+        return {r['item_key']: r['job_id'] for r in rows}
+
     def get(self, job_id: str) -> Job:
         with self.db.read() as conn:
             row = conn.execute(_JOB_SELECT + ' WHERE j.id = ? GROUP BY j.id', (job_id,)).fetchone()

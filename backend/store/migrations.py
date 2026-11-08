@@ -292,6 +292,20 @@ MIGRATIONS: Tuple[Migration, ...] = (
         'DROP INDEX idx_batch_scans_scan',
         'CREATE UNIQUE INDEX idx_batch_scans_scan ON batch_scans (scan_id)',
     )),
+    Migration(11, 'reading_summaries', (
+        # A scan's valid readings and excluded counts for some limits, kept so a batch's
+        # quality view doesn't classify every scan each time. Keyed by the readings'
+        # content fingerprint, the limits and the engine version, so it never goes stale.
+        """
+        CREATE TABLE reading_summaries (
+            fingerprint    TEXT NOT NULL,
+            limits_json    TEXT NOT NULL,
+            engine_version TEXT NOT NULL,
+            summary_json   TEXT NOT NULL,
+            PRIMARY KEY (fingerprint, limits_json, engine_version)
+        )
+        """,
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

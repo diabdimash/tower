@@ -190,6 +190,11 @@ class ScanStore:
                          (inputs.model_dump_json(), preset_id, scan_id))
         return inputs, preset_id
 
+    def all_inputs_preset_ids(self) -> Dict[str, Optional[str]]:
+        """Scan id -> the preset its inputs were last filled from, for every scan."""
+        with self.db.read() as conn:
+            return {r['id']: r['inputs_preset_id'] for r in conn.execute('SELECT id, inputs_preset_id FROM scans')}
+
     def inputs_preset_id(self, scan_id: str) -> Optional[str]:
         """The preset the scan's inputs were last filled from, if any."""
         with self.db.read() as conn:

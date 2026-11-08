@@ -84,6 +84,10 @@ _Avoid_: window data, drill-down data
 An assessment whose scan or inputs have changed since it was made.
 _Avoid_: outdated, needs recalc
 
+**Needs assessing**:
+A scan whose answer is missing or not current: never assessed, its newest assessment stale or made by an older engine, or its last run failed on the readings and inputs it has now. A scan without inputs can't be assessed and is counted apart.
+_Avoid_: pending (v1's word, which lost the old answer)
+
 **Single run**:
 Assessing one scan with its own inputs, from its assessment screen. It assesses the readings and inputs as they were shown when it was asked for, even if they change while it runs. A scan has at most one going at a time; it can be cancelled (nothing is kept), and it carries on if the screen is left. One cut short because the app stopped is carried on when asked for again.
 _Avoid_: session calc, assessment run

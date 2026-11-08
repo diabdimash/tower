@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api.deps import get_backend
 from backend.domain.batch import Batch, BatchDeletion, BatchDraft, ScanIds
+from backend.domain.batch_view import BatchOverview, ScanQuality
 from backend.domain.scan import Scan
 from backend.wiring import Backend
 
@@ -33,6 +34,18 @@ def get_batch(batch_id: str, backend: Backend = Depends(get_backend)) -> Batch:
 def rename_batch(batch_id: str, draft: BatchDraft, backend: Backend = Depends(get_backend)) -> Batch:
     """Its name and description."""
     return backend.batch_service.rename(batch_id, draft)
+
+
+@router.get('/{batch_id}/overview', response_model=BatchOverview)
+def batch_overview(batch_id: str, backend: Backend = Depends(get_backend)) -> BatchOverview:
+    """Every scan in order with its state and newest answer, and how the batch stands against the levels."""
+    return backend.batch_service.overview(batch_id)
+
+
+@router.get('/{batch_id}/quality', response_model=List[ScanQuality])
+async def batch_quality(batch_id: str, backend: Backend = Depends(get_backend)) -> List[ScanQuality]:
+    """Each scan's valid readings and excluded counts, in order; the first time, each scan's readings are read."""
+    return await run_in_threadpool(backend.batch_service.quality, batch_id)
 
 
 @router.get('/{batch_id}/deletion', response_model=BatchDeletion)

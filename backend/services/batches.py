@@ -2,18 +2,32 @@
 """
 Batches and their scans: making, renaming and ordering a batch, importing
 files into it, moving scans into it (out of any other: a scan is in at most
-one), taking them out, and deleting it with or without its scans.
+one), taking them out, and deleting it with or without its scans; and what
+the batch screen shows (an overview of every scan's state and answer, and
+each scan's valid readings).
 """
 
-from typing import List, Optional, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, List, Optional, Sequence
 
+from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, AssessmentState
 from backend.domain.batch import Batch, BatchDeletion, BatchDraft
+from backend.domain.batch_view import (NEEDS_ASSESSING, BatchOverview, BatchRow, BatchSummary, CheckCell, Lowest,
+                                       ScanQuality, ScanState)
+from backend.domain.reading_view import ReadingLimits
+from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
+from backend.domain.results import input_changes
 from backend.domain.scan import Scan
+from backend.domain.scan_inputs import PresetName
+from backend.domain.single_run import SingleRun
+from backend.services.assessments import AssessmentService
+from backend.services.reading_view import ReadingViewService
 from backend.services.scan_import import ScanImportService
 from backend.services.single_runs import SingleRunService
-from backend.store.assessments import AssessmentStore
 from backend.store.batches import BatchStore
+from backend.store.presets import PresetStore
 from backend.store.scans import ScanStore
+from engine import ENGINE_VERSION
 
 
 class NotInBatch(Exception):
@@ -25,13 +39,16 @@ class ScanBusy(Exception):
 
 
 class BatchService:
-    def __init__(self, batches: BatchStore, scans: ScanStore, assessments: AssessmentStore,
-                 scan_import: ScanImportService, single_runs: SingleRunService):
+    def __init__(self, batches: BatchStore, scans: ScanStore, assessments: AssessmentService,
+                 scan_import: ScanImportService, single_runs: SingleRunService, presets: PresetStore,
+                 reading_view: ReadingViewService):
         self.batches = batches
         self.scans = scans
         self.assessments = assessments
         self.scan_import = scan_import
         self.single_runs = single_runs
+        self.presets = presets
+        self.reading_view = reading_view
 
     def list(self) -> List[Batch]:
         return self.batches.list()
@@ -107,6 +124,46 @@ class BatchService:
                 self.scans.delete(scan_id)
         return told.model_copy(update={'scans_deleted': with_scans})
 
+    # ------------------------------------------------------------ what the batch screen shows
+    def overview(self, batch_id: str) -> BatchOverview:
+        """Every scan in the batch's order with its state and newest answer, and how the batch stands."""
+        batch = self.batches.get(batch_id)
+        ids = self.batches.scan_ids(batch_id)
+        wanted = set(ids)
+        scans = {s.id: s for s in self.scans.list() if s.id in wanted}
+        latest = self.assessments.store.latest_per_scan()
+        states = self.assessments.latest_states()
+        inputs = self.scans.all_inputs()
+        presets = {p.id: p for p in self.presets.list()}
+        preset_ids = self.scans.all_inputs_preset_ids()
+        failed = self.single_runs.failed_latest()
+        rows = []
+        for position, scan_id in enumerate(ids, start=1):
+            preset = presets.get(preset_ids.get(scan_id) or '')
+            current = inputs.get(scan_id)
+            changed = (sorted(k for k, v in preset.inputs.items() if current is not None and getattr(current, k) != v)
+                       if preset else [])
+            rows.append(_row(position, scans[scan_id], latest.get(scan_id), states.get(scan_id), current,
+                             failed.get(scan_id),
+                             PresetName(id=preset.id, name=preset.name) if preset else None, changed))
+        return BatchOverview(batch=batch, engine_version_now=ENGINE_VERSION, limits=REMAINING_LIFE_LIMITS, rows=rows,
+                             summary=_summary(rows))
+
+    def quality(self, batch_id: str) -> List[ScanQuality]:
+        """Each scan's valid readings and excluded counts with its own limits, in the batch's order (kept once worked out)."""
+        self.batches.get(batch_id)
+        ids = self.batches.scan_ids(batch_id)
+        prints = {s.id: s.fingerprint for s in self.scans.list()}
+        inputs = self.scans.all_inputs()
+        limits = {i: ReadingLimits.of(inputs.get(i)) for i in ids}
+        kept = (self.reading_view.kept.get_many([(prints[i], limits[i]) for i in ids], ENGINE_VERSION)
+                if self.reading_view.kept else {})
+        found = {i: kept.get((prints[i], limits[i].model_dump_json())) for i in ids}
+        missing = [i for i in ids if found[i] is None]
+        with ThreadPoolExecutor(max_workers=4) as pool:   # reading and classifying release the GIL for most of their time
+            found.update(zip(missing, pool.map(self.reading_view.summary, missing)))
+        return [ScanQuality(scan_id=i, summary=found[i].model_copy(update={'limits_are_the_scans': True})) for i in ids]
+
     def _being_assessed(self, scan_id: str) -> bool:
         run = self.single_runs.latest(scan_id)
         return run is not None and run.state in ('starting', 'running')
@@ -117,3 +174,70 @@ class BatchService:
         strangers = [s for s in scan_ids if s not in mine]
         if strangers:
             raise NotInBatch(f'{len(strangers)} of the scans named are not in this batch')
+
+
+def _row(position: int, scan: Scan, newest: Optional[Assessment], state: Optional[AssessmentState],
+         current: Optional[AssessmentInputs], run: Optional[SingleRun], preset: Optional[PresetName],
+         changed_from_preset: List[str]) -> BatchRow:
+    """A scan's place in the batch, what its answer is now and why."""
+    kind: ScanState
+    failure = None
+    if _failed_since(run, newest, scan, current):
+        kind, failure = 'failed', run.error or 'its last run failed'
+    elif newest is None:
+        kind = 'no_inputs' if current is None else 'not_assessed'
+    elif state is not None and state.stale:
+        kind = 'stale'
+    elif state is not None and state.older_engine:
+        kind = 'older_engine'
+    else:
+        kind = 'up_to_date'
+    stale = state is not None and state.stale
+    lowest = state.lowest_remaining_life_years if state else None
+    return BatchRow(
+        position=position, scan=scan, state=kind, assessment=state,
+        changed_inputs=[c.key for c in input_changes(newest.inputs, current)] if stale and newest and current else [],
+        inputs_cleared=stale and current is None, failure=failure,
+        checks=[] if newest is None else [_cell(newest, check) for check in CHECKS],
+        lowest_remaining_life_years=lowest, lowest_level=REMAINING_LIFE_LIMITS.level(lowest),
+        inputs=current, preset=preset, changed_from_preset=changed_from_preset)
+
+
+def _failed_since(run: Optional[SingleRun], newest: Optional[Assessment], scan: Scan,
+                  current: Optional[AssessmentInputs]) -> bool:
+    """Its newest run failed, after its newest assessment, on the readings and inputs it has now."""
+    return (run is not None and run.state == 'failed' and current is not None
+            and (newest is None or run.created_at > newest.created_at)
+            and run.inputs_fingerprint == current.fingerprint and run.readings_version == scan.version)
+
+
+def _cell(assessment: Assessment, check: str) -> CheckCell:
+    if not getattr(assessment.inputs, f'run_{check}'):
+        return CheckCell(check=check, ran=False)
+    years = _number(assessment.check(check).remaining_life_years)
+    sensitivity = None
+    if assessment.inputs.run_cf_sensitivity and check in ('cf_bottom', 'cf_top'):
+        sensitivity = _number(assessment.results.get(f'min_rl_{check}_sens_years'))
+    return CheckCell(check=check, ran=True, remaining_life_years=years, level=REMAINING_LIFE_LIMITS.level(years),
+                     sensitivity_years=sensitivity, sensitivity_level=REMAINING_LIFE_LIMITS.level(sensitivity))
+
+
+def _number(value) -> Optional[float]:
+    return None if value is None or (isinstance(value, float) and value != value) else float(value)
+
+
+def _summary(rows: List[BatchRow]) -> BatchSummary:
+    answered = [r for r in rows if r.lowest_remaining_life_years is not None]
+    count: Dict[str, int] = {}
+    for r in rows:
+        count[r.state] = count.get(r.state, 0) + 1
+    levels = [r.lowest_level for r in answered]
+    lowest = min(answered, key=lambda r: r.lowest_remaining_life_years, default=None)   # the first, on a tie
+    return BatchSummary(
+        scans=len(rows), red=levels.count('red'), amber=levels.count('amber'), ok=levels.count('ok'),
+        stale=count.get('stale', 0), older_engine=count.get('older_engine', 0), failed=count.get('failed', 0),
+        not_assessed=count.get('not_assessed', 0), no_inputs=count.get('no_inputs', 0),
+        needs_assessing=sum(count.get(s, 0) for s in NEEDS_ASSESSING),
+        lowest=None if lowest is None else Lowest(
+            scan_id=lowest.scan.id, name=lowest.scan.name, remaining_life_years=lowest.lowest_remaining_life_years,
+            level=lowest.lowest_level, state=lowest.state))

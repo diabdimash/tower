@@ -8,7 +8,7 @@ job when start() says to (api/background.py runs it on a thread).
 """
 
 from datetime import datetime, timezone
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 from backend.domain.single_run import SingleRun, AssessOrder, RunPins
 from backend.domain.job import Job
@@ -72,6 +72,11 @@ class SingleRunService:
         self.scans.get(scan_id)   # ScanNotFound for an unknown scan
         job = self.jobs.store.latest_with_key(RUN_JOB, scan_id)
         return self._run(job) if job else None
+
+    def failed_latest(self) -> Dict[str, SingleRun]:
+        """Scan id -> its newest run, for the scans whose newest run failed (one query, however many scans)."""
+        return {scan_id: self._run(self.jobs.get(job_id))
+                for scan_id, job_id in self.jobs.store.newest_failed_keys(RUN_JOB).items()}
 
     def get(self, job_id: str) -> SingleRun:
         return self._run(self._job(job_id))

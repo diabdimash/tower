@@ -782,6 +782,242 @@
         "title": "BatchDraft",
         "type": "object"
       },
+      "BatchOverview": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "engine_version_now": {
+            "title": "Engine Version Now",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RemainingLifeLimits"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BatchRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BatchSummary"
+          }
+        },
+        "required": [
+          "batch",
+          "engine_version_now",
+          "limits",
+          "rows",
+          "summary"
+        ],
+        "title": "BatchOverview",
+        "type": "object"
+      },
+      "BatchRow": {
+        "properties": {
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_from_preset": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed From Preset",
+            "type": "array"
+          },
+          "changed_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Inputs",
+            "type": "array"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckCell"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentInputs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs_cleared": {
+            "title": "Inputs Cleared",
+            "type": "boolean"
+          },
+          "lowest_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Level"
+          },
+          "lowest_remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Remaining Life Years"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresetName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scan": {
+            "$ref": "#/components/schemas/Scan"
+          },
+          "state": {
+            "enum": [
+              "up_to_date",
+              "stale",
+              "older_engine",
+              "failed",
+              "not_assessed",
+              "no_inputs"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "scan",
+          "state",
+          "assessment",
+          "changed_inputs",
+          "inputs_cleared",
+          "failure",
+          "checks",
+          "lowest_remaining_life_years",
+          "lowest_level",
+          "inputs",
+          "preset",
+          "changed_from_preset"
+        ],
+        "title": "BatchRow",
+        "type": "object"
+      },
+      "BatchSummary": {
+        "description": "How the batch's scans stand: each scan with an answer (its newest\nassessment, stale or not) counted by the level of its lowest remaining\nlife; then the scans whose answer is stale, by an older engine or failed,\nand those with no answer.",
+        "properties": {
+          "amber": {
+            "title": "Amber",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Lowest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs_assessing": {
+            "title": "Needs Assessing",
+            "type": "integer"
+          },
+          "no_inputs": {
+            "title": "No Inputs",
+            "type": "integer"
+          },
+          "not_assessed": {
+            "title": "Not Assessed",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "integer"
+          },
+          "older_engine": {
+            "title": "Older Engine",
+            "type": "integer"
+          },
+          "red": {
+            "title": "Red",
+            "type": "integer"
+          },
+          "scans": {
+            "title": "Scans",
+            "type": "integer"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scans",
+          "red",
+          "amber",
+          "ok",
+          "stale",
+          "older_engine",
+          "failed",
+          "not_assessed",
+          "no_inputs",
+          "needs_assessing",
+          "lowest"
+        ],
+        "title": "BatchSummary",
+        "type": "object"
+      },
       "Body_import_into_batch": {
         "properties": {
           "file": {
@@ -979,6 +1215,79 @@
           "ran"
         ],
         "title": "CheckAnswer",
+        "type": "object"
+      },
+      "CheckCell": {
+        "description": "One check's lowest remaining life in the scan's newest assessment.",
+        "properties": {
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "ran": {
+            "title": "Ran",
+            "type": "boolean"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          },
+          "sensitivity_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Level"
+          },
+          "sensitivity_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Years"
+          }
+        },
+        "required": [
+          "check",
+          "ran"
+        ],
+        "title": "CheckCell",
         "type": "object"
       },
       "DerivedInputs": {
@@ -1347,6 +1656,59 @@
           "values"
         ],
         "title": "InputsChange",
+        "type": "object"
+      },
+      "Lowest": {
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "remaining_life_years": {
+            "title": "Remaining Life Years",
+            "type": "number"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "up_to_date",
+              "stale",
+              "older_engine",
+              "failed",
+              "not_assessed",
+              "no_inputs"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "remaining_life_years",
+          "level",
+          "state"
+        ],
+        "title": "Lowest",
         "type": "object"
       },
       "Preset": {
@@ -1900,6 +2262,23 @@
           "pipe_types"
         ],
         "title": "ScanInputs",
+        "type": "object"
+      },
+      "ScanQuality": {
+        "properties": {
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ReadingSummary"
+          }
+        },
+        "required": [
+          "scan_id",
+          "summary"
+        ],
+        "title": "ScanQuality",
         "type": "object"
       },
       "SensitivityAnswer": {
@@ -3128,6 +3507,136 @@
           }
         },
         "summary": "Import Into Batch",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/overview": {
+      "get": {
+        "description": "Every scan in order with its state and newest answer, and how the batch stands against the levels.",
+        "operationId": "batch_overview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Batch Overview",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/quality": {
+      "get": {
+        "description": "Each scan's valid readings and excluded counts, in order; the first time, each scan's readings are read.",
+        "operationId": "batch_quality",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScanQuality"
+                  },
+                  "title": "Response Batch Quality",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Batch Quality",
         "tags": [
           "batches"
         ]

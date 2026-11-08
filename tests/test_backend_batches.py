@@ -8,7 +8,7 @@ from api.app import create_app
 from backend.domain.batch import BatchDraft
 from backend.services.batches import NotInBatch, ScanBusy
 from backend.store.batches import BatchNotFound
-from backend.store.migrations import migrate
+from backend.store.migrations import MIGRATIONS
 from backend.store.scans import ScanNotFound
 from backend.wiring import build_backend
 from test_backend_assessments import INPUTS, synthetic_grid
@@ -150,8 +150,8 @@ def test_the_store_allows_one_batch_per_scan_and_the_migration_settles_old_ones(
         conn.execute('DROP INDEX idx_batch_scans_scan')
         conn.execute('CREATE INDEX idx_batch_scans_scan ON batch_scans (scan_id)')
         conn.execute('INSERT INTO batch_scans (batch_id, scan_id, position) VALUES (?, ?, 0)', (second.id, scan))
-        conn.execute('DELETE FROM schema_version WHERE version = 10')
-    migrate(backend.db)
+        for statement in next(m for m in MIGRATIONS if m.name == 'one_batch_per_scan').statements:
+            conn.execute(statement)
     assert backend.batches.scan_ids(first.id) == [scan] and backend.batches.scan_ids(second.id) == []
     assert backend.scans.get(scan).batch_id == first.id
 
@@ -182,3 +182,125 @@ def test_routes(backend, scans):
     assert deleted.json()['scans_deleted'] is True
     assert client.get(f'/api/batches/{batch_id}').status_code == 404
     assert len(client.get('/api/scans').json()) == 3
+
+
+# ---------------------------------------------------------------- the batch screen (slice 2)
+from datetime import datetime, timedelta, timezone   # noqa: E402
+
+from backend.domain.preset import Preset   # noqa: E402
+from backend.domain.readings_edit import CellEdit, ReadingsEdit   # noqa: E402
+from backend.domain.single_run import SingleRun   # noqa: E402
+
+
+def _failed_run(backend, scan_id, error='the engine refused: no windows'):
+    scan = backend.scans.get(scan_id)
+    return SingleRun(job_id='j', scan_id=scan_id, state='failed', stopping=False, fraction=None, stage=None,
+                     readings_version=scan.version, inputs_fingerprint=backend.scans.inputs(scan_id).fingerprint,
+                     created_at=datetime.now(timezone.utc) + timedelta(seconds=5), finished_at=None, seconds=0,
+                     assessment_id=None, error=error)
+
+
+def test_the_overview_says_each_scans_state_and_answer(backend, scans, monkeypatch):
+    service = backend.batch_service
+    a = service.create(BatchDraft(name='A'))
+    six = scans + [backend.scans.add(f'joint {i}', synthetic_grid(rows=60, seed=i)).id for i in (4, 5)]
+    service.move(a.id, six)
+    up_to_date, stale_inputs, stale_readings, older, failed, not_assessed = six[:6]
+    for scan_id in six[:5]:
+        backend.scans.set_inputs(scan_id, INPUTS)
+        backend.assessments.assess(scan_id)
+    backend.scans.set_inputs(not_assessed, INPUTS)
+    no_inputs = backend.scans.add('joint 6', synthetic_grid(rows=60, seed=6)).id
+    service.move(a.id, [no_inputs])
+
+    backend.scans.set_inputs(stale_inputs, INPUTS.model_copy(update={'years_service': 12, 'rsfa': 0.85}))
+    scan = backend.scans.get(stale_readings)
+    backend.readings_edit.save(stale_readings, ReadingsEdit(base=scan.fingerprint, cells=[CellEdit(row=3, col=4, value=11.0)]))
+    with backend.db.transaction() as conn:
+        conn.execute("UPDATE assessments SET engine_version = '1.0.0' WHERE scan_id = ?", (older,))
+    run = _failed_run(backend, failed)   # on the inputs it has now
+    monkeypatch.setattr(backend.single_runs, 'failed_latest', lambda: {failed: run})
+
+    view = service.overview(a.id)
+    rows = {r.scan.id: r for r in view.rows}
+    assert [r.position for r in view.rows] == list(range(1, 8)) and [r.scan.id for r in view.rows] == six + [no_inputs]
+    assert {k: rows[k].state for k in rows} == {
+        up_to_date: 'up_to_date', stale_inputs: 'stale', stale_readings: 'stale', older: 'older_engine',
+        failed: 'failed', not_assessed: 'not_assessed', no_inputs: 'no_inputs'}
+    assert rows[stale_inputs].changed_inputs == ['years_service', 'rsfa'] and not rows[stale_inputs].inputs_cleared
+    assert rows[stale_readings].changed_inputs == [] and rows[stale_readings].assessment.readings_changed
+    assert rows[failed].failure == 'the engine refused: no windows'
+    assert rows[not_assessed].checks == [] and rows[not_assessed].lowest_remaining_life_years is None
+
+    # each check's answer is the newest assessment's, levelled by the backend
+    newest = backend.assessments.latest(up_to_date)
+    row = rows[up_to_date]
+    assert [c.check for c in row.checks] == ['collapse', 'burst', 'cf_bottom', 'cf_top']
+    for cell in row.checks:
+        assert cell.ran and cell.remaining_life_years == newest.check(cell.check).remaining_life_years
+        assert cell.level == view.limits.level(cell.remaining_life_years) and cell.sensitivity_years is None
+    assert row.lowest_remaining_life_years == min(c.remaining_life_years for c in row.checks)
+
+    s = view.summary
+    assert (s.scans, s.stale, s.older_engine, s.failed, s.not_assessed, s.no_inputs, s.needs_assessing) == (7, 2, 1, 1, 1, 1, 5)
+    answered = [r for r in view.rows if r.lowest_remaining_life_years is not None]
+    assert s.red + s.amber + s.ok == len(answered) == 5
+    assert s.lowest.remaining_life_years == min(r.lowest_remaining_life_years for r in answered)
+    assert s.lowest.scan_id == next(r.scan.id for r in answered if r.lowest_remaining_life_years == s.lowest.remaining_life_years)
+
+    # a failure on inputs since changed is not the scan's state any more
+    backend.scans.set_inputs(failed, INPUTS.model_copy(update={'years_service': 11}))
+    assert {r.scan.id: r.state for r in service.overview(a.id).rows}[failed] == 'stale'
+
+
+def test_checks_not_run_sensitivity_and_presets_in_the_overview(backend, scans):
+    service = backend.batch_service
+    a = service.create(BatchDraft(name='A'))
+    service.move(a.id, scans[:1])
+    preset = backend.presets.add(Preset(id='p1', name='FT-H - Booster Line', inputs={'years_service': 9.0, 'rsfa': 0.8},
+                                        created_at=datetime.now(timezone.utc)))
+    backend.scans.set_inputs(scans[0], INPUTS.model_copy(update={'run_burst': False, 'run_cf_sensitivity': True}))
+    backend.scan_inputs.apply_preset(scans[0], preset.id)
+    assessment = backend.assessments.assess(scans[0])
+    row = service.overview(a.id).rows[0]
+    assert row.preset.name == 'FT-H - Booster Line' and row.changed_from_preset == []
+    cells = {c.check: c for c in row.checks}
+    assert not cells['burst'].ran and cells['burst'].remaining_life_years is None
+    for check in ('cf_bottom', 'cf_top'):
+        assert cells[check].sensitivity_years == assessment.results[f'min_rl_{check}_sens_years']
+        assert cells[check].sensitivity_level == service.overview(a.id).limits.level(cells[check].sensitivity_years)
+    backend.scans.set_inputs(scans[0], backend.scans.inputs(scans[0]).model_copy(update={'rsfa': 0.9}))
+    assert service.overview(a.id).rows[0].changed_from_preset == ['rsfa']
+
+
+def test_quality_is_each_scans_reading_summary_and_kept(backend, scans, monkeypatch):
+    service = backend.batch_service
+    a = service.create(BatchDraft(name='A'))
+    service.move(a.id, scans)
+    backend.scans.set_inputs(scans[1], INPUTS)
+    first = service.quality(a.id)
+    assert [q.scan_id for q in first] == scans
+    for q in first:
+        assert q.summary == backend.reading_view.summary(q.scan_id)
+    assert first[1].summary.limits.minimum_real_value_mm == INPUTS.minimum_real_value_mm
+
+    def no_reading(*args, **kwargs):
+        raise AssertionError('read a scan again')
+    monkeypatch.setattr(backend.scans, 'grid', no_reading)
+    assert service.quality(a.id) == first   # kept: no readings read
+    backend.scans.set_inputs(scans[2], INPUTS)   # other limits: worked out again
+    with pytest.raises(AssertionError, match='read a scan again'):
+        service.quality(a.id)
+
+
+def test_only_a_scans_newest_run_counts_as_its_failure(backend):
+    store = backend.jobs.store
+    older = store.create('single_run', ['a'])
+    store.finish_item(older.id, 0, 'failed', error='boom')
+    newer = store.create('single_run', ['a'])
+    store.finish_item(newer.id, 0, 'done', result='x')
+    failed = store.create('single_run', ['b'])
+    store.finish_item(failed.id, 0, 'failed', error='no windows')
+    other_kind = store.create('assess', ['c'])
+    store.finish_item(other_kind.id, 0, 'failed', error='boom')
+    assert store.newest_failed_keys('single_run') == {'b': failed.id}

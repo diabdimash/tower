@@ -25,6 +25,7 @@ from backend.services.v1_fatigue_comparison import V1FatigueComparisonService
 from backend.services.v1_import import V1ImportService
 from backend.store.assessments import AssessmentStore
 from backend.store.batches import BatchStore
+from backend.store.reading_summaries import ReadingSummaryStore
 from backend.store.database import DATABASE_FILE, Database
 from backend.store.fatigue_assessments import FatigueAssessmentStore
 from backend.store.fatigue_presets import FatiguePresetStore
@@ -103,7 +104,8 @@ class Backend:
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
         object.__setattr__(self, 'single_runs', SingleRunService(self.scans, self.jobs))
         object.__setattr__(self, 'batch_service', BatchService(
-            self.batches, self.scans, self.assessments.store, self.scan_import, self.single_runs))
+            self.batches, self.scans, self.assessments, self.scan_import, self.single_runs, self.presets,
+            self.reading_view))
         object.__setattr__(self, 'readings_export',
                            ReadingsExportService(self.scans, self.jobs, self.data_root / 'exports'))
         imports = V1ImportStore(self.db)
@@ -127,7 +129,7 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     flaws = FlawStore(db, root / 'histograms')
     presets = PresetStore(db)
     return Backend(data_root=root, db=db, scans=scans, scan_import=ScanImportService(scans),
-                   reading_view=ReadingViewService(scans), readings_edit=ReadingsEditService(scans),
+                   reading_view=ReadingViewService(scans, ReadingSummaryStore(db)), readings_edit=ReadingsEditService(scans),
                    assessments=AssessmentService(scans, AssessmentStore(db)),
                    batches=BatchStore(db), presets=presets, scan_inputs=ScanInputsService(scans, presets),
                    flaws=flaws, fatigue=FatigueService(flaws, FatigueAssessmentStore(db)),
