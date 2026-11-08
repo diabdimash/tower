@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple, Any
 import math
 
+import numpy as np
+
 
 # Upper Reading Limit used when the inputs don't set one (the v1 fixed value)
 DEFAULT_UPPER_READING_LIMIT = 1.2
@@ -184,7 +186,7 @@ def reading_limits(inputs: Optional[dict]) -> dict:
     }
 
 
-def calculate_cleanliness(
+def _calculate_cleanliness_cells(
     grid_data: List[List[Any]],
     nominal_mm: Optional[float] = None,
     min_real_mm: Optional[float] = None,
@@ -357,7 +359,7 @@ def calculate_cleanliness(
     )
 
 
-def apply_cleanliness_filter(
+def _apply_cleanliness_filter_cells(
     grid_data: List[List[Any]],
     nominal_mm: Optional[float] = None,
     min_real_mm: Optional[float] = None,
@@ -387,7 +389,7 @@ def apply_cleanliness_filter(
     """
     
     # Calculate stats first
-    stats = calculate_cleanliness(grid_data, nominal_mm, min_real_mm, upper_limit_factor)
+    stats = _calculate_cleanliness_cells(grid_data, nominal_mm, min_real_mm, upper_limit_factor)
     
     if not grid_data or not grid_data[0]:
         return [], stats
@@ -432,6 +434,128 @@ def apply_cleanliness_filter(
         filtered_grid.append(filtered_row)
     
     return filtered_grid, stats
+
+
+# ---- the same, a whole grid at a time ---------------------------------------
+#
+# The two functions above go reading by reading in Python, ~0.6 s for a
+# 476,000-reading scan. A scan's readings are always numbers (NaN where there is
+# no reading), so the functions below classify them with numpy instead, giving
+# exactly what the loops give: the same counts, the same filtered grid, and
+# means summed in the loops' order (Python's sum, left to right), so a mean
+# rounded to 3 dp can't come out differently. Anything else - strings, None
+# among the numbers, ragged rows - goes through the loops as before.
+# tests/test_cleanliness_vectorised.py holds the two equal.
+
+def _numeric(grid_data: List[List[Any]]) -> Optional[np.ndarray]:
+    """The grid as float64, when every reading is a plain number (NaN allowed); else None."""
+    if not grid_data or not grid_data[0]:
+        return None
+    try:
+        arr = np.array(grid_data)
+    except ValueError:            # ragged rows
+        return None
+    if arr.ndim != 2 or arr.dtype.kind not in 'fiub':
+        return None
+    return arr.astype(np.float64, copy=False)
+
+
+def _masks(a: np.ndarray, nominal_mm, min_real_mm, upper_limit_factor):
+    has_nominal = nominal_mm is not None and nominal_mm > 0
+    has_min_real = min_real_mm is not None and min_real_mm > 0
+    upper_limit_factor = _limit_factor(upper_limit_factor)
+    upper_threshold = nominal_mm * upper_limit_factor if has_nominal else None
+    present = ~(np.isnan(a) | (a == 0))                       # layer 0: None, NaN or 0 is no reading
+    negative = present & (a < 0)                                # layer 1
+    rest = present & ~negative
+    above = rest & (a > upper_threshold) if has_nominal else np.zeros_like(present)   # layer 2
+    auto = rest & ~above
+    below = auto & (a < min_real_mm) if has_min_real else np.zeros_like(present)      # layer 3
+    valid = auto & ~below
+    return dict(has_nominal=has_nominal, has_min_real=has_min_real, upper_limit_factor=upper_limit_factor,
+                upper_threshold=upper_threshold, present=present, negative=negative, above=above, auto=auto,
+                below=below, valid=valid)
+
+
+def _view(values: np.ndarray):
+    """min, max and mean as the loops work them out (the mean summed left to right)."""
+    if values.size == 0:
+        return None, None, None
+    return float(values.min()), float(values.max()), sum(values.tolist()) / values.size
+
+
+def _stats(a: np.ndarray, m: dict, nominal_mm, min_real_mm) -> CleanlinessStats:
+    total_rows, total_cols = a.shape
+    total_cells = total_rows * total_cols
+    count = lambda mask: int(np.count_nonzero(mask))
+    original_empty = total_cells - count(m['present'])
+    negative_values, above_threshold, below_min_real = count(m['negative']), count(m['above']), count(m['below'])
+    valid_cells = count(m['valid'])
+    auto_filtered = original_empty + negative_values + above_threshold
+    pct = lambda n: (n / total_cells) * 100
+    partial_cleanliness_pct = ((total_cells - (original_empty + negative_values)) / total_cells) * 100
+    base_cleanliness_pct = (((total_cells - auto_filtered) / total_cells) * 100 if m['has_nominal']
+                            else partial_cleanliness_pct)
+    final_cleanliness_pct = (valid_cells / total_cells) * 100
+    lo, hi, mean = _view(a[m['valid']])
+    o_lo, o_hi, o_mean = _view(a[m['present']])
+    a_lo, a_hi, a_mean = _view(a[m['auto']])
+    r3 = lambda v: round(v, 3) if v is not None else None
+    upper_threshold = m['upper_threshold']
+    return CleanlinessStats(
+        total_rows=total_rows, total_cols=total_cols, total_cells=total_cells,
+        original_empty=original_empty, negative_values=negative_values, above_threshold=above_threshold,
+        below_min_real=below_min_real, auto_filtered=auto_filtered, total_filtered=auto_filtered + below_min_real,
+        valid_cells=valid_cells,
+        original_empty_pct=round(pct(original_empty), 2), negative_values_pct=round(pct(negative_values), 2),
+        above_threshold_pct=round(pct(above_threshold), 2), below_min_real_pct=round(pct(below_min_real), 2),
+        partial_cleanliness_pct=round(partial_cleanliness_pct, 2), base_cleanliness_pct=round(base_cleanliness_pct, 2),
+        final_cleanliness_pct=round(final_cleanliness_pct, 2),
+        nominal_mm=nominal_mm, min_real_mm=min_real_mm,
+        upper_threshold_mm=round(upper_threshold, 3) if upper_threshold else None,
+        upper_limit_factor=m['upper_limit_factor'], has_nominal=m['has_nominal'], has_min_real=m['has_min_real'],
+        low_cleanliness_warning=final_cleanliness_pct < LOW_CLEANLINESS_WARNING_THRESHOLD,
+        min_value=r3(lo), max_value=r3(hi), mean_value=r3(mean),
+        original_min_value=r3(o_lo), original_max_value=r3(o_hi), original_mean_value=r3(o_mean),
+        auto_min_value=r3(a_lo), auto_max_value=r3(a_hi), auto_mean_value=r3(a_mean),
+    )
+
+
+def calculate_cleanliness(
+    grid_data: List[List[Any]],
+    nominal_mm: Optional[float] = None,
+    min_real_mm: Optional[float] = None,
+    upper_limit_factor: Optional[float] = None,
+) -> CleanlinessStats:
+    """
+    Grid cleanliness statistics: each reading counted once, in the first
+    layer it fails (no reading, negative, above the Upper Reading Limit x
+    nominal when nominal is given, below min_real when given).
+    """
+    a = _numeric(grid_data)
+    if a is None:
+        return _calculate_cleanliness_cells(grid_data, nominal_mm, min_real_mm, upper_limit_factor)
+    return _stats(a, _masks(a, nominal_mm, min_real_mm, upper_limit_factor), nominal_mm, min_real_mm)
+
+
+def apply_cleanliness_filter(
+    grid_data: List[List[Any]],
+    nominal_mm: Optional[float] = None,
+    min_real_mm: Optional[float] = None,
+    upper_limit_factor: Optional[float] = None,
+) -> Tuple[List[List[Optional[float]]], CleanlinessStats]:
+    """
+    The grid with every reading that fails a layer (and every missing one) set
+    to None, as a new grid, and its statistics. Use this before calculations.
+    The original grid is not modified.
+    """
+    a = _numeric(grid_data)
+    if a is None:
+        return _apply_cleanliness_filter_cells(grid_data, nominal_mm, min_real_mm, upper_limit_factor)
+    m = _masks(a, nominal_mm, min_real_mm, upper_limit_factor)
+    filtered = a.astype(object)
+    filtered[~m['valid']] = None
+    return filtered.tolist(), _stats(a, m, nominal_mm, min_real_mm)
 
 
 def apply_auto_filter_only(

@@ -22,6 +22,12 @@ class NotAV1DataFolder(Exception):
     pass
 
 
+# v1's batch screen lists a batch's items ORDER BY created_at alone (display_order
+# is never set: every item of each of v1's batches has the same one), and items
+# added in the same second come back as inserted, so the rowid breaks the tie.
+_ITEM_ORDER = "COALESCE({t}.created_at, ''), {t}.rowid"
+
+
 class V1Folder:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
@@ -52,12 +58,17 @@ class V1Folder:
         return self._rows('SELECT id, name, description, created_at FROM batch_sessions ORDER BY created_at, id')
 
     def batch_items(self) -> List[Dict[str, Any]]:
-        return self._rows('SELECT b.id, b.batch_session_id, b.dataset_id, b.filename, b.display_order '
+        """Each batch's items in the order v1's batch screen lists them (see _ITEM_ORDER)."""
+        return self._rows('SELECT b.id, b.batch_session_id, b.dataset_id, b.filename '
                           'FROM batch_items b JOIN batch_sessions s ON s.id = b.batch_session_id '
-                          'ORDER BY s.created_at, s.id, b.display_order, b.created_at, b.id')
+                          'ORDER BY s.created_at, s.id, ' + _ITEM_ORDER.format(t='b'))
 
     def presets(self) -> List[Dict[str, Any]]:
         return self._rows('SELECT * FROM presets ORDER BY category, name')
+
+    def preset_named(self, name: str) -> Optional[Dict[str, Any]]:
+        rows = self._rows('SELECT * FROM presets WHERE name = ? ORDER BY created_at, id', name)
+        return rows[0] if rows else None
 
     def fatigue_sessions(self) -> List[Dict[str, Any]]:
         """Batch sessions first, in batch order, then single sessions oldest first."""
@@ -86,7 +97,12 @@ class V1Folder:
         return self._rows('SELECT * FROM sessions WHERE dataset_id = ? ORDER BY updated_at DESC, id', dataset_id)
 
     def batch_items_for(self, dataset_id: str) -> List[Dict[str, Any]]:
-        return self._rows('SELECT * FROM batch_items WHERE dataset_id = ? ORDER BY created_at, id', dataset_id)
+        """With `position`: the item's place in its batch as v1's batch screen lists it, from 0."""
+        return self._rows('SELECT b.*, (SELECT COUNT(*) FROM batch_items o WHERE o.batch_session_id = b.batch_session_id '
+                          "AND (COALESCE(o.created_at, '') < COALESCE(b.created_at, '') "
+                          "OR (COALESCE(o.created_at, '') = COALESCE(b.created_at, '') AND o.rowid < b.rowid))) "
+                          'AS position FROM batch_items b WHERE b.dataset_id = ? ORDER BY ' + _ITEM_ORDER.format(t='b'),
+                          dataset_id)
 
     def analysis(self, analysis_id: Optional[str]) -> Optional[Dict[str, Any]]:
         rows = self._rows("SELECT * FROM analyses WHERE id = ? AND status = 'complete'", analysis_id)

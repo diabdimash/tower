@@ -106,7 +106,7 @@ export function BatchTable(props: Props) {
             </th>
             <th className="w-6" />
             <th className="w-10 px-1 py-2 text-right font-medium">#</th>
-            {header(NAME_COLUMN, "min-w-40")}
+            {header(NAME_COLUMN, rows.some((r) => r.compressed) ? "min-w-56" : "min-w-40")}   {/* room for the compressed tag too */}
             {columns.map((c) => header(c))}
             {showState && header(STATE_COLUMN)}
           </tr>

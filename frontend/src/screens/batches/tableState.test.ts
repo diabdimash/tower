@@ -93,6 +93,8 @@ test("cells keep their precision, and empty is a dash", () => {
   assert.equal(formatCell(86.146, "pct"), "86.1%");
   assert.equal(formatCell(41867, "int"), "41,867");
   assert.equal(formatCell(0.5, "3"), "0.500");
+  // a min real value shows every place it has, up to 3 (v1's own inputs hold 22.86 and 12.001)
+  assert.deepEqual([10.8, 22.86, 12.001, 12.00012, 11].map((v) => formatCell(v, "upto3")), ["10.8", "22.86", "12.001", "12.0", "11.0"]);
   assert.equal(formatCell(null, "years"), "–");
   assert.equal(formatCell("Main Tube", "text"), "Main Tube");
 });

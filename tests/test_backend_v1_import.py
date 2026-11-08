@@ -17,7 +17,7 @@ from backend.wiring import build_backend
 BATCH_INPUTS = {'pipe_type': 'Main Tube', 'nominal_wall_in': 1.0, 's_mm': 9.5, 'years_service': 9,
                 'config_display': 'MR-6', 'c_mm': 26.2, 'mode': 'global'}
 SESSION_INPUTS = {**BATCH_INPUTS, 'years_service': 12, 'surprise_key': 3}
-EDITED_IN_SESSION = {**BATCH_INPUTS, 'years_service': 20}
+EDITED_IN_SESSION = {**BATCH_INPUTS, 'years_service': 20, 'config_display': 'MR-6 - Main Tube [Modified]'}
 BAD_INPUTS = {**BATCH_INPUTS, 'nominal_wall_in': 0}
 
 
@@ -87,7 +87,7 @@ def make_v1(root):
     db.executemany('INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?)', [
         ('s1', 'joint-1 closer look', 'd1', 'i1', json.dumps(SESSION_INPUTS), '2026-03-01 09:00:00'),
         ('s3', 'joint-3 edited', 'd3', 'i3', json.dumps(EDITED_IN_SESSION), '2026-03-05 09:00:00'),
-        ('s4', 'standalone', 'd4', None, json.dumps(BATCH_INPUTS), '2026-03-02 09:00:00'),
+        ('s4', 'standalone', 'd4', None, json.dumps({**BATCH_INPUTS, 'config_display': 'Broken'}), '2026-03-02 09:00:00'),
         ('s_none', 'no scan', None, None, None, '2026-03-03 09:00:00'),
     ])
     results = {'min_rl_collapse_years': 8.0, 'min_rl_burst_years': 60, 'series_burst_years': [60, 60]}
@@ -142,7 +142,8 @@ def test_the_plan_writes_nothing(backend, v1):
     before = folder_digest(root)
     plan = backend.v1_import.plan(root)
 
-    assert plan.dataset_ids == ['d2', 'd1', 'd3', 'd4']   # batch order (display_order), then standalone
+    # batch order as v1's screen shows it (when added, then as inserted; v1 never sets display_order), then standalone
+    assert plan.dataset_ids == ['d1', 'd2', 'd3', 'd4']
     assert (plan.in_batches, plan.standalone, plan.batches, plan.presets) == (3, 1, 2, 1)
     assert plan.missing_readings == ['d_gone.csv'] and plan.unused_skipped == 1
     assert plan.sessions_without_scan == ['no scan']
@@ -178,6 +179,15 @@ def test_an_import_brings_scans_batches_presets_and_v1_results(backend, v1):
     d3 = v2_id('scan', 'd3')
     assert backend.scans.inputs(d3).years_service == 20
     assert any("the session's are current" in n for n in backend.v1_import.imports.source(d3).notes)
+    # the preset v1 says the current inputs were filled from comes across with them
+    assert backend.scans.inputs_preset_id(d3) == v2_id('preset', 'p1')
+    d1 = v2_id('scan', 'd1')
+    assert backend.scans.inputs_preset_id(d1) is None
+    assert ('v1 says its inputs were filled from preset "MR-6", which v1 no longer has'
+            in backend.v1_import.imports.source(d1).notes)
+    d4 = v2_id('scan', 'd4')
+    assert backend.scans.inputs_preset_id(d4) is None
+    assert any('preset "Broken", which was left out of the import' in n for n in backend.v1_import.imports.source(d4).notes)
 
     # What v1 showed (the session's run, which also became the item's pointer) and the batch's own
     # latest run, each with the inputs it was made with; failed and superseded runs are not kept
@@ -201,7 +211,7 @@ def test_an_import_brings_scans_batches_presets_and_v1_results(backend, v1):
     # Batches in v1 order, scans in batch order; the missing scan is left out
     batches = {b.name: b for b in backend.batches.list()}
     assert batches['Riser A'].description == 'first'
-    assert backend.batches.scan_ids(batches['Riser A'].id) == [d2, d1]
+    assert backend.batches.scan_ids(batches['Riser A'].id) == [d1, d2]   # added together: as inserted, as v1 shows them
     assert backend.batches.scan_ids(batches['Riser B'].id) == [v2_id('scan', 'd3')]
     assert [p.name for p in backend.presets.list()] == ['MR-6 - Main Tube']
 

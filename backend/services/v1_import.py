@@ -30,7 +30,7 @@ from backend.store.fatigue_presets import FatiguePresetStore
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawStore
 from backend.store.histogram_source import HistogramUnavailable, read_histogram
-from backend.store.presets import PresetStore
+from backend.store.presets import PresetNotFound, PresetStore
 from backend.store.scans import ScanStore
 from backend.store.v1_folder import V1Folder, loads
 from backend.store.v1_imports import V1ImportStore
@@ -127,6 +127,13 @@ class V1ImportService:
             return self.import_flaw(v1_root, key[len(FLAW_KEY):])
         return self.import_scan(v1_root, key)
 
+    def _has_preset(self, preset_id: str) -> bool:
+        try:
+            self.presets.get(preset_id)
+            return True
+        except PresetNotFound:
+            return False
+
     # ------------------------------------------------------------ one flaw
     def import_flaw(self, v1_root: Path, session_id: str) -> str:
         """Bring one v1 fatigue session across as a flaw; safe to repeat. Returns the flaw id."""
@@ -188,9 +195,15 @@ class V1ImportService:
             notes.append(f'{len(sessions)} v1 sessions used these readings; the most recently changed, '
                          f'"{sessions[0]["name"]}", is the one compared with the batch item')
         name = items[0]['filename'] if items else sessions[0]['name']
-        inputs, input_notes = _current_inputs(items[0] if items else None, sessions[0] if sessions else None,
-                                              folder.latest_analysis_on(dataset_id))
+        inputs, input_notes, raw = _current_inputs(items[0] if items else None, sessions[0] if sessions else None,
+                                                   folder.latest_analysis_on(dataset_id))
         notes += input_notes
+        preset_id = _filled_from(folder, raw, notes) if inputs is not None else None
+        if preset_id is not None and not self._has_preset(preset_id):
+            name = str(raw['config_display']).strip().removesuffix(' [Modified]')
+            notes.append(f'v1 says its inputs were filled from preset "{name}", which was left out of the import '
+                         '(its values are not valid in v2)')
+            preset_id = None
         for item in items:
             if item['is_compressed']:
                 notes.append(f"v1 dropped columns at import: {item['original_grid_size']} -> "
@@ -199,7 +212,7 @@ class V1ImportService:
         if not self.scans.exists(scan_id):   # added by an earlier, interrupted try
             self.scans.add(name, folder.grid(dataset_id), dataset['source_filename'], scan_id=scan_id)
         if inputs is not None:
-            self.scans.set_inputs(scan_id, inputs)
+            self.scans.change_inputs(scan_id, lambda _inputs, _preset: (inputs, preset_id))
 
         # What v1 showed: a batch item's last_analysis_id (a run in a session opened
         # from the item moves it to the session's result) and each session's latest
@@ -220,13 +233,13 @@ class V1ImportService:
                    v1_batch_items=[i['id'] for i in items], imported_at=datetime.now(timezone.utc),
                    notes=list(dict.fromkeys(notes))),
             list(results.values()),
-            [(v2_id('batch', i['batch_session_id']), i['display_order'] if i['display_order'] is not None else 0)
-             for i in items])
+            [(v2_id('batch', i['batch_session_id']), i['position']) for i in items])
         return scan_id
 
 
 def _current_inputs(item: Optional[Dict[str, Any]], session: Optional[Dict[str, Any]],
-                    newest_run: Optional[Dict[str, Any]]) -> Tuple[Optional[AssessmentInputs], List[str]]:
+                    newest_run: Optional[Dict[str, Any]]
+                    ) -> Tuple[Optional[AssessmentInputs], List[str], Dict[str, Any]]:
     """
     v1 kept a batch scan's inputs twice, on the batch item and on a session
     opened from it, and the copies drift: every session save wrote both, but
@@ -238,9 +251,10 @@ def _current_inputs(item: Optional[Dict[str, Any]], session: Optional[Dict[str, 
     item_raw = loads(item['inputs']) if item else None
     session_raw = loads(session['current_inputs']) if session else None
     if item_raw is None and session_raw is None:
-        return None, ['no inputs in v1']
+        return None, ['no inputs in v1'], {}
     if item_raw is None or session_raw is None:
-        return convert_inputs(item_raw if item_raw is not None else session_raw)
+        raw = item_raw if item_raw is not None else session_raw
+        return (*convert_inputs(raw), raw)
 
     item_inputs, notes = convert_inputs(item_raw)
     session_inputs, session_notes = convert_inputs(session_raw)
@@ -249,7 +263,7 @@ def _current_inputs(item: Optional[Dict[str, Any]], session: Optional[Dict[str, 
     differ = sorted(k for k in set(item_values) | set(session_values)
                     if item_values.get(k) != session_values.get(k))
     if not differ:
-        return item_inputs, notes
+        return item_inputs, notes, item_raw
 
     run_values = convert_inputs(loads(newest_run['inputs']) or {})[0] if newest_run else None
     edited_since = (newest_run is not None and (session['updated_at'] or '') > _run_time(newest_run)
@@ -260,8 +274,26 @@ def _current_inputs(item: Optional[Dict[str, Any]], session: Optional[Dict[str, 
     conflict = (f"v1's batch item and session inputs differ ({'; '.join(f'{k}: batch item {item_values.get(k)!r}, session {session_values.get(k)!r}' for k in differ)}); "
                 f"the {chosen}'s are current because {why}")
     if edited_since:
-        return session_inputs, session_notes + [conflict]
-    return item_inputs, notes + [conflict]
+        return session_inputs, session_notes + [conflict], session_raw
+    return item_inputs, notes + [conflict], item_raw
+
+
+def _filled_from(folder: V1Folder, raw: Dict[str, Any], notes: List[str]) -> Optional[str]:
+    """
+    The v2 id of the preset v1 says these inputs were filled from. v1 keeps it
+    in the inputs as the preset's name ("FT-H - Booster Line", with
+    " [Modified]" once changed since; "Custom" when none); whether they differ
+    from it now is v2's to say.
+    """
+    shown = str(raw.get('config_display') or '').strip()
+    name = shown[:-len(' [Modified]')] if shown.endswith(' [Modified]') else shown
+    if not name or name == 'Custom':
+        return None
+    preset = folder.preset_named(name)
+    if preset is None:
+        notes.append(f'v1 says its inputs were filled from preset "{name}", which v1 no longer has')
+        return None
+    return v2_id('preset', preset['id'])
 
 
 def _run_time(analysis: Dict[str, Any]) -> str:

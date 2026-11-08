@@ -73,7 +73,7 @@ export function stateWhy(row: BatchRow, labels: Record<string, string>, engineNo
 }
 
 type Value = number | string | null;
-export type Format = "years" | "int" | "1" | "3" | "pct" | "text";
+export type Format = "years" | "int" | "1" | "3" | "upto3" | "pct" | "text";   // upto3: every place a value has, 1 to 3
 export type Column = {
   key: string;
   label: string;
@@ -129,7 +129,7 @@ const INPUT_COLUMNS: Column[] = [
   { key: "nominal_wall_in", label: "Wall", unit: "in", format: "3", value: input("nominal_wall_in") },
   { key: "corrosion_rate_lml_mm_per_yr", label: "Corrosion rate", unit: "mm/yr", format: "3", value: input("corrosion_rate_lml_mm_per_yr") },
   { key: "years_service", label: "Years", format: "1", value: input("years_service") },
-  { key: "minimum_real_value_mm", label: "Min real", unit: "mm", format: "1", value: input("minimum_real_value_mm") },
+  { key: "minimum_real_value_mm", label: "Min real", unit: "mm", format: "upto3", value: input("minimum_real_value_mm") },
   { key: "s_mm", label: "s", unit: "mm", format: "1", value: input("s_mm") },
 ];
 
@@ -197,6 +197,7 @@ export function nextSort(state: TableState, key: string): TableState {
 
 const f1 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const f3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const fUpTo3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 3 });
 const fInt = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
 export function formatCell(value: Value, format: Format): string {
@@ -205,5 +206,6 @@ export function formatCell(value: Value, format: Format): string {
   if (format === "years" || format === "1") return f1.format(value);
   if (format === "pct") return `${f1.format(value)}%`;
   if (format === "int") return fInt.format(value);
+  if (format === "upto3") return fUpTo3.format(value);
   return f3.format(value);
 }
