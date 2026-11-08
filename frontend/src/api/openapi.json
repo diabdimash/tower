@@ -948,6 +948,198 @@
         "title": "BatchRow",
         "type": "object"
       },
+      "BatchRun": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "eta_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Seconds"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "left_out": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Left Out",
+            "type": "object"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "queued_behind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued Behind"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Reasons",
+            "type": "object"
+          },
+          "running": {
+            "items": {
+              "$ref": "#/components/schemas/ScanProgress"
+            },
+            "title": "Running",
+            "type": "array"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stopping": {
+            "title": "Stopping",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "batch_id",
+          "state",
+          "stopping",
+          "chosen",
+          "reasons",
+          "left_out",
+          "total",
+          "done",
+          "failed",
+          "cancelled",
+          "pending",
+          "running",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "seconds",
+          "eta_seconds",
+          "queued_behind"
+        ],
+        "title": "BatchRun",
+        "type": "object"
+      },
+      "BatchRunOrder": {
+        "additionalProperties": false,
+        "description": "Assess the scans that need it, or exactly those named (Assess selected).",
+        "properties": {
+          "scan_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Ids"
+          }
+        },
+        "title": "BatchRunOrder",
+        "type": "object"
+      },
+      "BatchRunStart": {
+        "properties": {
+          "joined": {
+            "title": "Joined",
+            "type": "boolean"
+          },
+          "run": {
+            "$ref": "#/components/schemas/BatchRun"
+          }
+        },
+        "required": [
+          "run",
+          "joined"
+        ],
+        "title": "BatchRunStart",
+        "type": "object"
+      },
       "BatchSummary": {
         "description": "How the batch's scans stand: each scan with an answer (its newest\nassessment, stale or not) counted by the level of its lowest remaining\nlife; then the scans whose answer is stale, by an older engine or failed,\nand those with no answer.",
         "properties": {
@@ -2264,6 +2456,48 @@
         "title": "ScanInputs",
         "type": "object"
       },
+      "ScanProgress": {
+        "properties": {
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraction"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "fraction",
+          "stage"
+        ],
+        "title": "ScanProgress",
+        "type": "object"
+      },
       "ScanQuality": {
         "properties": {
           "scan_id": {
@@ -3058,6 +3292,131 @@
         ]
       }
     },
+    "/api/batch-runs/{job_id}": {
+      "get": {
+        "operationId": "get_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Batch Run",
+        "tags": [
+          "batch runs"
+        ]
+      }
+    },
+    "/api/batch-runs/{job_id}/cancel": {
+      "post": {
+        "description": "Scans not started aren't, running ones stop at their next window; finished ones keep their answers.",
+        "operationId": "cancel_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Cancel Batch Run",
+        "tags": [
+          "batch runs"
+        ]
+      }
+    },
     "/api/batches": {
       "get": {
         "operationId": "list_batches",
@@ -3639,6 +3998,150 @@
         "summary": "Batch Quality",
         "tags": [
           "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/runs": {
+      "post": {
+        "description": "Assess the batch's scans that need it (never assessed, stale, older\nengine, failed), or exactly those named, each with the readings and\ninputs it has now; scans without inputs, or being assessed on their own,\nare listed rather than taken. A run of the batch already going is\nreturned (joined) instead. Runs go one batch at a time; others queue.\n409 when nothing can be assessed.",
+        "operationId": "start_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRunOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRunStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Start Batch Run",
+        "tags": [
+          "batch runs"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/runs/latest": {
+      "get": {
+        "description": "The batch's newest run, in whatever state; null if it has never had one.",
+        "operationId": "latest_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRun"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Batch Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Latest Batch Run",
+        "tags": [
+          "batch runs"
         ]
       }
     },

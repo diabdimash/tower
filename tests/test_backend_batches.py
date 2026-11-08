@@ -189,15 +189,13 @@ from datetime import datetime, timedelta, timezone   # noqa: E402
 
 from backend.domain.preset import Preset   # noqa: E402
 from backend.domain.readings_edit import CellEdit, ReadingsEdit   # noqa: E402
-from backend.domain.single_run import SingleRun   # noqa: E402
+from backend.domain.batch_run import FailedRun   # noqa: E402
 
 
 def _failed_run(backend, scan_id, error='the engine refused: no windows'):
-    scan = backend.scans.get(scan_id)
-    return SingleRun(job_id='j', scan_id=scan_id, state='failed', stopping=False, fraction=None, stage=None,
-                     readings_version=scan.version, inputs_fingerprint=backend.scans.inputs(scan_id).fingerprint,
-                     created_at=datetime.now(timezone.utc) + timedelta(seconds=5), finished_at=None, seconds=0,
-                     assessment_id=None, error=error)
+    return FailedRun(job_id='j', created_at=datetime.now(timezone.utc) + timedelta(seconds=5),
+                     readings_fingerprint=backend.scans.get(scan_id).fingerprint,
+                     inputs_fingerprint=backend.scans.inputs(scan_id).fingerprint, error=error)
 
 
 def test_the_overview_says_each_scans_state_and_answer(backend, scans, monkeypatch):
@@ -219,7 +217,7 @@ def test_the_overview_says_each_scans_state_and_answer(backend, scans, monkeypat
     with backend.db.transaction() as conn:
         conn.execute("UPDATE assessments SET engine_version = '1.0.0' WHERE scan_id = ?", (older,))
     run = _failed_run(backend, failed)   # on the inputs it has now
-    monkeypatch.setattr(backend.single_runs, 'failed_latest', lambda: {failed: run})
+    monkeypatch.setattr(backend.batch_service, 'failures', lambda: {failed: run})
 
     view = service.overview(a.id)
     rows = {r.scan.id: r for r in view.rows}
@@ -303,4 +301,5 @@ def test_only_a_scans_newest_run_counts_as_its_failure(backend):
     store.finish_item(failed.id, 0, 'failed', error='no windows')
     other_kind = store.create('assess', ['c'])
     store.finish_item(other_kind.id, 0, 'failed', error='boom')
-    assert store.newest_failed_keys('single_run') == {'b': failed.id}
+    assert store.newest_failed_items(['single_run']) == {'b': (failed.id, 'no windows')}
+    assert store.newest_failed_items(['single_run', 'assess']) == {'b': (failed.id, 'no windows'), 'c': (other_kind.id, 'boom')}

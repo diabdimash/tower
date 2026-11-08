@@ -8,7 +8,7 @@ job when start() says to (api/background.py runs it on a thread).
 """
 
 from datetime import datetime, timezone
-from typing import Dict, Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 from backend.domain.single_run import SingleRun, AssessOrder, RunPins
 from backend.domain.job import Job
@@ -24,6 +24,10 @@ class ChangedSinceShown(Exception):
     """The readings or inputs the screen asked to assess are no longer the scan's."""
 
 
+class AssessedInBatch(Exception):
+    """A batch run going now still has the scan to assess."""
+
+
 class AlreadyBeingAssessed(Exception):
     """The scan is being assessed already, with readings or inputs other than the ones asked for."""
 
@@ -32,6 +36,8 @@ class SingleRunService:
     def __init__(self, scans: ScanStore, jobs: JobRunner):
         self.scans = scans
         self.jobs = jobs
+        # Set by the wiring: the name of the batch whose going run still has the scan to assess, if any
+        self.assessing_in_batch: Callable[[str], Optional[str]] = lambda scan_id: None
 
     def start(self, scan_id: str, order: AssessOrder) -> Tuple[SingleRun, bool]:
         """
@@ -50,6 +56,10 @@ class SingleRunService:
                                     f'(they are now version {version})')
         if inputs.fingerprint != order.inputs_fingerprint:
             raise ChangedSinceShown('the inputs have been changed elsewhere since they were shown')
+        batch = self.assessing_in_batch(scan_id)
+        if batch is not None:
+            raise AssessedInBatch(f"{scan.name} is in {batch}'s run, which is still to assess it: "
+                                  'follow it on the batch, or cancel that run first')
 
         pins = RunPins(readings_fingerprint=scan.fingerprint, inputs=inputs)
         job, created = self.jobs.store.create_unless_pending(RUN_JOB, scan_id, name=scan.name,
@@ -72,11 +82,6 @@ class SingleRunService:
         self.scans.get(scan_id)   # ScanNotFound for an unknown scan
         job = self.jobs.store.latest_with_key(RUN_JOB, scan_id)
         return self._run(job) if job else None
-
-    def failed_latest(self) -> Dict[str, SingleRun]:
-        """Scan id -> its newest run, for the scans whose newest run failed (one query, however many scans)."""
-        return {scan_id: self._run(self.jobs.get(job_id))
-                for scan_id, job_id in self.jobs.store.newest_failed_keys(RUN_JOB).items()}
 
     def get(self, job_id: str) -> SingleRun:
         return self._run(self._job(job_id))

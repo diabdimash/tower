@@ -19,7 +19,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from pydantic import BaseModel, ValidationError
 
-from backend.services.single_runs import AlreadyBeingAssessed, ChangedSinceShown
+from backend.services.single_runs import AlreadyBeingAssessed, AssessedInBatch, ChangedSinceShown
+from backend.services.batch_runs import NotInThisBatch, NothingToAssess
 from backend.services.assessments import DetailUnavailable
 from backend.services.batches import NotInBatch, ScanBusy
 from backend.services.assessments import NoInputs as NoScanInputs
@@ -45,10 +46,10 @@ logger = logging.getLogger(__name__)
 NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound,
              ReadingsVersionNotFound, ExportNotFound)
-REJECTED = (UnreadableFile, RejectedEdit, NotInBatch)   # a file or value the backend can't use: 422, like rejected inputs
+REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
-             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy)
+             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess)
 
 
 class Problem(BaseModel):

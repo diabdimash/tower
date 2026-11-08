@@ -109,7 +109,7 @@ Resampling a scan's readings around the pipe to the standard count for its pipe 
 _Avoid_: drop columns, reduce grid
 
 **Batch run**:
-Assessing every scan in a batch, each with its own inputs. A batch run is a single run repeated per scan; it never assesses a scan differently.
+Assessing a batch's scans that need assessing, or those chosen, each with its own inputs. A batch run is a single run repeated per scan; it never assesses a scan differently. Each scan is assessed with the readings and inputs it had when the run was asked for. One batch run goes at a time; others wait their turn. Cancelling keeps the answers already made.
 _Avoid_: bulk run, parallel run
 
 **Preset**:

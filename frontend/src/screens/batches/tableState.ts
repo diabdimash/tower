@@ -77,6 +77,7 @@ export type Format = "years" | "int" | "1" | "3" | "pct" | "text";
 export type Column = {
   key: string;
   label: string;
+  hint?: string;   // the header's full name, when its label is short
   unit?: string;
   format: Format;
   value: (row: BatchRow, quality: ScanQuality["summary"] | undefined) => Value;
@@ -103,7 +104,8 @@ function resultColumns(overview: BatchOverview | null): Column[] {
     if (!sens(name)) continue;
     cols.push({
       key: `${name}_sens`,
-      label: `${CHECK_LABELS[name]} sensitivity`,
+      label: `${CHECK_LABELS[name]} (S)`,
+      hint: `${CHECK_LABELS[name]}: the sensitivity study's lowest critical remaining life`,
       unit: "years",
       format: "years",
       value: (r) => check(r, name)?.sensitivity_years ?? null,

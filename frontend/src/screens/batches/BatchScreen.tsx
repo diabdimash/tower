@@ -6,7 +6,10 @@
 // bottom, moved to another batch or taken out (they stay, in no batch); the
 // batch is renamed, sorted by a column, or deleted, keeping its scans unless
 // asked. A scan's name opens its readings, its lowest remaining life its results.
-import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ListOrdered, Loader2, MoreHorizontal, Pencil, Search, Trash2, Upload, X } from "lucide-react";
+// Assess takes the scans that need it (or those selected), saying which before
+// it starts; the run is followed in a strip under the header, and rows update
+// as each scan finishes.
+import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -21,6 +24,7 @@ import {
   type ScanQuality,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -29,10 +33,13 @@ import { cn } from "@/lib/utils";
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "../imports";
 import { DeleteBatch, Rename } from "./BatchDialogs";
 import { moveBefore } from "./batchNames";
+import { planText } from "./batchRun";
+import { BatchRunStrip } from "./BatchRunStrip";
 import { BatchSummary } from "./BatchSummary";
 import { BatchTable } from "./BatchTable";
 import { columnsFor, nextSort, parseTable, tableSearch, visibleRows, withValidSort, type TableState, type View } from "./tableState";
 import { MoveToBatch } from "./MoveToBatch";
+import { useBatchRun } from "./useBatchRun";
 
 const countFormat = new Intl.NumberFormat();
 
@@ -48,6 +55,8 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   const [dialog, setDialog] = useState<"rename" | "move" | "delete" | null>(null);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [asking, setAsking] = useState<{ ids?: string[] } | null>(null);   // Assess, before it starts
+  const [dismissed, setDismissed] = useState<string | null>(null);          // a stopped run's strip, closed
   const picker = useRef<HTMLInputElement>(null);
 
   async function load() {
@@ -61,6 +70,9 @@ export function BatchScreen({ batchId }: { batchId: string }) {
     }
   }
   useEffect(() => void load(), [batchId]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const batchRun = useBatchRun(batchId, () => void load());   // more scans finished: show their answers
+  const run = batchRun.run;
+  const running = useMemo(() => new Map((run?.state === "running" ? run.running : []).map((r) => [r.scan_id, r.fraction])), [run]);
 
   // Quality reads every scan's readings the first time: only when its view is shown, and again after imports
   const wantQuality = asked.view === "quality";
@@ -164,6 +176,16 @@ export function BatchScreen({ batchId }: { batchId: string }) {
         )}
         {saving && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Saving" />}
         <div className="ml-auto flex items-center gap-1">
+          {overview && (
+            <Button
+              onClick={() => setAsking({})}
+              disabled={batchRun.going || overview.summary.needs_assessing === 0}
+              title={batchRun.going ? "A run of this batch is going" : planText(overview.summary).title}
+            >
+              {batchRun.going ? <Loader2 className="animate-spin" /> : <Play />}
+              {batchRun.going ? "Assessing…" : overview.summary.needs_assessing ? `Assess ${overview.summary.needs_assessing}` : "Assess"}
+            </Button>
+          )}
           <Button variant="outline" onClick={() => picker.current?.click()} disabled={!overview || imports.busy}>
             <Upload />
             Import files
@@ -209,6 +231,14 @@ export function BatchScreen({ batchId }: { batchId: string }) {
           </Popover>
         </div>
       </header>
+      {run && run.job_id !== dismissed && batch && (
+        <BatchRunStrip
+          run={run}
+          batchName={batch.name}
+          onCancel={() => void batchRun.cancel().catch((e: unknown) => setNotice({ text: `Couldn't cancel: ${String(e)}`, bad: true }))}
+          onDismiss={() => setDismissed(run.job_id)}
+        />
+      )}
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-6 py-4">
         {batch?.description && <p className="text-muted-foreground">{batch.description}</p>}
@@ -295,6 +325,10 @@ export function BatchScreen({ batchId }: { batchId: string }) {
             ) : (
               <div className="sticky top-0 z-10 flex h-9 items-center gap-1 overflow-x-auto rounded-lg border bg-accent px-2 text-accent-foreground">
                 <span className="shrink-0 px-1 font-medium">{chosen.length} selected</span>
+                <Button variant="ghost" size="sm" disabled={batchRun.going} onClick={() => setAsking({ ids: chosen.map((r) => r.scan.id) })}>
+                  <Play />
+                  Assess
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => reorder(moveBefore(order, [...selected], order[0] ?? null), "Moved to the top")}>
                   <ArrowUpToLine />
                   To the top
@@ -332,6 +366,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                 canDrag={inOwnOrder}
                 onDrop={(moving, before) => reorder(moveBefore(order, moving, before), "Order saved")}
                 onOpen={open}
+                running={running}
               />
             )}
           </>
@@ -363,6 +398,20 @@ export function BatchScreen({ batchId }: { batchId: string }) {
           }}
         />
       )}
+      {asking && overview && (
+        <AssessDialog
+          overview={overview}
+          ids={asking.ids}
+          onClose={() => setAsking(null)}
+          onStart={async () => {
+            const started = await batchRun.start(asking.ids);
+            setAsking(null);
+            setDismissed(null);
+            if (asking.ids) setSelected(new Set());
+            if (started.joined) setNotice({ text: "A run of this batch was going already: it is shown above." });
+          }}
+        />
+      )}
       {dialog === "delete" && batch && <DeleteBatch batch={batch} onClose={() => setDialog(null)} onDeleted={() => navigate("/batches")} />}
     </div>
   );
@@ -378,5 +427,64 @@ function MenuItem({ children, onClick, danger, disabled }: { children: ReactNode
     >
       {children}
     </button>
+  );
+}
+
+/** Before Assess starts: which scans it takes and why, and which it leaves out. */
+function AssessDialog({ overview, ids, onClose, onStart }: { overview: BatchOverview; ids?: string[]; onClose: () => void; onStart: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const plan = planText(overview.summary);
+  const chosen = ids ? overview.rows.filter((r) => ids.includes(r.scan.id)) : [];
+  const withoutInputs = chosen.filter((r) => !r.inputs).length;
+  const upToDate = chosen.filter((r) => r.state === "up_to_date").length;
+  const taking = ids ? chosen.length - withoutInputs : overview.summary.needs_assessing;
+
+  async function start() {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await onStart();
+    } catch (e) {
+      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={ids ? `Assess ${chosen.length} selected scan${chosen.length === 1 ? "" : "s"}?` : `Assess ${overview.batch.name}?`}
+      onClose={onClose}
+      closable={!busy}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button onClick={() => void start()} disabled={busy || taking === 0}>
+            {busy ? <Loader2 className="animate-spin" /> : <Play />}
+            Assess {taking} scan{taking === 1 ? "" : "s"}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-2">
+        {ids ? (
+          <p>
+            Each of the {taking} with inputs is assessed again with the readings and inputs it has now
+            {upToDate ? `, including ${upToDate} whose answer is up to date` : ""}.
+          </p>
+        ) : (
+          <p>{plan.title}.</p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Each scan is assessed with the readings and inputs it has when you press Assess; an edit made while the run goes makes
+          that scan stale afterwards. The run carries on if you leave this screen. Batch runs go one at a time.
+        </p>
+        {ids && withoutInputs > 0 && <p className="text-xs">{withoutInputs} without inputs {withoutInputs === 1 ? "is" : "are"} left out.</p>}
+        {!ids && plan.leftOut && <p className="text-xs">{plan.leftOut}</p>}
+        {failed && <p className="text-destructive">Couldn't start it: {failed}</p>}
+      </div>
+    </Dialog>
   );
 }

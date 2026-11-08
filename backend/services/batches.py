@@ -8,7 +8,7 @@ each scan's valid readings).
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, AssessmentState
 from backend.domain.batch import Batch, BatchDeletion, BatchDraft
@@ -19,7 +19,7 @@ from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
 from backend.domain.results import input_changes
 from backend.domain.scan import Scan
 from backend.domain.scan_inputs import PresetName
-from backend.domain.single_run import SingleRun
+from backend.domain.batch_run import FailedRun
 from backend.services.assessments import AssessmentService
 from backend.services.reading_view import ReadingViewService
 from backend.services.scan_import import ScanImportService
@@ -49,6 +49,7 @@ class BatchService:
         self.single_runs = single_runs
         self.presets = presets
         self.reading_view = reading_view
+        self.failures: Callable[[], Dict[str, FailedRun]] = lambda: {}   # set by the wiring: batch_runs.failures
 
     def list(self) -> List[Batch]:
         return self.batches.list()
@@ -136,7 +137,7 @@ class BatchService:
         inputs = self.scans.all_inputs()
         presets = {p.id: p for p in self.presets.list()}
         preset_ids = self.scans.all_inputs_preset_ids()
-        failed = self.single_runs.failed_latest()
+        failed = self.failures()
         rows = []
         for position, scan_id in enumerate(ids, start=1):
             preset = presets.get(preset_ids.get(scan_id) or '')
@@ -177,13 +178,13 @@ class BatchService:
 
 
 def _row(position: int, scan: Scan, newest: Optional[Assessment], state: Optional[AssessmentState],
-         current: Optional[AssessmentInputs], run: Optional[SingleRun], preset: Optional[PresetName],
+         current: Optional[AssessmentInputs], run: Optional[FailedRun], preset: Optional[PresetName],
          changed_from_preset: List[str]) -> BatchRow:
     """A scan's place in the batch, what its answer is now and why."""
     kind: ScanState
     failure = None
     if _failed_since(run, newest, scan, current):
-        kind, failure = 'failed', run.error or 'its last run failed'
+        kind, failure = 'failed', run.error
     elif newest is None:
         kind = 'no_inputs' if current is None else 'not_assessed'
     elif state is not None and state.stale:
@@ -203,12 +204,12 @@ def _row(position: int, scan: Scan, newest: Optional[Assessment], state: Optiona
         inputs=current, preset=preset, changed_from_preset=changed_from_preset)
 
 
-def _failed_since(run: Optional[SingleRun], newest: Optional[Assessment], scan: Scan,
+def _failed_since(run: Optional[FailedRun], newest: Optional[Assessment], scan: Scan,
                   current: Optional[AssessmentInputs]) -> bool:
     """Its newest run failed, after its newest assessment, on the readings and inputs it has now."""
-    return (run is not None and run.state == 'failed' and current is not None
+    return (run is not None and current is not None
             and (newest is None or run.created_at > newest.created_at)
-            and run.inputs_fingerprint == current.fingerprint and run.readings_version == scan.version)
+            and run.inputs_fingerprint == current.fingerprint and run.readings_fingerprint == scan.fingerprint)
 
 
 def _cell(assessment: Assessment, check: str) -> CheckCell:

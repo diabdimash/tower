@@ -309,3 +309,26 @@ export function fetchBatchOverview(batchId: string) {
 export function fetchBatchQuality(batchId: string) {
   return data(api.GET("/api/batches/{batch_id}/quality", { params: { path: { batch_id: batchId } } }));
 }
+
+// ---------------------------------------------------------------- batch runs (M6 slice 3)
+export type BatchRun = Schemas["BatchRun"];
+export type BatchRunStart = Schemas["BatchRunStart"];
+
+/** Assess what needs it, or exactly the scans named; a run of the batch already going is joined. */
+export function startBatchRun(batchId: string, scanIds?: string[]) {
+  return data(
+    api.POST("/api/batches/{batch_id}/runs", { params: { path: { batch_id: batchId } }, body: scanIds ? { scan_ids: scanIds } : {} }),
+  );
+}
+
+export function fetchLatestBatchRun(batchId: string) {
+  return data(api.GET("/api/batches/{batch_id}/runs/latest", { params: { path: { batch_id: batchId } } }));
+}
+
+export function fetchBatchRun(jobId: string) {
+  return data(api.GET("/api/batch-runs/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
+export function cancelBatchRun(jobId: string) {
+  return data(api.POST("/api/batch-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
+}

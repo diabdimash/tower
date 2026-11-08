@@ -8,7 +8,7 @@ import json
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import psutil
 
@@ -69,16 +69,40 @@ class JobStore:
                                (kind, key)).fetchone()
         return self.get(row['id']) if row else None
 
-    def newest_failed_keys(self, kind: str) -> Dict[str, str]:
-        """Key -> job id, for each key whose newest job of this kind failed on it."""
+    def newest_failed_items(self, kinds: Sequence[str]) -> Dict[str, Tuple[str, Optional[str]]]:
+        """Key -> (job id, error), for each key whose newest job of these kinds failed on it."""
+        marks = ', '.join('?' * len(kinds))
         with self.db.read() as conn:
             rows = conn.execute(
-                'SELECT item_key, job_id, state FROM ('
-                '  SELECT i.item_key, i.job_id, i.state, ROW_NUMBER() OVER ('
+                'SELECT item_key, job_id, state, error FROM ('
+                '  SELECT i.item_key, i.job_id, i.state, i.error, ROW_NUMBER() OVER ('
                 '    PARTITION BY i.item_key ORDER BY j.created_at DESC, j.rowid DESC) AS newest'
-                '  FROM job_items i JOIN jobs j ON j.id = i.job_id WHERE j.kind = ?'
-                ') WHERE newest = 1 AND state = ?', (kind, 'failed')).fetchall()
-        return {r['item_key']: r['job_id'] for r in rows}
+                f'  FROM job_items i JOIN jobs j ON j.id = i.job_id WHERE j.kind IN ({marks})'
+                ') WHERE newest = 1 AND state = ?', (*kinds, 'failed')).fetchall()
+        return {r['item_key']: (r['job_id'], r['error']) for r in rows}
+
+    def latest_with_param(self, kind: str, name: str, value: str) -> Optional[Job]:
+        """The newest job of this kind whose params have name = value."""
+        with self.db.read() as conn:
+            row = conn.execute('SELECT id FROM jobs WHERE kind = ? AND json_extract(params_json, ?) = ? '
+                               'ORDER BY created_at DESC, rowid DESC LIMIT 1', (kind, f'$.{name}', value)).fetchone()
+        return self.get(row['id']) if row else None
+
+    def with_pending_key(self, kind: str, key: str) -> List[Job]:
+        """Jobs of this kind that still have the key to run, newest first."""
+        with self.db.read() as conn:
+            rows = conn.execute("SELECT DISTINCT j.id, j.created_at FROM jobs j JOIN job_items i ON i.job_id = j.id "
+                                "WHERE j.kind = ? AND i.item_key = ? AND i.state = 'pending' "
+                                'ORDER BY j.created_at DESC', (kind, key)).fetchall()
+        return [self.get(r['id']) for r in rows]
+
+    def by_kind(self, kind: str, states: Sequence[JobState]) -> List[Job]:
+        """Jobs of this kind in these states, oldest first."""
+        marks = ', '.join('?' * len(states))
+        with self.db.read() as conn:
+            rows = conn.execute(_JOB_SELECT + f' WHERE j.kind = ? AND j.state IN ({marks}) GROUP BY j.id '
+                                'ORDER BY j.created_at, j.id', (kind, *states)).fetchall()
+        return [_job(r) for r in rows]
 
     def get(self, job_id: str) -> Job:
         with self.db.read() as conn:

@@ -28,10 +28,11 @@ type Props = {
   canDrag: boolean;                 // the batch's own order, unfiltered
   onDrop: (moving: string[], before: string | null) => void;
   onOpen: (scanId: string, results: boolean) => void;
+  running: Map<string, number | null>;   // scans the batch's run is assessing now, and how far each has got
 };
 
 export function BatchTable(props: Props) {
-  const { rows, columns, table, quality, qualityLoading, selected, onSelect, onSort, canDrag, onDrop, onOpen, engineNow } = props;
+  const { rows, columns, table, quality, qualityLoading, selected, onSelect, onSort, canDrag, onDrop, onOpen, engineNow, running } = props;
   const [over, setOver] = useState<string | "end" | null>(null);
   const lastClicked = useRef<number | null>(null);
   const all = rows.length > 0 && rows.every((r) => selected.has(r.scan.id));
@@ -76,7 +77,7 @@ export function BatchTable(props: Props) {
         <button
           type="button"
           onClick={() => onSort(col.key)}
-          title={col.unit ? `${col.label} (${col.unit}): sort` : `${col.label}: sort`}
+          title={`${col.hint ?? col.label}${col.unit ? ` (${col.unit})` : ""}: sort`}
           className={cn("inline-flex items-center gap-0.5 whitespace-nowrap hover:text-foreground", sorted && "text-foreground", col.format !== "text" && "flex-row-reverse")}
         >
           {col.label}
@@ -146,7 +147,14 @@ export function BatchTable(props: Props) {
                 ))}
                 {showState && (
                   <td className="px-2 py-1.5 whitespace-nowrap">
-                    <State row={row} why={stateWhy(row, LABELS, engineNow)} />
+                    {running.has(id) ? (
+                      <span className="inline-flex items-center gap-1 text-xs text-primary">
+                        <Loader2 className="size-3 animate-spin" />
+                        Assessing{running.get(id) != null ? ` ${Math.round((running.get(id) ?? 0) * 100)}%` : ""}
+                      </span>
+                    ) : (
+                      <State row={row} why={stateWhy(row, LABELS, engineNow)} />
+                    )}
                   </td>
                 )}
               </tr>
