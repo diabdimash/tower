@@ -27,6 +27,7 @@ class Scan(BaseModel):
     fingerprint: str       # of the current readings; see ScanGrid.fingerprint
     version: int = 1       # the current readings' version number (ADR 0008)
     created_at: datetime
+    batch_id: Optional[str] = None   # the batch it is in; a scan is in at most one
 
 
 class ReadingsVersion(BaseModel):

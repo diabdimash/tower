@@ -1,7 +1,8 @@
 // What the command palette (Ctrl+K) offers and how typing narrows it: the
-// screens of the scan open now, then every scan. Each scan opens its
-// readings; its assessment inputs and results are offered once something is
-// typed, so the list stays one line per scan until asked.
+// screens of the scan open now, then every batch, then every scan. Each scan
+// opens its readings, and names its batch; its assessment inputs and results
+// are offered once something is typed, so the list stays one line per scan
+// until asked.
 export type PaletteScan = {
   id: string;
   name: string;
@@ -10,11 +11,14 @@ export type PaletteScan = {
   lowest_remaining_life_years?: number | null;
   stale?: boolean;
   assessed: boolean;
+  batch_name?: string | null;
 };
+
+export type PaletteBatch = { id: string; name: string; n_scans: number };
 
 export type Entry = {
   id: string;
-  group: "This scan" | "Go to" | "Scans";
+  group: "This scan" | "Go to" | "Batches" | "Scans";
   title: string;
   hint?: string;
   to: string;
@@ -28,7 +32,7 @@ export function scanIn(location: string): string | null {
   return /^\/scans\/([^/?#]+)/.exec(location)?.[1] ?? null;
 }
 
-export function entriesFor(scans: PaletteScan[], location: string): Entry[] {
+export function entriesFor(scans: PaletteScan[], location: string, batches: PaletteBatch[] = []): Entry[] {
   const entries: Entry[] = [];
   const hereId = scanIn(location);
   const here = scans.find((s) => s.id === hereId);
@@ -41,12 +45,22 @@ export function entriesFor(scans: PaletteScan[], location: string): Entry[] {
     );
   }
   entries.push({ id: "scans", group: "Go to", title: "Scans", hint: "every scan", to: "/" });
+  entries.push({ id: "batches", group: "Go to", title: "Batches", hint: "every batch", to: "/batches" });
+  for (const batch of batches) {
+    entries.push({
+      id: `batch-${batch.id}`, group: "Batches", title: batch.name, hint: `batch · ${batch.n_scans} scan${batch.n_scans === 1 ? "" : "s"}`,
+      to: `/batches/${batch.id}`,
+    });
+  }
   for (const scan of scans) {
     const base = `/scans/${scan.id}`;
     const life = scan.lowest_remaining_life_years;
     const answer = !scan.assessed ? "not assessed" : `${life === null || life === undefined ? "assessed" : `${one.format(life)} y`}${scan.stale ? " · stale" : ""}`;
     entries.push(
-      { id: `${scan.id}-readings`, group: "Scans", title: scan.name, hint: `readings · ${scan.n_rows} × ${scan.n_cols} · ${answer}`, to: base },
+      {
+        id: `${scan.id}-readings`, group: "Scans", title: scan.name,
+        hint: `readings · ${scan.n_rows} × ${scan.n_cols} · ${answer}${scan.batch_name ? ` · in ${scan.batch_name}` : ""}`, to: base,
+      },
       { id: `${scan.id}-inputs`, group: "Scans", title: `${scan.name} · assessment inputs`, to: `${base}/assessment`, onlyWhenAsked: true },
       {
         id: `${scan.id}-results`, group: "Scans", title: `${scan.name} · assessment results`, hint: answer,

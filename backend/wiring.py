@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from backend.jobs.runner import JobRunner
+from backend.services.batches import BatchService
 from backend.services.single_runs import SingleRunService
 from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
@@ -84,6 +85,7 @@ class Backend:
     # Built last: job tasks are given this backend, and the import starts jobs
     jobs: JobRunner = field(init=False)
     single_runs: SingleRunService = field(init=False)
+    batch_service: BatchService = field(init=False)   # batches and their scans; the store is `batches`
     readings_export: ReadingsExportService = field(init=False)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
@@ -100,6 +102,8 @@ class Backend:
     def __post_init__(self):
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
         object.__setattr__(self, 'single_runs', SingleRunService(self.scans, self.jobs))
+        object.__setattr__(self, 'batch_service', BatchService(
+            self.batches, self.scans, self.assessments.store, self.scan_import, self.single_runs))
         object.__setattr__(self, 'readings_export',
                            ReadingsExportService(self.scans, self.jobs, self.data_root / 'exports'))
         imports = V1ImportStore(self.db)

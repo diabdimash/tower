@@ -89,7 +89,7 @@ Assessing one scan with its own inputs, from its assessment screen. It assesses 
 _Avoid_: session calc, assessment run
 
 **Batch**:
-A named, ordered set of scans assessed together. Each scan in it keeps its own inputs, often set alike from a preset.
+A named, ordered set of scans assessed together. Each scan in it keeps its own inputs, often set alike from a preset. A scan is in at most one batch; one in none is assessed on its own. Re-running a batch keeps its earlier assessments, so a re-run is never a new batch.
 _Avoid_: batch session, project
 
 **Design yield**:
@@ -99,6 +99,10 @@ _Avoid_: primary membrane (v1's name for it), Pm0 (that is 0.8 x it)
 **Flaw batch**:
 A named, ordered set of flaws assessed together for fatigue, each with its own inputs. Never holds scans: corrosion and fatigue batches are separate things.
 _Avoid_: fatigue batch session
+
+**Compress**:
+Resampling a scan's readings around the pipe to the standard count for its pipe type (main tube 64, choke/kill 45, booster 45), each new reading the thinnest of its group of neighbours. It changes the readings and so c and the answers; it is saved as a new readings version, the original kept.
+_Avoid_: drop columns, reduce grid
 
 **Batch run**:
 Assessing every scan in a batch, each with its own inputs. A batch run is a single run repeated per scan; it never assesses a scan differently.

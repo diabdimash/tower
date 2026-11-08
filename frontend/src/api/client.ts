@@ -227,3 +227,71 @@ export function fetchSingleRun(jobId: string) {
 export function cancelSingleRun(jobId: string) {
   return data(api.POST("/api/single-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
 }
+
+// ---------------------------------------------------------------- batches (M6)
+export type Batch = Schemas["Batch"];
+export type BatchDraft = Schemas["BatchDraft"];
+export type BatchDeletion = Schemas["BatchDeletion"];
+
+export function fetchBatches() {
+  return data(api.GET("/api/batches"));
+}
+
+export function fetchBatch(batchId: string) {
+  return data(api.GET("/api/batches/{batch_id}", { params: { path: { batch_id: batchId } } }));
+}
+
+export function createBatch(draft: BatchDraft) {
+  return data(api.POST("/api/batches", { body: draft }));
+}
+
+export function renameBatch(batchId: string, draft: BatchDraft) {
+  return data(api.PUT("/api/batches/{batch_id}", { params: { path: { batch_id: batchId } }, body: draft }));
+}
+
+export function fetchBatchScans(batchId: string) {
+  return data(api.GET("/api/batches/{batch_id}/scans", { params: { path: { batch_id: batchId } } }));
+}
+
+/** Move scans into the batch, last and in the order given, out of any other batch; the batch's scans after. */
+export function moveScans(batchId: string, scanIds: string[]) {
+  return data(api.POST("/api/batches/{batch_id}/scans", { params: { path: { batch_id: batchId } }, body: { scan_ids: scanIds } }));
+}
+
+/** Take scans out of the batch (they stay, in no batch); the batch's scans after. */
+export function removeScans(batchId: string, scanIds: string[]) {
+  return data(
+    api.POST("/api/batches/{batch_id}/scans/remove", { params: { path: { batch_id: batchId } }, body: { scan_ids: scanIds } }),
+  );
+}
+
+export function reorderScans(batchId: string, scanIds: string[]) {
+  return data(
+    api.PUT("/api/batches/{batch_id}/scans/order", { params: { path: { batch_id: batchId } }, body: { scan_ids: scanIds } }),
+  );
+}
+
+export function fetchBatchDeletion(batchId: string) {
+  return data(api.GET("/api/batches/{batch_id}/deletion", { params: { path: { batch_id: batchId } } }));
+}
+
+export function deleteBatch(batchId: string, withScans: boolean) {
+  return data(
+    api.DELETE("/api/batches/{batch_id}", { params: { path: { batch_id: batchId }, query: { with_scans: withScans } } }),
+  );
+}
+
+/** Upload a measurement file as a new scan, last in the batch. */
+export function importIntoBatch(batchId: string, file: File): Promise<Scan> {
+  return data(
+    api.POST("/api/batches/{batch_id}/import", {
+      params: { path: { batch_id: batchId } },
+      body: { file: file as unknown as string },
+      bodySerializer: () => {
+        const form = new FormData();
+        form.append("file", file, file.name);
+        return form;
+      },
+    }),
+  );
+}

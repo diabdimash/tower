@@ -84,7 +84,7 @@ class ScanStore:
 
     def get(self, scan_id: str) -> Scan:
         with self.db.read() as conn:
-            row = conn.execute('SELECT * FROM scans WHERE id = ?', (scan_id,)).fetchone()
+            row = conn.execute(_SELECT + ' WHERE s.id = ?', (scan_id,)).fetchone()
         if row is None:
             raise ScanNotFound(scan_id)
         return Scan(**dict(row))
@@ -95,7 +95,7 @@ class ScanStore:
 
     def list(self) -> List[Scan]:
         with self.db.read() as conn:
-            rows = conn.execute('SELECT * FROM scans ORDER BY created_at, id').fetchall()
+            rows = conn.execute(_SELECT + ' ORDER BY s.created_at, s.id').fetchall()
         return [Scan(**dict(r)) for r in rows]
 
     def grid(self, scan_id: str, fingerprint: Optional[str] = None) -> ScanGrid:
@@ -230,6 +230,10 @@ class ScanStore:
                 os.replace(path, target)
             except FileNotFoundError:
                 pass   # another process (a job worker) moved it first
+
+
+# A scan with the batch it is in (at most one: the index on batch_scans.scan_id is unique)
+_SELECT = 'SELECT s.*, b.batch_id FROM scans s LEFT JOIN batch_scans b ON b.scan_id = s.id'
 
 
 def _write_grid(path: Path, grid: ScanGrid) -> None:

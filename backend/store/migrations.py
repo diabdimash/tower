@@ -285,6 +285,13 @@ MIGRATIONS: Tuple[Migration, ...] = (
         # draw it along the scan as v1's does; NULL for windows assessed before this
         'ALTER TABLE assessment_windows ADD COLUMN sensitivity_years REAL',
     )),
+    Migration(10, 'one_batch_per_scan', (
+        # A scan is in at most one batch (CONTEXT.md). v1's data never had a scan in
+        # two; should a database have one, the scan stays in the batch it joined first
+        'DELETE FROM batch_scans WHERE rowid NOT IN (SELECT MIN(rowid) FROM batch_scans GROUP BY scan_id)',
+        'DROP INDEX idx_batch_scans_scan',
+        'CREATE UNIQUE INDEX idx_batch_scans_scan ON batch_scans (scan_id)',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

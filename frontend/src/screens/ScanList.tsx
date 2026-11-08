@@ -1,84 +1,73 @@
-// Every scan in this data folder, newest first, and importing measurement
-// files into it (the Import button, or files dropped anywhere on the list).
-// A row opens the scan.
-import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ScanLine, Upload, X } from "lucide-react";
-import { useRef, useState, type DragEvent } from "react";
-import { useLocation } from "wouter";
+// Every scan in this data folder, newest first, with the batch each is in
+// (filtered by batch, kept in the address), importing measurement files into
+// it (the Import button, or files dropped anywhere on the list), and moving
+// selected scans into a batch. A row opens the scan.
+import { RefreshCw, ScanLine, Upload, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useLocation, useSearch } from "wouter";
 
-import { ApiFailure, api, data, fetchLatestAssessmentStates, importScan, type AssessmentState, type Scan } from "@/api/client";
+import { api, data, fetchBatches, fetchLatestAssessmentStates, importScan, type AssessmentState, type Batch, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
+import { useWide } from "@/lib/useWide";
 
-import { LEVEL_STYLE } from "./assessment/RemainingLife";
-import { why } from "./scan/AssessmentBadge";
+import { AssessmentCell } from "./AssessmentCell";
+import { filterParam, keeps, parseFilter, type BatchFilter } from "./batches/batchNames";
+import { MoveToBatch } from "./batches/MoveToBatch";
+import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "./imports";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const countFormat = new Intl.NumberFormat();
-const ACCEPT = ".csv,.xlsx,.xls";
-
-type Upload = { name: string } & ({ state: "waiting" | "importing" } | { state: "added"; scan: Scan } | { state: "failed"; why: string });
 
 export function ScanList() {
   const scans = useApi(() => data(api.GET("/api/scans")));
   const states = useApi(() => fetchLatestAssessmentStates());
-  const [uploads, setUploads] = useState<Upload[]>([]);
-  const [dragging, setDragging] = useState(false);
+  const batches = useApi(fetchBatches);
+  const [location, navigate] = useLocation();
+  const filter = parseFilter(new URLSearchParams(useSearch()).get("batch"));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [moving, setMoving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const busy = uploads.some((u) => u.state === "waiting" || u.state === "importing");
-
-  async function importFiles(files: File[]) {
-    if (files.length === 0 || busy) return;
-    setUploads(files.map((f) => ({ name: f.name, state: "waiting" })));
-    // One at a time: each is a workbook read on the backend, and the list fills in order
-    for (const [i, file] of files.entries()) {
-      const set = (u: Upload) => setUploads((all) => all.map((x, j) => (j === i ? u : x)));
-      set({ name: file.name, state: "importing" });
-      try {
-        set({ name: file.name, state: "added", scan: await importScan(file) });
-      } catch (error) {
-        const why = error instanceof ApiFailure ? error.body.detail : String(error);
-        set({ name: file.name, state: "failed", why });
-      }
-    }
+  const reload = () => {
     scans.reload();
     states.reload();
-  }
+    batches.reload();
+  };
+  const imports = useImports(importScan, reload);
+  const drop = useDrop((files) => void imports.importFiles(files));
 
-  function onDrop(event: DragEvent) {
-    event.preventDefault();
-    setDragging(false);
-    void importFiles(Array.from(event.dataTransfer.files));
+  const batchNames = useMemo(
+    () => new Map((batches.state === "ready" ? batches.value : []).map((b) => [b.id, b.name] as const)),
+    [batches],
+  );
+  const shown = scans.state === "ready" ? newestFirst(scans.value).filter((s) => keeps(filter, s)) : [];
+  const chosen = shown.filter((s) => selected.has(s.id));
+
+  function setFilter(next: BatchFilter) {
+    const param = filterParam(next);
+    setSelected(new Set());
+    navigate(param ? `${location}?batch=${encodeURIComponent(param)}` : location, { replace: true });
   }
 
   return (
-    <div
-      className="relative mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-5"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
-      onDrop={onDrop}
-    >
+    <div className="relative mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-5" {...drop.handlers}>
       <header className="flex items-center gap-3">
         <h1 className="text-base font-semibold tracking-tight">Scans</h1>
         {scans.state === "ready" && (
-          <span className="text-muted-foreground">{countFormat.format(scans.value.length)}</span>
+          <span className="text-muted-foreground tabular-nums">
+            {shown.length === scans.value.length
+              ? countFormat.format(shown.length)
+              : `${countFormat.format(shown.length)} of ${countFormat.format(scans.value.length)}`}
+          </span>
         )}
+        <BatchFilterPicker filter={filter} batches={batches.state === "ready" ? batches.value : []} onChange={setFilter} />
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Reload"
-            onClick={() => {
-              scans.reload();
-              states.reload();
-            }}
-          >
+          <Button variant="ghost" size="icon" title="Reload" onClick={reload}>
             <RefreshCw />
           </Button>
-          <Button onClick={() => picker.current?.click()} disabled={busy}>
+          <Button onClick={() => picker.current?.click()} disabled={imports.busy}>
             <Upload />
             Import files
           </Button>
@@ -89,30 +78,75 @@ export function ScanList() {
             multiple
             hidden
             onChange={(e) => {
-              void importFiles(Array.from(e.target.files ?? []));
+              void imports.importFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
         </div>
       </header>
 
-      {uploads.length > 0 && <Uploads uploads={uploads} busy={busy} onClose={() => setUploads([])} />}
+      {imports.uploads.length > 0 && <Uploads uploads={imports.uploads} busy={imports.busy} onClose={imports.clear} />}
+      {notice && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          {notice}
+          <Button variant="ghost" size="icon" className="size-6" title="Dismiss" onClick={() => setNotice(null)}>
+            <X />
+          </Button>
+        </p>
+      )}
+      {shown.length > 0 && (
+        // Always this height, so choosing a row never moves the rows under the pointer
+        <div
+          className={cn(
+            "sticky top-0 z-10 flex h-9 items-center gap-1 rounded-lg border px-2",
+            chosen.length ? "bg-accent text-accent-foreground" : "border-dashed text-muted-foreground",
+          )}
+        >
+          {chosen.length === 0 ? (
+            <span className="px-1 text-xs">Select scans to move them into a batch (Shift-click selects a range)</span>
+          ) : (
+            <>
+              <span className="px-1 font-medium">{chosen.length} selected</span>
+              <Button variant="ghost" size="sm" onClick={() => setMoving(true)}>
+                Move to a batch…
+              </Button>
+              <Button variant="ghost" size="icon" className="ml-auto size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
+                <X />
+              </Button>
+            </>
+          )}
+        </div>
+      )}
 
       {scans.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
-      {scans.state === "failed" && (
-        <p className="text-destructive">Couldn't load the scans: {scans.error.message}</p>
-      )}
+      {scans.state === "failed" && <p className="text-destructive">Couldn't load the scans: {scans.error.message}</p>}
       {scans.state === "ready" &&
         (scans.value.length === 0 ? (
           <Empty onImport={() => picker.current?.click()} />
+        ) : shown.length === 0 ? (
+          <p className="text-muted-foreground">No scans {filter.kind === "none" ? "outside a batch" : "in this batch"}.</p>
         ) : (
-          <Table scans={newestFirst(scans.value)} states={states.state === "ready" ? states.value : {}} />
+          <Table
+            scans={shown}
+            states={states.state === "ready" ? states.value : {}}
+            batchNames={batchNames}
+            selected={selected}
+            onSelect={setSelected}
+          />
         ))}
 
-      {dragging && (
-        <div className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/5">
-          <p className="font-medium text-primary">Drop measurement files to import them</p>
-        </div>
+      {drop.dragging && <DropHint text="Drop measurement files to import them" />}
+      {moving && (
+        <MoveToBatch
+          scans={chosen}
+          onClose={() => setMoving(false)}
+          onMoved={(batch) => {
+            setMoving(false);
+            setSelected(new Set());
+            setNotice(`${chosen.length} scan${chosen.length === 1 ? "" : "s"} moved to ${batch.name}`);
+            reload();
+          }}
+        />
       )}
     </div>
   );
@@ -122,80 +156,128 @@ function newestFirst(scans: Scan[]): Scan[] {
   return [...scans].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-function Uploads({ uploads, busy, onClose }: { uploads: Upload[]; busy: boolean; onClose: () => void }) {
-  const added = uploads.filter((u) => u.state === "added").length;
-  const failed = uploads.filter((u) => u.state === "failed").length;
+function BatchFilterPicker({ filter, batches, onChange }: { filter: BatchFilter; batches: Batch[]; onChange: (f: BatchFilter) => void }) {
+  const value = filterParam(filter) ?? "";
   return (
-    <section className="rounded-lg border bg-surface">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
-        <span className="font-medium">
-          {busy ? `Importing ${uploads.length} file${uploads.length > 1 ? "s" : ""}…` : `${added} added`}
-          {!busy && failed > 0 && <span className="text-destructive">, {failed} couldn't be read</span>}
-        </span>
-        {!busy && (
-          <Button variant="ghost" size="icon" className="ml-auto size-6" title="Dismiss" onClick={onClose}>
-            <X />
-          </Button>
-        )}
-      </div>
-      <ul className="max-h-56 overflow-auto py-1">
-        {uploads.map((u, i) => (
-          <li key={i} className="flex items-start gap-2 px-3 py-1">
-            <UploadIcon state={u.state} />
-            <span className="truncate">{u.name}</span>
-            {u.state === "added" && (
-              <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
-                {u.scan.n_rows} × {u.scan.n_cols}
-              </span>
-            )}
-            {u.state === "failed" && <span className="ml-auto min-w-0 text-right text-destructive">{u.why}</span>}
-          </li>
+    <select
+      aria-label="Show scans in"
+      value={value}
+      onChange={(e) => onChange(parseFilter(e.target.value || null))}
+      className="h-7 max-w-64 rounded-md border bg-surface px-2 text-sm"
+    >
+      <option value="">Every scan</option>
+      <option value="none">Not in a batch</option>
+      {filter.kind === "batch" && !batches.some((b) => b.id === filter.batchId) && <option value={value}>A batch</option>}
+      {[...batches]
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+        .map((b) => (
+          <option key={b.id} value={b.id}>
+            In {b.name} ({b.n_scans})
+          </option>
         ))}
-      </ul>
-    </section>
+    </select>
   );
 }
 
-function UploadIcon({ state }: { state: Upload["state"] }) {
-  const base = "mt-0.5 size-4 shrink-0";
-  if (state === "importing") return <Loader2 className={cn(base, "animate-spin text-primary")} />;
-  if (state === "added") return <CheckCircle2 className={cn(base, "text-emerald-600")} />;
-  if (state === "failed") return <AlertCircle className={cn(base, "text-destructive")} />;
-  return <span className={cn(base, "rounded-full border")} />;
-}
+type TableProps = {
+  scans: Scan[];
+  states: Record<string, AssessmentState>;
+  batchNames: Map<string, string>;
+  selected: Set<string>;
+  onSelect: (selected: Set<string>) => void;
+};
 
-function Table({ scans, states }: { scans: Scan[]; states: Record<string, AssessmentState> }) {
+function Table({ scans, states, batchNames, selected, onSelect }: TableProps) {
   const [, navigate] = useLocation();
+  const lastClicked = useRef<number | null>(null);
+  const wide = useWide();
+  const all = scans.every((s) => selected.has(s.id));
+
+  function toggle(i: number, shift: boolean) {
+    const next = new Set(selected);
+    const id = scans[i]!.id;
+    if (shift && lastClicked.current !== null) {   // a range, set like the row clicked
+      const [a, b] = [Math.min(lastClicked.current, i), Math.max(lastClicked.current, i)];
+      const on = !selected.has(id);
+      for (const s of scans.slice(a, b + 1)) (on ? next.add(s.id) : next.delete(s.id));
+    } else if (next.has(id)) next.delete(id);
+    else next.add(id);
+    lastClicked.current = i;
+    onSelect(next);
+  }
+
   return (
     <div className="overflow-hidden rounded-lg border bg-surface">
       <table className="w-full table-fixed">
         <colgroup>
+          <col className="w-9" />
           <col />
-          <col className="w-28" />
-          <col className="w-28" />
+          <col className="w-36 xl:w-44" />
+          {wide && <col className="w-28" />}
+          <col className="w-24" />
           <col className="w-40" />
-          <col className="w-32" />
+          {wide && <col className="w-28" />}
         </colgroup>
         <thead className="text-left text-xs text-muted-foreground">
           <tr className="border-b">
+            <th className="px-3 py-2">
+              <input
+                type="checkbox"
+                aria-label="Select every scan shown"
+                checked={all}
+                ref={(el) => {
+                  if (el) el.indeterminate = !all && scans.some((s) => selected.has(s.id));
+                }}
+                onChange={() => onSelect(all ? new Set() : new Set(scans.map((s) => s.id)))}
+              />
+            </th>
             <th className="px-3 py-2 font-medium">Name</th>
-            <th className="px-3 py-2 text-right font-medium">Readings</th>
+            <th className="px-3 py-2 font-medium">Batch</th>
+            {wide && <th className="px-3 py-2 text-right font-medium">Readings</th>}
             <th className="px-3 py-2 text-right font-medium">Size</th>
             <th className="px-3 py-2 font-medium">Assessment</th>
-            <th className="px-3 py-2 text-right font-medium">Added</th>
+            {wide && <th className="px-3 py-2 text-right font-medium">Added</th>}
           </tr>
         </thead>
         <tbody>
-          {scans.map((scan) => (
+          {scans.map((scan, i) => (
             <tr
               key={scan.id}
-              className="cursor-pointer border-b last:border-0 hover:bg-muted/60"
+              className="cursor-pointer border-b last:border-0 hover:bg-muted/60 aria-selected:bg-accent/60"
+              aria-selected={selected.has(scan.id)}
               onClick={() => navigate(`/scans/${scan.id}`)}
             >
+              <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${scan.name}`}
+                  checked={selected.has(scan.id)}
+                  onChange={() => undefined}
+                  onClick={(e) => toggle(i, e.shiftKey)}
+                />
+              </td>
               <td className="truncate px-3 py-1.5" title={scan.name}>
                 {scan.name}
               </td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{countFormat.format(scan.n_rows * scan.n_cols)}</td>
+              <td className="truncate px-3 py-1.5">
+                {scan.batch_id ? (
+                  <a
+                    href={`/batches/${scan.batch_id}`}
+                    title={`Open ${batchNames.get(scan.batch_id) ?? "its batch"}`}
+                    className="text-muted-foreground hover:text-foreground hover:underline"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      navigate(`/batches/${scan.batch_id}`);
+                    }}
+                  >
+                    {batchNames.get(scan.batch_id) ?? "…"}
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground">–</span>
+                )}
+              </td>
+              {wide && <td className="px-3 py-1.5 text-right tabular-nums">{countFormat.format(scan.n_rows * scan.n_cols)}</td>}
               <td className="px-3 py-1.5 text-right text-muted-foreground tabular-nums">
                 {scan.n_rows} × {scan.n_cols}
               </td>
@@ -206,9 +288,7 @@ function Table({ scans, states }: { scans: Scan[]; states: Record<string, Assess
                   onOpen={() => navigate(`/scans/${scan.id}/assessment?view=results`)}
                 />
               </td>
-              <td className="px-3 py-1.5 text-right text-muted-foreground">
-                {dateFormat.format(new Date(scan.created_at))}
-              </td>
+              {wide && <td className="px-3 py-1.5 text-right text-muted-foreground">{dateFormat.format(new Date(scan.created_at))}</td>}
             </tr>
           ))}
         </tbody>
@@ -217,44 +297,12 @@ function Table({ scans, states }: { scans: Scan[]; states: Record<string, Assess
   );
 }
 
-/** The newest assessment's lowest remaining life and whether it is stale; a click opens its results. */
-function AssessmentCell({ state, version, onOpen }: { state: AssessmentState | undefined; version: number; onOpen: () => void }) {
-  if (!state) return <span className="text-muted-foreground">–</span>;
-  const years = state.lowest_remaining_life_years;
-  return (
-    <button
-      type="button"
-      title={`Open its results${state.stale ? `: stale, ${why(state, version)}` : ""}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpen();
-      }}
-      className="flex items-center gap-2 rounded hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      {years !== null && years !== undefined && (
-        <span className={cn("font-medium tabular-nums", state.lowest_level && LEVEL_STYLE[state.lowest_level].ink)}>
-          {lifeFormat.format(years)} y
-        </span>
-      )}
-      {state.stale ? (
-        <span className="rounded bg-warning px-1.5 py-0.5 text-xs text-warning-foreground">Stale</span>
-      ) : (
-        <span className="text-muted-foreground">Up to date</span>
-      )}
-    </button>
-  );
-}
-
-const lifeFormat = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
 function Empty({ onImport }: { onImport: () => void }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
       <ScanLine className="size-6 text-muted-foreground" />
       <p className="font-medium">No scans yet</p>
-      <p className="max-w-sm text-muted-foreground">
-        Drop measurement files here (.csv, .xlsx or .xls), or choose them.
-      </p>
+      <p className="max-w-sm text-muted-foreground">Drop measurement files here (.csv, .xlsx or .xls), or choose them.</p>
       <Button variant="outline" className="mt-2" onClick={onImport}>
         <Upload />
         Import files

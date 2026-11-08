@@ -1,6 +1,7 @@
 // The app shell: navigation on the left, the current screen on the right, and
 // a status bar saying which engine and data folder this window is working on.
-// Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment);
+// Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
+// the batches (/batches) and one batch (/batches/<id>);
 // Ctrl+K finds any scan or screen from anywhere.
 import { Activity, FolderOpen, Layers, ScanLine, Search } from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
@@ -9,12 +10,14 @@ import { Route, Switch, useLocation } from "wouter";
 import { api, data } from "@/api/client";
 import { CommandPalette, openPalette } from "@/components/CommandPalette";
 import { leaveTo } from "@/lib/leaving";
+import { BatchList } from "@/screens/batches/BatchList";
 import { ScanList } from "@/screens/ScanList";
 
 // The grid screen brings AG Grid (most of the app's code): it loads in its own chunk, fetched once
 // the shell is idle, so opening the first scan doesn't wait for it (~0.3 s on a cold start)
 const loadScanScreen = () => import("@/screens/scan/ScanScreen");
 const ScanScreen = lazy(() => loadScanScreen().then((m) => ({ default: m.ScanScreen })));
+const BatchScreen = lazy(() => import("@/screens/batches/BatchScreen").then((m) => ({ default: m.BatchScreen })));
 const AssessmentScreen = lazy(() =>
   import("@/screens/assessment/AssessmentScreen").then((m) => ({ default: m.AssessmentScreen })),
 );
@@ -61,12 +64,25 @@ export function App() {
             active={location === "/" || location.startsWith("/scans")}
             onClick={() => void leaveTo(navigate, "/")}
           />
-          <NavItem icon={<Layers />} label="Batches" soon />
+          <NavItem
+            icon={<Layers />}
+            label="Batches"
+            active={location.startsWith("/batches")}
+            onClick={() => void leaveTo(navigate, "/batches")}
+          />
           <NavItem icon={<Activity />} label="Fatigue" soon />
         </nav>
         <main className="min-w-0 flex-1 overflow-auto">
           <Switch>
             <Route path="/" component={ScanList} />
+            <Route path="/batches" component={BatchList} />
+            <Route path="/batches/:id">
+              {(params) => (
+                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                  <BatchScreen key={params.id} batchId={params.id} />
+                </Suspense>
+              )}
+            </Route>
             <Route path="/scans/:id/assessment">
               {(params) => (
                 <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>

@@ -1,9 +1,9 @@
 # backend/store/batches.py
-"""Batches and which scans are in them."""
+"""Batches and which scans are in them: a scan is in at most one."""
 
 import uuid
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 from backend.domain.batch import Batch
 from backend.store.database import Database
@@ -55,14 +55,74 @@ class BatchStore:
             names.setdefault(r['scan_id'], []).append(r['name'])
         return names
 
+    def rename(self, batch_id: str, name: str, description: Optional[str]) -> Batch:
+        with self.db.transaction() as conn:
+            if conn.execute('UPDATE batches SET name = ?, description = ? WHERE id = ?',
+                            (name, description, batch_id)).rowcount == 0:
+                raise BatchNotFound(batch_id)
+        return self.get(batch_id)
+
+    def batch_of(self, scan_ids: Sequence[str]) -> Dict[str, str]:
+        """The batch each of these scans is in, for those in one."""
+        with self.db.read() as conn:
+            rows = conn.execute(f'SELECT scan_id, batch_id FROM batch_scans WHERE scan_id IN ({_marks(scan_ids)})',
+                                list(scan_ids)).fetchall()
+        return {r['scan_id']: r['batch_id'] for r in rows}
+
+    def move_scans(self, batch_id: str, scan_ids: Sequence[str]) -> None:
+        """Put the scans at the end of the batch, in the order given, taking each out of any other batch."""
+        with self.db.transaction() as conn:
+            self._exists(conn, batch_id)
+            conn.execute(f'DELETE FROM batch_scans WHERE scan_id IN ({_marks(scan_ids)}) AND batch_id != ?',
+                         [*scan_ids, batch_id])
+            there = {r['scan_id'] for r in conn.execute('SELECT scan_id FROM batch_scans WHERE batch_id = ?', (batch_id,))}
+            last = conn.execute('SELECT COALESCE(MAX(position) + 1, 0) FROM batch_scans WHERE batch_id = ?',
+                                (batch_id,)).fetchone()[0]
+            new = [s for s in dict.fromkeys(scan_ids) if s not in there]
+            conn.executemany('INSERT INTO batch_scans (batch_id, scan_id, position) VALUES (?, ?, ?)',
+                             [(batch_id, s, last + i) for i, s in enumerate(new)])
+
+    def remove_scans(self, batch_id: str, scan_ids: Sequence[str]) -> None:
+        """Take the scans out of the batch; the scans themselves stay."""
+        with self.db.transaction() as conn:
+            self._exists(conn, batch_id)
+            conn.execute(f'DELETE FROM batch_scans WHERE batch_id = ? AND scan_id IN ({_marks(scan_ids)})',
+                         [batch_id, *scan_ids])
+
+    def set_order(self, batch_id: str, scan_ids: Sequence[str]) -> None:
+        """The batch's scans in this order; the caller gives exactly its scans."""
+        with self.db.transaction() as conn:
+            self._exists(conn, batch_id)
+            conn.executemany('UPDATE batch_scans SET position = ? WHERE batch_id = ? AND scan_id = ?',
+                             [(i, batch_id, s) for i, s in enumerate(scan_ids)])
+
+    def delete(self, batch_id: str) -> None:
+        """The batch only: its scans stay, in no batch."""
+        with self.db.transaction() as conn:
+            if conn.execute('DELETE FROM batches WHERE id = ?', (batch_id,)).rowcount == 0:
+                raise BatchNotFound(batch_id)
+
+    @staticmethod
+    def _exists(conn, batch_id: str) -> None:
+        if conn.execute('SELECT 1 FROM batches WHERE id = ?', (batch_id,)).fetchone() is None:
+            raise BatchNotFound(batch_id)
+
     def add_scan(self, batch_id: str, scan_id: str, position: Optional[int] = None) -> None:
-        """Put the scan in the batch (last, unless a position is given); already there changes nothing."""
+        """
+        Put the scan in the batch (last, unless a position is given); already
+        there, or in another batch, changes nothing. v1's import uses it;
+        moving a scan between batches is move_scans.
+        """
         with self.db.transaction() as conn:
             if position is None:
                 position = conn.execute('SELECT COALESCE(MAX(position) + 1, 0) FROM batch_scans WHERE batch_id = ?',
                                         (batch_id,)).fetchone()[0]
             conn.execute('INSERT OR IGNORE INTO batch_scans (batch_id, scan_id, position) VALUES (?, ?, ?)',
                          (batch_id, scan_id, position))
+
+
+def _marks(values: Sequence[str]) -> str:
+    return ', '.join('?' * len(values))
 
 
 _SELECT = """

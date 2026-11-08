@@ -21,6 +21,7 @@ from pydantic import BaseModel, ValidationError
 
 from backend.services.single_runs import AlreadyBeingAssessed, ChangedSinceShown
 from backend.services.assessments import DetailUnavailable
+from backend.services.batches import NotInBatch, ScanBusy
 from backend.services.assessments import NoInputs as NoScanInputs
 from backend.services.fatigue import HistoryUnavailable, NoHistogram
 from backend.services.fatigue import NoInputs as NoFlawInputs
@@ -44,10 +45,10 @@ logger = logging.getLogger(__name__)
 NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound,
              ReadingsVersionNotFound, ExportNotFound)
-REJECTED = (UnreadableFile, RejectedEdit)   # a file or value the backend can't use: 422, like rejected inputs
+REJECTED = (UnreadableFile, RejectedEdit, NotInBatch)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
-             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed)
+             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy)
 
 
 class Problem(BaseModel):

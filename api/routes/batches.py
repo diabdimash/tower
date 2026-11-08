@@ -1,0 +1,80 @@
+# api/routes/batches.py
+"""Batches and their scans (M6 slice 1). A scan is in at most one batch."""
+
+from typing import List
+
+from fastapi import APIRouter, Depends, File, UploadFile, status
+from starlette.concurrency import run_in_threadpool
+
+from api.deps import get_backend
+from backend.domain.batch import Batch, BatchDeletion, BatchDraft, ScanIds
+from backend.domain.scan import Scan
+from backend.wiring import Backend
+
+router = APIRouter(prefix='/batches', tags=['batches'])
+
+
+@router.get('', response_model=List[Batch])
+def list_batches(backend: Backend = Depends(get_backend)) -> List[Batch]:
+    return backend.batch_service.list()
+
+
+@router.post('', response_model=Batch, status_code=status.HTTP_201_CREATED)
+def create_batch(draft: BatchDraft, backend: Backend = Depends(get_backend)) -> Batch:
+    return backend.batch_service.create(draft)
+
+
+@router.get('/{batch_id}', response_model=Batch)
+def get_batch(batch_id: str, backend: Backend = Depends(get_backend)) -> Batch:
+    return backend.batch_service.get(batch_id)
+
+
+@router.put('/{batch_id}', response_model=Batch)
+def rename_batch(batch_id: str, draft: BatchDraft, backend: Backend = Depends(get_backend)) -> Batch:
+    """Its name and description."""
+    return backend.batch_service.rename(batch_id, draft)
+
+
+@router.get('/{batch_id}/deletion', response_model=BatchDeletion)
+def batch_deletion(batch_id: str, backend: Backend = Depends(get_backend)) -> BatchDeletion:
+    """What deleting it with its scans would take: scans, assessments and readings versions."""
+    return backend.batch_service.deletion(batch_id)
+
+
+@router.delete('/{batch_id}', response_model=BatchDeletion)
+def delete_batch(batch_id: str, with_scans: bool = False, backend: Backend = Depends(get_backend)) -> BatchDeletion:
+    """The batch; its scans stay, in no batch, unless with_scans (409 while one is being assessed)."""
+    return backend.batch_service.delete(batch_id, with_scans)
+
+
+@router.get('/{batch_id}/scans', response_model=List[Scan])
+def batch_scans(batch_id: str, backend: Backend = Depends(get_backend)) -> List[Scan]:
+    """In the batch's order."""
+    return backend.batch_service.scans_of(batch_id)
+
+
+@router.post('/{batch_id}/scans', response_model=List[Scan])
+def move_scans(batch_id: str, scans: ScanIds, backend: Backend = Depends(get_backend)) -> List[Scan]:
+    """Move scans into the batch, last and in the order given, out of any other batch. Returns its scans."""
+    return backend.batch_service.move(batch_id, scans.scan_ids)
+
+
+@router.post('/{batch_id}/scans/remove', response_model=List[Scan])
+def remove_scans(batch_id: str, scans: ScanIds, backend: Backend = Depends(get_backend)) -> List[Scan]:
+    """Take scans out of the batch; they stay, in no batch (422 for a scan not in it). Returns its scans."""
+    return backend.batch_service.remove(batch_id, scans.scan_ids)
+
+
+@router.put('/{batch_id}/scans/order', response_model=List[Scan])
+def reorder_scans(batch_id: str, scans: ScanIds, backend: Backend = Depends(get_backend)) -> List[Scan]:
+    """Every scan in the batch, once, in its new order (422 otherwise)."""
+    return backend.batch_service.reorder(batch_id, scans.scan_ids)
+
+
+@router.post('/{batch_id}/import', response_model=Scan, status_code=status.HTTP_201_CREATED)
+async def import_into_batch(batch_id: str,
+                            file: UploadFile = File(description='A measurement file: .csv, .xlsx or .xls'),
+                            backend: Backend = Depends(get_backend)) -> Scan:
+    """A new scan from a measurement file, last in the batch. Unreadable files are 422."""
+    content = await file.read()
+    return await run_in_threadpool(backend.batch_service.import_file, batch_id, content, file.filename or 'scan')

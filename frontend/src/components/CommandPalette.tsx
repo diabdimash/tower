@@ -5,9 +5,9 @@ import { CornerDownLeft, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
-import { api, data, fetchLatestAssessmentStates } from "@/api/client";
+import { api, data, fetchBatches, fetchLatestAssessmentStates } from "@/api/client";
 import { leaveTo } from "@/lib/leaving";
-import { entriesFor, narrow, type Entry, type PaletteScan } from "@/lib/palette";
+import { entriesFor, narrow, type Entry, type PaletteBatch, type PaletteScan } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 
 /** Open the palette from elsewhere (the sidebar's search). */
@@ -19,6 +19,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [location, navigate] = useLocation();
   const [scans, setScans] = useState<PaletteScan[] | null>(null);
+  const [batches, setBatches] = useState<PaletteBatch[]>([]);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
@@ -47,15 +48,19 @@ export function CommandPalette() {
     setAt(0);
     setFailed(false);
     let current = true;
-    Promise.all([data(api.GET("/api/scans")), fetchLatestAssessmentStates()]).then(
-      ([list, states]) =>
-        current &&
+    Promise.all([data(api.GET("/api/scans")), fetchLatestAssessmentStates(), fetchBatches()]).then(
+      ([list, states, batchList]) => {
+        if (!current) return;
+        const names = new Map(batchList.map((b) => [b.id, b.name]));
+        setBatches(batchList);
         setScans(
           list.map((s) => ({
             id: s.id, name: s.name, n_rows: s.n_rows, n_cols: s.n_cols, assessed: s.id in states,
             lowest_remaining_life_years: states[s.id]?.lowest_remaining_life_years ?? null, stale: states[s.id]?.stale ?? false,
+            batch_name: s.batch_id ? (names.get(s.batch_id) ?? null) : null,
           })),
-        ),
+        );
+      },
       () => current && setFailed(true),
     );
     return () => {
@@ -63,7 +68,7 @@ export function CommandPalette() {
     };
   }, [open]);
 
-  const shown = useMemo(() => narrow(entriesFor(scans ?? [], location), query), [scans, location, query]);
+  const shown = useMemo(() => narrow(entriesFor(scans ?? [], location, batches), query), [scans, location, batches, query]);
   const chosen = Math.min(at, Math.max(0, shown.length - 1));
 
   useEffect(() => {
@@ -93,7 +98,7 @@ export function CommandPalette() {
           <input
             autoFocus
             value={query}
-            placeholder="Find a scan or screen…"
+            placeholder="Find a scan, batch or screen…"
             aria-label="Find a scan or screen"
             aria-controls="palette-list"
             aria-activedescendant={shown[chosen] ? `palette-${shown[chosen].id}` : undefined}
