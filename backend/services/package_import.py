@@ -97,7 +97,8 @@ class PackageImportService:
     def open(self, received_id: str, report: Report = lambda fraction, stage: None) -> str:
         """Check the package and keep what importing it would do here. Safe to run twice."""
         job = self.jobs.get(received_id)
-        opened = read_package(self.path(received_id), report=lambda f, s: report(0.6 * f, 'Checking the readings'))
+        opened = read_package(self.path(received_id), report=lambda f, s: report(0.6 * f, 'Checking the readings'),
+                              name=job.name)
         preview = self.preview(opened, job.name or opened.path.name,
                                report=lambda f, s: report(0.6 + 0.4 * f, 'Comparing with this machine'))
         self._preview_path(received_id).write_text(preview.model_dump_json(), encoding='utf-8')

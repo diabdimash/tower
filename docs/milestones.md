@@ -175,11 +175,14 @@ Slices, in order, each verifiable on its own:
 
    Done as: `ImportOrder(mode='merge')` with `inputs_from_package` (default: every scan whose inputs differ), `current_from_package` (scans changed on both sides; default: none) and `batch` (`keep_order`, `package_order`, `as_package`); everything is settled when the import starts, from the preview worked out again then, and each job item carries out its scan's part. Found on the way: version numbers are per machine (both sides may have saved a "version 2"), so received versions take this machine's next numbers; a copy keeps the sender's, starting empty. The 340-scan batch round trip: merged into a fresh folder in 35 s, one scan edited and assessed and two scans' inputs changed there, shared back and merged in 27 s (339 the same, 1 newer; its readings current as version 3 and its answer up to date here; one scan's inputs taken, the other kept as not chosen), and merged again with nothing changed.
 
-6. **The import dialog.**
+6. **The import dialog** (done).
    - Import files and dropping on the window take `.corr`;
    - the preview, with merge or copy, the inputs list, readings choices where both changed, and the batch options;
    - then the job, and a notice of what changed;
    - the desktop app opens a package given on its command line.
+
+   Done as: `PackageDialog`, opened over any screen: sending, then "Checking the readings n%", then the preview - where it came from, how many scans are new or here; for a merge the readings (newer in the package, newer here, the same, and those changed on both sides, each with "Make the package's current"), the inputs that differ in words ("Corrosion rate: 0.285 mm/yr here, 0.31 mm/yr in the package", ticked), what it adds, the three batch choices when they would differ, scans staying in other batches, the presets - or, for copies, what they make; "Starting…" while the import compares the package again, "Importing n of N", then what it did ("Merged 340 scans: the package's readings made current on 1 scan; its inputs taken on 1 scan; added 1 readings version.") with "Open the batch". Checked on the 340-scan batch between two data folders, choices saved exactly as ticked. Fixed on the way: a refused package was named by its file in the data folder, not the name it was sent under; "1 scans" on the batch screen.
+
 7. **v1's `.corr` files.** Formats 1 and 2 through the v1 import's rules, checked on the packages in Downloads (read only).
 8. **The `.flaw` format.** Written down, its manifest a kind of the same package layer, with a writer and reader test on made-up flaws. Its share and import are slices of the fatigue screens milestone.
 9. **Review.**

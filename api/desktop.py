@@ -4,7 +4,9 @@ Tower v2 as a desktop window (ADR 0005): the API and the built frontend on a
 free local port, shown in a native pywebview window. Closing the window
 stops the server.
 
-    python -m api.desktop [--data-root FOLDER]
+    python -m api.desktop [--data-root FOLDER] [PACKAGE.corr]
+                                     # with a package: the window opens on it, checked and
+                                     # compared with this machine (M7), ready to import
     python -m api.desktop --dev      # the window shows Vite's dev server (npm run dev),
                                      # with the API on port 8081 as Vite expects
 """
@@ -61,24 +63,42 @@ def start_server(app, port: int) -> uvicorn.Server:
     return server
 
 
+def open_package(app, path: Path) -> str:
+    """
+    A package given on the command line: received and checked like one sent from
+    the window; gives the address the window opens on, which shows its dialog.
+    """
+    with open(path, 'rb') as f:
+        received = app.state.backend.package_import.receive(f, path.name)
+    app.state.launch_job(received.id)
+    return f'/?package={received.id}'
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog='python -m api.desktop')
     parser.add_argument('--data-root', type=Path, default=None)
     parser.add_argument('--dev', action='store_true', help="show Vite's dev server instead of the built frontend")
+    parser.add_argument('package', type=Path, nargs='?', help='a .corr package to open (as a double-click does)')
     args = parser.parse_args()
+    if args.package is not None and not args.package.is_file():
+        parser.exit(2, f'{args.package} is not a file\n')
 
     try:
         backend = build_backend(args.data_root)
     except DataFolderRefused as e:
         parser.exit(2, f'{e}\n')   # the reason, not a traceback
     if args.dev:
-        server, url = start_server(create_app(backend), DEV_API_PORT), DEV_SERVER
+        app = create_app(backend)
+        server, url = start_server(app, DEV_API_PORT), DEV_SERVER
     else:
         dist = frontend_dist()
         if dist is None:
             raise FrontendNotBuilt('no frontend/dist: run `npm run build` in frontend/, or use --dev')
         port = free_port()
-        server, url = start_server(create_app(backend, dist), port), f'http://{HOST}:{port}/'
+        app = create_app(backend, dist)
+        server, url = start_server(app, port), f'http://{HOST}:{port}/'
+    if args.package is not None:
+        url = url.rstrip('/') + open_package(app, args.package)
 
     webview.settings['ALLOW_DOWNLOADS'] = True   # exports are downloaded from the window
     webview.create_window('Tower', url, width=1440, height=900, min_size=(1024, 640))

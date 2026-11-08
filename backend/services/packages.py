@@ -152,49 +152,54 @@ class OpenedPackage:
 def read_manifest(path: Path) -> PackageManifest:
     """A package's manifest, for one opened and checked before (read_package)."""
     with zipfile.ZipFile(path) as z:
-        return PackageManifest.model_validate(_json(z, MANIFEST, Path(path)))
+        return PackageManifest.model_validate(_json(z, MANIFEST, Path(path).name))
 
 
 def read_scan(path: Path, scan_id: str) -> PackagedScan:
     """One scan's record from a package opened and checked before."""
     with zipfile.ZipFile(path) as z:
-        return PackagedScan.model_validate(_json(z, scan_file(scan_id), Path(path)))
+        return PackagedScan.model_validate(_json(z, scan_file(scan_id), Path(path).name))
 
 
-def read_package(path: Path, report: Report = lambda fraction, stage: None, check_readings: bool = True) -> OpenedPackage:
-    """Open and check a package: UnreadablePackage (or PackageTooNew, DamagedPackage) with the reason if it can't be."""
+def read_package(path: Path, report: Report = lambda fraction, stage: None, check_readings: bool = True,
+                 name: Optional[str] = None) -> OpenedPackage:
+    """
+    Open and check a package: UnreadablePackage (or PackageTooNew, DamagedPackage)
+    with the reason if it can't be, naming it `name` (the name it was sent under), else by its file.
+    """
     path = Path(path)
+    label = name or path.name
     try:
         z = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as e:
-        raise UnreadablePackage(f'{path.name} is not a package (not a zip file: {e})') from None
+        raise UnreadablePackage(f'{label} is not a package (not a zip file: {e})') from None
     with z:
         if MANIFEST not in z.NameToInfo:
-            raise UnreadablePackage(f'{path.name} is not a package: it has no manifest')
-        raw = _json(z, MANIFEST, path)
+            raise UnreadablePackage(f'{label} is not a package: it has no manifest')
+        raw = _json(z, MANIFEST, label)
         version = raw.get('format_version') if isinstance(raw, dict) else None
         if not isinstance(version, int):
-            raise UnreadablePackage(f'{path.name} is not a package: its manifest has no format version')
+            raise UnreadablePackage(f'{label} is not a package: its manifest has no format version')
         if version > PACKAGE_FORMAT:
-            raise PackageTooNew(f'{path.name} was written by a newer Tower (package format {version}; this one '
+            raise PackageTooNew(f'{label} was written by a newer Tower (package format {version}; this one '
                                 f'reads up to {PACKAGE_FORMAT}); update Tower to open it')
         if version < PACKAGE_FORMAT:
-            raise UnreadablePackage(f'{path.name} is a v1 package (format {version}), which v2 cannot open yet')
+            raise UnreadablePackage(f'{label} is a v1 package (format {version}), which v2 cannot open yet')
         try:
             manifest = PackageManifest.model_validate(raw)
         except ValidationError as e:
-            raise DamagedPackage(f'{path.name} has a manifest this Tower cannot read: {_first(e)}') from None
+            raise DamagedPackage(f'{label} has a manifest this Tower cannot read: {_first(e)}') from None
         if len(set(manifest.scan_ids)) != len(manifest.scan_ids):
-            raise DamagedPackage(f'{path.name} lists a scan twice')
+            raise DamagedPackage(f'{label} lists a scan twice')
         scans: Dict[str, PackagedScan] = {}
         for i, scan_id in enumerate(manifest.scan_ids):
             report(i / max(1, len(manifest.scan_ids)), scan_id)
             try:
-                scan = PackagedScan.model_validate(_json(z, scan_file(scan_id), path))
+                scan = PackagedScan.model_validate(_json(z, scan_file(scan_id), label))
             except ValidationError as e:
-                raise DamagedPackage(f'{path.name}: scan {scan_id} cannot be read: {_first(e)}') from None
+                raise DamagedPackage(f'{label}: scan {scan_id} cannot be read: {_first(e)}') from None
             if scan.scan.id != scan_id:
-                raise DamagedPackage(f'{path.name}: scan {scan_id} is filed under another id')
+                raise DamagedPackage(f'{label}: scan {scan_id} is filed under another id')
             checked = set()
             for v in scan.versions:
                 if not check_readings:   # opened and checked before: its records only
@@ -203,14 +208,14 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None, chec
                     continue
                 member = readings_member(scan_id, v.fingerprint)
                 if member not in z.NameToInfo:
-                    raise DamagedPackage(f"{path.name}: {scan.scan.name}'s readings version {v.number} are missing")
+                    raise DamagedPackage(f"{label}: {scan.scan.name}'s readings version {v.number} are missing")
                 try:
                     grid = read_grid(io.BytesIO(z.read(member)))
                 except Exception as e:
-                    raise DamagedPackage(f"{path.name}: {scan.scan.name}'s readings version {v.number} "
+                    raise DamagedPackage(f"{label}: {scan.scan.name}'s readings version {v.number} "
                                          f'cannot be read ({e})') from None
                 if grid.fingerprint != v.fingerprint:
-                    raise DamagedPackage(f"{path.name}: {scan.scan.name}'s readings version {v.number} don't match "
+                    raise DamagedPackage(f"{label}: {scan.scan.name}'s readings version {v.number} don't match "
                                          'their fingerprint, so the package was changed or damaged after it was written')
                 checked.add(v.fingerprint)
             scans[scan_id] = scan
@@ -218,13 +223,13 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None, chec
     return OpenedPackage(path=path, manifest=manifest, scans=scans)
 
 
-def _json(z: zipfile.ZipFile, member: str, path: Path):
+def _json(z: zipfile.ZipFile, member: str, label: str):
     try:
         return json.loads(z.read(member))
     except KeyError:
-        raise DamagedPackage(f'{path.name} is missing {member}') from None
+        raise DamagedPackage(f'{label} is missing {member}') from None
     except (ValueError, zipfile.BadZipFile) as e:
-        raise DamagedPackage(f'{path.name}: {member} cannot be read ({e})') from None
+        raise DamagedPackage(f'{label}: {member} cannot be read ({e})') from None
 
 
 def _first(error: ValidationError) -> str:

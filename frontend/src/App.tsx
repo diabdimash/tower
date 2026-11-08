@@ -4,13 +4,15 @@
 // the batches (/batches) and one batch (/batches/<id>), and the presets (/presets);
 // Ctrl+K finds any scan or screen from anywhere.
 import { Activity, BookMarked, FolderOpen, Layers, ScanLine, Search } from "lucide-react";
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Route, Switch, useLocation, useSearch } from "wouter";
 
 import { api, data } from "@/api/client";
 import { CommandPalette, openPalette } from "@/components/CommandPalette";
 import { leaveTo } from "@/lib/leaving";
+import { isPackage, onOpenPackage, openPackage, type PackageToOpen } from "@/lib/openPackage";
 import { BatchList } from "@/screens/batches/BatchList";
+import { PackageDialog } from "@/screens/packages/PackageDialog";
 import { PresetsScreen } from "@/screens/presets/PresetsScreen";
 import { ScanList } from "@/screens/ScanList";
 
@@ -30,6 +32,39 @@ export function App() {
   const [location, navigate] = useLocation();
   const search = useSearch();
   const inBatch = location.startsWith("/batches") || (location.startsWith("/scans") && new URLSearchParams(search).has("batch"));
+  const [opening, setOpening] = useState<PackageToOpen | null>(null);
+  const [imported, setImported] = useState(0);   // the screens load again after an import
+
+  useEffect(() => onOpenPackage(setOpening), []);
+
+  useEffect(() => {
+    // The desktop app started with a package's path opens on /?package=<its id here>
+    const url = new URL(window.location.href);
+    const received = url.searchParams.get("package");
+    if (!received) return;
+    url.searchParams.delete("package");
+    window.history.replaceState(null, "", url.pathname + url.search);
+    setOpening({ receivedId: received });
+  }, []);
+
+  useEffect(() => {
+    // A package dropped anywhere opens; screens that take dropped files handle their own drops first
+    const over = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();   // never the browser opening the file
+    };
+    const drop = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.files.length) return;
+      e.preventDefault();
+      const found = Array.from(e.dataTransfer.files).find(isPackage);
+      if (found) openPackage({ file: found });
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
 
   useEffect(() => {
     const preload = () => void loadScanScreen();
@@ -82,7 +117,7 @@ export function App() {
           <NavItem icon={<Activity />} label="Fatigue" soon />
         </nav>
         <main className="min-w-0 flex-1 overflow-auto">
-          <Switch>
+          <Switch key={imported}>
             <Route path="/" component={ScanList} />
             <Route path="/batches" component={BatchList} />
             <Route path="/presets" component={PresetsScreen} />
@@ -114,6 +149,7 @@ export function App() {
         </main>
       </div>
       <CommandPalette />
+      {opening && <PackageDialog what={opening} onClose={() => setOpening(null)} onImported={() => setImported((n) => n + 1)} />}
       <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-surface px-3 text-xs text-muted-foreground">
         {health.state === "ready" && (
           <>

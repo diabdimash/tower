@@ -6,9 +6,10 @@ import { useState, type DragEvent } from "react";
 
 import { ApiFailure, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { openPackage, splitPackages } from "@/lib/openPackage";
 import { cn } from "@/lib/utils";
 
-export const ACCEPT = ".csv,.xlsx,.xls";
+export const ACCEPT = ".csv,.xlsx,.xls,.corr";   // .corr: a package, opened in its own dialog
 
 export type Upload = { name: string } & (
   | { state: "waiting" | "importing" }
@@ -21,7 +22,9 @@ export function useImports(importOne: (file: File) => Promise<Scan>, onDone: () 
   const [uploads, setUploads] = useState<Upload[]>([]);
   const busy = uploads.some((u) => u.state === "waiting" || u.state === "importing");
 
-  async function importFiles(files: File[]) {
+  async function importFiles(all: File[]) {
+    const { packages, others: files } = splitPackages(all);
+    if (packages[0]) openPackage({ file: packages[0] });   // one package at a time
     if (files.length === 0 || busy) return;
     setUploads(files.map((f) => ({ name: f.name, state: "waiting" })));
     for (const [i, file] of files.entries()) {

@@ -142,7 +142,7 @@ export function ScanList() {
           />
         ))}
 
-      {drop.dragging && <DropHint text="Drop measurement files to import them" />}
+      {drop.dragging && <DropHint text="Drop measurement files to import them, or a .corr package to open it" />}
       {sharing && chosen.length > 0 && (
         <ShareDialog what={{ scan_ids: chosen.map((s) => s.id) }} sharing={sharingOf(chosen, batchNames)} onClose={() => setSharing(false)} />
       )}
@@ -320,7 +320,7 @@ function Empty({ onImport }: { onImport: () => void }) {
     <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
       <ScanLine className="size-6 text-muted-foreground" />
       <p className="font-medium">No scans yet</p>
-      <p className="max-w-sm text-muted-foreground">Drop measurement files here (.csv, .xlsx or .xls), or choose them.</p>
+      <p className="max-w-sm text-muted-foreground">Drop measurement files here (.csv, .xlsx or .xls) or a .corr package from another machine, or choose them.</p>
       <Button variant="outline" className="mt-2" onClick={onImport}>
         <Upload />
         Import files

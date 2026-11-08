@@ -156,10 +156,10 @@ def test_a_damaged_package_fails_with_the_reason(there, here, tmp_path):
             z.writestr(info, data[:-40] if info.filename.endswith('.parquet') else data)
     status = opened(here, path)
     assert status.state == 'failed' and status.preview is None
-    assert "joint's readings version 1" in status.error
+    assert status.error.startswith("one.corr: joint's readings version 1")
     (tmp_path / 'not.corr').write_bytes(b'hello')
     status = opened(here, tmp_path / 'not.corr')
-    assert status.state == 'failed' and 'is not a package' in status.error
+    assert status.state == 'failed' and status.error.startswith('not.corr is not a package')   # by the name it was sent under
 
 
 def test_opening_over_http(there, here, tmp_path):

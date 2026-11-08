@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
-from api.desktop import free_port, start_server
+from api.desktop import free_port, open_package, start_server
 from backend.wiring import build_backend
 
 
@@ -69,3 +69,19 @@ def test_the_desktop_server_starts_on_a_free_port_and_stops(tmp_path, dist):
         server.should_exit = True
         server.thread.join(timeout=5)
     assert not server.thread.is_alive()
+
+
+def test_a_package_given_to_the_desktop_app_opens_in_its_dialog(tmp_path):
+    from test_backend_assessments import synthetic_grid
+    there = build_backend(tmp_path / 'there')
+    path = there.packages.write(tmp_path / 'riser.corr', [there.scans.add('joint', synthetic_grid(rows=60, cols=45))], None)
+    here = build_backend(tmp_path / 'here')
+    app = create_app(here)
+    launched = []
+    app.state.launch_job = launched.append
+    address = open_package(app, path)
+    received_id = address.removeprefix('/?package=')
+    assert launched == [received_id]
+    here.jobs.run(received_id)
+    status = here.package_import.status(received_id)
+    assert status.state == 'ready' and status.filename == 'riser.corr' and status.preview.new_scans == 1

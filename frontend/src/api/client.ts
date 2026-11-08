@@ -184,6 +184,39 @@ export function startShare(order: ShareOrder) {
   return data(api.POST("/api/packages", { body: order }));
 }
 
+export type ReceivedPackage = Schemas["ReceivedPackage"];
+export type PackagePreview = Schemas["PackagePreview"];
+export type ScanPreview = Schemas["ScanPreview"];
+export type ImportOrder = Schemas["ImportOrder"];
+export type ImportRun = Schemas["ImportRun"];
+
+/** Send a .corr package to be checked and compared with this machine; follow it with fetchReceived. Nothing is imported. */
+export function receivePackage(file: File): Promise<ReceivedPackage> {
+  return data(
+    api.POST("/api/packages/received", {
+      body: { file: file as unknown as string },
+      bodySerializer: () => {
+        const form = new FormData();
+        form.append("file", file, file.name);
+        return form;
+      },
+    }),
+  );
+}
+
+export function fetchReceived(receivedId: string) {
+  return data(api.GET("/api/packages/received/{received_id}", { params: { path: { received_id: receivedId } } }));
+}
+
+/** Import a checked package, as copies or merged; follow it with fetchImport. */
+export function startImport(receivedId: string, order: ImportOrder) {
+  return data(api.POST("/api/packages/received/{received_id}/import", { params: { path: { received_id: receivedId } }, body: order }));
+}
+
+export function fetchImport(jobId: string) {
+  return data(api.GET("/api/packages/imports/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
 export function fetchExport(jobId: string) {
   return data(api.GET("/api/exports/{job_id}", { params: { path: { job_id: jobId } } }));
 }

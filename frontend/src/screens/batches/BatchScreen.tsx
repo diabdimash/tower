@@ -303,7 +303,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                 <Input aria-label="Find scans by name or preset" placeholder="Find by name or preset…" value={table.q} onChange={(e) => setTable({ ...table, q: e.target.value })} className="pl-8" />
               </label>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {shown.length === rows.length ? `${rows.length} scans` : `${shown.length} of ${rows.length} scans`}
+                {shown.length === rows.length ? `${rows.length} scan${rows.length === 1 ? "" : "s"}` : `${shown.length} of ${rows.length} scans`}
                 {sortedBy && `, by ${sortedBy.label.toLowerCase()}${table.dir === "desc" ? ", highest first" : ""}`}
               </span>
               {!inOwnOrder && (
@@ -421,7 +421,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
         )}
       </div>
 
-      {drop.dragging && <DropHint text={`Drop measurement files to import them into ${batch?.name ?? "this batch"}`} />}
+      {drop.dragging && <DropHint text={`Drop measurement files to import them into ${batch?.name ?? "this batch"}, or a .corr package to open it`} />}
 
       {dialog === "rename" && batch && (
         <Rename
