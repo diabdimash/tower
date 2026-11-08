@@ -5,7 +5,7 @@
 // Ctrl+K finds any scan or screen from anywhere.
 import { Activity, BookMarked, FolderOpen, Layers, ScanLine, Search } from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
-import { Route, Switch, useLocation } from "wouter";
+import { Route, Switch, useLocation, useSearch } from "wouter";
 
 import { api, data } from "@/api/client";
 import { CommandPalette, openPalette } from "@/components/CommandPalette";
@@ -28,6 +28,8 @@ import { useApi } from "@/lib/use-api";
 export function App() {
   const health = useApi(() => data(api.GET("/api/health")));
   const [location, navigate] = useLocation();
+  const search = useSearch();
+  const inBatch = location.startsWith("/batches") || (location.startsWith("/scans") && new URLSearchParams(search).has("batch"));
 
   useEffect(() => {
     const preload = () => void loadScanScreen();
@@ -62,13 +64,13 @@ export function App() {
           <NavItem
             icon={<ScanLine />}
             label="Scans"
-            active={location === "/" || location.startsWith("/scans")}
+            active={(location === "/" || location.startsWith("/scans")) && !inBatch}
             onClick={() => void leaveTo(navigate, "/")}
           />
           <NavItem
             icon={<Layers />}
             label="Batches"
-            active={location.startsWith("/batches")}
+            active={inBatch}
             onClick={() => void leaveTo(navigate, "/batches")}
           />
           <NavItem

@@ -5,7 +5,8 @@
 // reordered by dragging (in the batch's own order) or sent to the top or
 // bottom, moved to another batch or taken out (they stay, in no batch); the
 // batch is renamed, sorted by a column, or deleted, keeping its scans unless
-// asked. A scan's name opens its readings, its lowest remaining life its results.
+// asked. A row opens its scan's results (its inputs if never assessed), and the
+// scan's screens then step through the table's order (lib/batchWalk.ts).
 // Assess takes the scans that need it (or those selected), saying which before
 // it starts; the run is followed in a strip under the header, and rows update
 // as each scan finishes.
@@ -28,6 +29,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { keepOrder, screenPath, withWalk } from "@/lib/batchWalk";
 import { cn } from "@/lib/utils";
 
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "../imports";
@@ -140,7 +142,13 @@ export function BatchScreen({ batchId }: { batchId: string }) {
     void change(`${n} scan${n === 1 ? "" : "s"} taken out of the batch; they are still in the scan list`, () => removeScans(batchId, ids));
   }
 
-  const open = (scanId: string, results: boolean) => navigate(results ? `/scans/${scanId}/assessment?view=results` : `/scans/${scanId}`);
+  /** A scan's results (its inputs if never assessed), carrying the batch and the table's order, for its previous and next. */
+  const open = (scanId: string) => {
+    const walk = { batchId, table: tableSearch(table) };
+    keepOrder(walk, shown.map((r) => r.scan.id));
+    const assessed = rows.find((r) => r.scan.id === scanId)?.assessment != null;
+    navigate(withWalk(screenPath(scanId, "results", assessed), walk));
+  };
 
   if (failed) {
     return (
@@ -272,7 +280,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
               limits={overview.limits}
               show={table.show}
               onShow={(show) => setTable({ ...table, show })}
-              onOpenLowest={() => overview.summary.lowest && open(overview.summary.lowest.scan_id, true)}
+              onOpenLowest={() => overview.summary.lowest && open(overview.summary.lowest.scan_id)}
             />
 
             <div className="flex flex-wrap items-center gap-2">

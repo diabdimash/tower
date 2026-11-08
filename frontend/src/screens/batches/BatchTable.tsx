@@ -27,7 +27,7 @@ type Props = {
   onSort: (key: string) => void;
   canDrag: boolean;                 // the batch's own order, unfiltered
   onDrop: (moving: string[], before: string | null) => void;
-  onOpen: (scanId: string, results: boolean) => void;
+  onOpen: (scanId: string) => void;   // its results, or its inputs if never assessed
   running: Map<string, number | null>;   // scans the batch's run is assessing now, and how far each has got
 };
 
@@ -123,27 +123,30 @@ export function BatchTable(props: Props) {
                 onDragOver={(e) => dragOver(e, id)}
                 onDrop={(e) => dropOn(e, id)}
                 onDragEnd={() => setOver(null)}
+                onClick={(e) => {
+                  if (!(e.target as HTMLElement).closest("input, button, a, select, [data-no-open]")) onOpen(id);
+                }}
                 aria-selected={selected.has(id)}
                 className={cn(
-                  "border-b last:border-0 hover:bg-muted/60",
+                  "cursor-pointer border-b last:border-0 hover:bg-muted/60",
                   selected.has(id) && "bg-accent/60",
                   over === id && "shadow-[inset_0_2px_0_var(--color-primary)]",
                 )}
               >
-                <td className="px-3 py-1.5">
+                <td className="px-3 py-1.5" data-no-open>
                   <input type="checkbox" aria-label={`Select ${row.scan.name}`} checked={selected.has(id)} onChange={() => undefined} onClick={(e) => toggle(i, e.shiftKey)} />
                 </td>
-                <td className={cn("text-muted-foreground", canDrag ? "cursor-grab" : "opacity-30")} title={canDrag ? "Drag to reorder" : "Shown sorted or filtered: show the batch's own order to drag"}>
+                <td data-no-open className={cn("text-muted-foreground", canDrag ? "cursor-grab" : "opacity-30")} title={canDrag ? "Drag to reorder" : "Shown sorted or filtered: show the batch's own order to drag"}>
                   <GripVertical className="size-4" />
                 </td>
                 <td className="px-1 py-1.5 text-right text-muted-foreground tabular-nums">{row.position}</td>
                 <td className="max-w-0 truncate px-2 py-1.5" title={row.scan.name}>
-                  <button type="button" className="max-w-full truncate text-left hover:underline" onClick={() => onOpen(id, false)} title={`Open ${row.scan.name}'s readings`}>
+                  <button type="button" className="max-w-full truncate text-left hover:underline" onClick={() => onOpen(id)} title={row.assessment ? `Open ${row.scan.name}'s results` : `Open ${row.scan.name}'s inputs (never assessed)`}>
                     {row.scan.name}
                   </button>
                 </td>
                 {columns.map((col) => (
-                  <Cell key={col.key} row={row} col={col} quality={q} qualityLoading={qualityLoading} onOpenResults={() => onOpen(id, true)} />
+                  <Cell key={col.key} row={row} col={col} quality={q} qualityLoading={qualityLoading} onOpenResults={() => onOpen(id)} />
                 ))}
                 {showState && (
                   <td className="px-2 py-1.5 whitespace-nowrap">

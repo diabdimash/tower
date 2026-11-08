@@ -4,12 +4,15 @@
 // the readings and inputs as shown (saved first) and follows the run here;
 // and the results of the scan's assessments, the newest shown once a run ends.
 import { ArrowLeft, ChartLine, Check, CircleAlert, CloudOff, Grid3x3, Loader2, Play, SlidersHorizontal } from "lucide-react";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import { api, data, fetchAssessmentStates, type AssessmentState, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
 import { guardLeaving, leaveTo as leaveGuarded } from "@/lib/leaving";
+
+import { BatchStrip } from "../batches/BatchStrip";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { AssessmentBadge } from "../scan/AssessmentBadge";
@@ -33,7 +36,10 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   const [stored, bumpStored] = useReducer((n: number) => n + 1, 0);
 
   // Which view, and which assessment's results, are in the address: a reload or a link keeps them
-  const search = new URLSearchParams(useSearch());
+  const searchText = useSearch();
+  const search = new URLSearchParams(searchText);
+  // Opened from a batch: the batch and its table go with every address here
+  const walk = useMemo(() => walkOf(searchText), [search.get("batch"), search.get("in")]);   // eslint-disable-line react-hooks/exhaustive-deps
   const view: View = search.get("view") === "results" ? "results" : "inputs";
   const chosen = search.get("assessment");
   const openWindow = parseWindow(search.get("window"));
@@ -44,9 +50,9 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
       if (next === "results" && assessmentId) q.set("assessment", assessmentId);
       if (next === "results" && window) q.set("window", formatWindow(window));
       const qs = q.toString();
-      navigate(`/scans/${scanId}/assessment${qs ? `?${qs}` : ""}`, { replace: true });
+      navigate(withWalk(`/scans/${scanId}/assessment${qs ? `?${qs}` : ""}`, walk), { replace: true });
     },
-    [navigate, scanId],
+    [navigate, scanId, walk],
   );
   // A run that ends here shows what it found
   const onStored = useCallback(() => {
@@ -117,7 +123,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title="Back to scans" onClick={() => void leave("/")}>
+        <Button variant="ghost" size="icon" title={walk ? "Back to the batch" : "Back to scans"} onClick={() => void leave(walk ? backToBatch(walk) : "/")}>
           <ArrowLeft />
         </Button>
         <h1 className="min-w-24 truncate font-semibold" title={scan?.name}>
@@ -135,12 +141,13 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
             {going ? <Loader2 className="animate-spin" /> : <Play />}
             {going ? "Assessing…" : "Assess"}
           </Button>
-          <Button variant="outline" title="The scan's readings" onClick={() => void leave(`/scans/${scanId}`)}>
+          <Button variant="outline" title="The scan's readings" onClick={() => void leave(withWalk(`/scans/${scanId}`, walk))}>
             <Grid3x3 />
             Readings
           </Button>
         </div>
       </header>
+      {walk && <BatchStrip scanId={scanId} walk={walk} kind={view === "results" ? "results" : "inputs"} onGo={(path) => void leave(path)} />}
 
       <RunState
         runs={runs}
@@ -171,7 +178,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
           onChoose={(id) => show("results", id)}
           openWindow={openWindow}
           onOpenWindow={(w) => show("results", chosen, w)}
-          onShowInGrid={(assessmentId, w) => void leave(`/scans/${scanId}?assessment=${assessmentId}&window=${formatWindow(w)}`)}
+          onShowInGrid={(assessmentId, w) => void leave(withWalk(`/scans/${scanId}?assessment=${assessmentId}&window=${formatWindow(w)}`, walk))}
         />
       )}
 

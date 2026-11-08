@@ -21,6 +21,7 @@ import {
   type Scan,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
 import { guardLeaving, leaveTo } from "@/lib/leaving";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
@@ -43,6 +44,7 @@ import {
 } from "./ReadingsGrid";
 import { useEditing } from "./useEditing";
 import { WindowBar, type FoundWindow } from "./WindowBar";
+import { BatchStrip } from "../batches/BatchStrip";
 import { formatWindow, parseWindow } from "../assessment/windows";
 import { useReadingClasses } from "./useReadingClasses";
 
@@ -67,7 +69,9 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   const started = useRef(performance.now());
 
   // An assessment window's readings, when opened from its detail
-  const search = new URLSearchParams(useSearch());
+  const searchText = useSearch();
+  const search = new URLSearchParams(searchText);
+  const walk = walkOf(searchText);   // opened from a batch: it goes with every address here
   const fromAssessment = search.get("assessment");
   const shownWindow = fromAssessment ? parseWindow(search.get("window")) : null;
   const [found, setFound] = useState<FoundWindow | null>(null);
@@ -147,14 +151,14 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   };
   useEffect(() => guardLeaving(() => mayLeave.current()), []);
 
-  function leave(to = "/") {
+  function leave(to = walk ? backToBatch(walk) : "/") {
     void leaveTo(navigate, to);
   }
 
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title="Back to scans" onClick={() => void leave()}>
+        <Button variant="ghost" size="icon" title={walk ? "Back to the batch" : "Back to scans"} onClick={() => void leave()}>
           <ArrowLeft />
         </Button>
         {ready && scan ? (
@@ -171,7 +175,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
             <AssessmentBadge
               states={states}
               version={scan.version}
-              onOpen={() => leave(states?.length ? `/scans/${scanId}/assessment?view=results` : `/scans/${scanId}/assessment`)}
+              onOpen={() => leave(withWalk(states?.length ? `/scans/${scanId}/assessment?view=results` : `/scans/${scanId}/assessment`, walk))}
             />
             <div className="ml-auto flex items-center gap-2">
               {session && editing.status && (
@@ -187,7 +191,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
                   onShow={(row, col) => grid.current && focusReading(grid.current, row, col)}
                 />
               )}
-              <Button variant="outline" title="The scan's assessment inputs" onClick={() => void leave(`/scans/${scanId}/assessment`)}>
+              <Button variant="outline" title="The scan's assessment inputs" onClick={() => void leave(withWalk(`/scans/${scanId}/assessment`, walk))}>
                 <Calculator />
                 Assessment
               </Button>
@@ -202,6 +206,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
           <span className="text-muted-foreground">{opened && "failed" in opened ? "" : "Opening…"}</span>
         )}
       </header>
+      {walk && <BatchStrip scanId={scanId} walk={walk} kind="readings" onGo={(path) => leave(path)} />}
 
       {ready && classes && (
         <>
@@ -245,8 +250,8 @@ export function ScanScreen({ scanId }: { scanId: string }) {
           open={shownWindow}
           currentVersion={scan?.version}
           onFound={setFound}
-          onBack={() => leave(`/scans/${scanId}/assessment?view=results&assessment=${fromAssessment}&window=${formatWindow(shownWindow)}`)}
-          onClose={() => navigate(`/scans/${scanId}`, { replace: true })}
+          onBack={() => leave(withWalk(`/scans/${scanId}/assessment?view=results&assessment=${fromAssessment}&window=${formatWindow(shownWindow)}`, walk))}
+          onClose={() => navigate(withWalk(`/scans/${scanId}`, walk), { replace: true })}
         />
       )}
 
