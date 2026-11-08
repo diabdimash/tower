@@ -1,9 +1,9 @@
 // The app shell: navigation on the left, the current screen on the right, and
 // a status bar saying which engine and data folder this window is working on.
 // Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
-// the batches (/batches) and one batch (/batches/<id>);
+// the batches (/batches) and one batch (/batches/<id>), and the presets (/presets);
 // Ctrl+K finds any scan or screen from anywhere.
-import { Activity, FolderOpen, Layers, ScanLine, Search } from "lucide-react";
+import { Activity, BookMarked, FolderOpen, Layers, ScanLine, Search } from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Route, Switch, useLocation } from "wouter";
 
@@ -11,6 +11,7 @@ import { api, data } from "@/api/client";
 import { CommandPalette, openPalette } from "@/components/CommandPalette";
 import { leaveTo } from "@/lib/leaving";
 import { BatchList } from "@/screens/batches/BatchList";
+import { PresetsScreen } from "@/screens/presets/PresetsScreen";
 import { ScanList } from "@/screens/ScanList";
 
 // The grid screen brings AG Grid (most of the app's code): it loads in its own chunk, fetched once
@@ -70,12 +71,19 @@ export function App() {
             active={location.startsWith("/batches")}
             onClick={() => void leaveTo(navigate, "/batches")}
           />
+          <NavItem
+            icon={<BookMarked />}
+            label="Presets"
+            active={location.startsWith("/presets")}
+            onClick={() => void leaveTo(navigate, "/presets")}
+          />
           <NavItem icon={<Activity />} label="Fatigue" soon />
         </nav>
         <main className="min-w-0 flex-1 overflow-auto">
           <Switch>
             <Route path="/" component={ScanList} />
             <Route path="/batches" component={BatchList} />
+            <Route path="/presets" component={PresetsScreen} />
             <Route path="/batches/:id">
               {(params) => (
                 <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>

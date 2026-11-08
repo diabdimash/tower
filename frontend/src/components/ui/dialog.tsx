@@ -15,6 +15,8 @@ type Props = {
   closable?: boolean;   // false while it is busy: Esc and the overlay do nothing
 };
 
+const open: symbol[] = [];   // the dialogs showing, the top one last
+
 export function Dialog({ title, onClose, children, footer, className, closable = true }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -27,8 +29,11 @@ export function Dialog({ title, onClose, children, footer, className, closable =
     const before = document.activeElement as HTMLElement | null;
     const first = panel.current?.querySelector<HTMLElement>("[autofocus], input, select, textarea, button:not([data-close])");
     (first ?? panel.current)?.focus();
+    const me = Symbol(title);
+    open.push(me);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && canClose.current) {
+      // Only the dialog on top answers Esc: one opened from another closes alone
+      if (e.key === "Escape" && open[open.length - 1] === me && canClose.current) {
         e.stopPropagation();
         close.current();
       }
@@ -36,9 +41,10 @@ export function Dialog({ title, onClose, children, footer, className, closable =
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
+      open.splice(open.indexOf(me), 1);
       before?.focus?.();
     };
-  }, []);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[14vh]" onMouseDown={() => canClose.current && onClose()}>

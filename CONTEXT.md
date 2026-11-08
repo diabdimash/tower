@@ -113,7 +113,7 @@ Assessing a batch's scans that need assessing, or those chosen, each with its ow
 _Avoid_: bulk run, parallel run
 
 **Preset**:
-Named values for some of the inputs — typically one riser model's pipe and load figures — applied over a scan's inputs. A scan's inputs keep which preset they were last filled from, and which of its values have been changed since.
+Named values for some of the inputs — typically one riser model's pipe and load figures — applied over a scan's inputs, and offered by riser model, pipe type and joint type. A scan's inputs keep which preset they were last filled from, and which of its values differ from it now: editing a preset never changes a scan.
 _Avoid_: template, config
 
 **Auto corrosion rate**:

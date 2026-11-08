@@ -38,7 +38,7 @@ from backend.store.flaws import FlawNotFound
 from backend.store.histogram_source import HistogramUnavailable
 from backend.store.measurement_files import UnreadableFile
 from backend.store.jobs import JobBusy, JobFinished, JobNotFound
-from backend.store.presets import PresetNotFound
+from backend.store.presets import PresetNameTaken, PresetNotFound
 from backend.store.scans import ReadingsVersionNotFound, ScanNotFound
 
 logger = logging.getLogger(__name__)
@@ -49,7 +49,7 @@ NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, Fl
 REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
-             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess)
+             NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken)
 
 
 class Problem(BaseModel):

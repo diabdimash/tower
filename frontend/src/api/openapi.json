@@ -2151,6 +2151,87 @@
         "title": "PresetChoice",
         "type": "object"
       },
+      "PresetDeletion": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          },
+          "scans_left": {
+            "title": "Scans Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "preset_id",
+          "name",
+          "scans_left"
+        ],
+        "title": "PresetDeletion",
+        "type": "object"
+      },
+      "PresetDraft": {
+        "additionalProperties": false,
+        "description": "A new preset, or a preset's new name, offering and inputs.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "joint_type": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joint Type"
+          },
+          "manufacturer": {
+            "maxLength": 200,
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "pipe_type": {
+            "title": "Pipe Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "manufacturer",
+          "pipe_type",
+          "inputs"
+        ],
+        "title": "PresetDraft",
+        "type": "object"
+      },
       "PresetName": {
         "properties": {
           "id": {
@@ -2167,6 +2248,58 @@
           "name"
         ],
         "title": "PresetName",
+        "type": "object"
+      },
+      "PresetUse": {
+        "description": "A preset with how many scans were last filled from it, and how many of those differ from it now.",
+        "properties": {
+          "differ": {
+            "title": "Differ",
+            "type": "integer"
+          },
+          "from_v1": {
+            "title": "From V1",
+            "type": "boolean"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/Preset"
+          },
+          "scans": {
+            "title": "Scans",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "preset",
+          "from_v1",
+          "scans",
+          "differ"
+        ],
+        "title": "PresetUse",
+        "type": "object"
+      },
+      "PresetsOverview": {
+        "properties": {
+          "pipe_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pipe Types",
+            "type": "array"
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/PresetUse"
+            },
+            "title": "Presets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "presets",
+          "pipe_types"
+        ],
+        "title": "PresetsOverview",
         "type": "object"
       },
       "Problem": {
@@ -4897,6 +5030,252 @@
           }
         },
         "summary": "List Presets",
+        "tags": [
+          "presets"
+        ]
+      },
+      "post": {
+        "description": "409 if another preset has the name.",
+        "operationId": "create_preset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Create Preset",
+        "tags": [
+          "presets"
+        ]
+      }
+    },
+    "/api/presets/overview": {
+      "get": {
+        "description": "Every preset with how many scans were last filled from it and how many of those differ from it now.",
+        "operationId": "presets_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Presets Overview",
+        "tags": [
+          "presets"
+        ]
+      }
+    },
+    "/api/presets/{preset_id}": {
+      "delete": {
+        "description": "Scans filled from it keep their inputs, and no longer name it.",
+        "operationId": "delete_preset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetDeletion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Delete Preset",
+        "tags": [
+          "presets"
+        ]
+      },
+      "put": {
+        "description": "Its name, offering and inputs. Scans filled from it keep theirs, and show where they now differ.",
+        "operationId": "update_preset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Update Preset",
         "tags": [
           "presets"
         ]

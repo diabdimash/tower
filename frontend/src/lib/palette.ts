@@ -46,6 +46,7 @@ export function entriesFor(scans: PaletteScan[], location: string, batches: Pale
   }
   entries.push({ id: "scans", group: "Go to", title: "Scans", hint: "every scan", to: "/" });
   entries.push({ id: "batches", group: "Go to", title: "Batches", hint: "every batch", to: "/batches" });
+  entries.push({ id: "presets", group: "Go to", title: "Presets", hint: "make and edit presets", to: "/presets" });
   for (const batch of batches) {
     entries.push({
       id: `batch-${batch.id}`, group: "Batches", title: batch.name, hint: `batch · ${batch.n_scans} scan${batch.n_scans === 1 ? "" : "s"}`,

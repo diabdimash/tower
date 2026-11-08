@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 
 import { CHECKS, GROUPS, type Field, type InputKey } from "../assessment/inputFields";
 import { PresetChooser } from "../assessment/PresetPicker";
+import { SaveAsPreset } from "../presets/SaveAsPreset";
 import { mixedNote, shown, toValues, typedKeys, withPreset, type Typed } from "./bulkDraft";
 
 const three = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -136,6 +137,10 @@ export function BulkInputs({ scanIds, onClose, onDone }: Props) {
             ) : (
               <span className="text-muted-foreground">{presetsText(sheet.presets)}</span>
             )}
+            <SaveAsPreset
+              values={() => ({ ...sheet.agreed, ...values })}
+              mixed={new Set(Object.keys(sheet.mixed).filter((k) => !(k in values)))}
+            />
             <Button variant="outline" className="ml-auto" onClick={() => setRates(true)}>
               <Calculator />
               Auto corrosion rate for each…

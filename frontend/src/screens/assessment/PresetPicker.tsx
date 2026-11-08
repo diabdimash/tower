@@ -8,6 +8,7 @@ import { fetchPresets, type Preset, type ScanInputs } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
+import { SaveAsPreset } from "../presets/SaveAsPreset";
 import { LABELS, type InputKey } from "./inputFields";
 
 const selectClass =
@@ -22,6 +23,7 @@ export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: st
         onChoose={(preset) => onChoose(preset.id)}
         note="The inputs the preset holds are replaced (geometry, material, loads, corrosion rate, years); the rest stay as they are."
       />
+      <SaveAsPreset values={() => sheet.inputs} />
       {sheet.preset ? (
         <span className="min-w-0 truncate text-muted-foreground" title={changed.join(", ")}>
           Filled from <span className="font-medium text-foreground">{sheet.preset.name}</span>

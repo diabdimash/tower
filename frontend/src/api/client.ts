@@ -360,3 +360,24 @@ export function fetchAutoRates(scanIds: string[]) {
 export function applyAutoRates(scanIds: string[]) {
   return data(api.POST("/api/scan-inputs/auto-corrosion-rates/use", { body: { scan_ids: scanIds } }));
 }
+
+// ---------------------------------------------------------------- managing presets (M6 slice 5)
+export type PresetDraft = Schemas["PresetDraft"];
+export type PresetsOverview = Schemas["PresetsOverview"];
+export type PresetUse = Schemas["PresetUse"];
+
+export function fetchPresetsOverview() {
+  return data(api.GET("/api/presets/overview"));
+}
+
+export function createPreset(draft: PresetDraft) {
+  return data(api.POST("/api/presets", { body: draft }));
+}
+
+export function updatePreset(presetId: string, draft: PresetDraft) {
+  return data(api.PUT("/api/presets/{preset_id}", { params: { path: { preset_id: presetId } }, body: draft }));
+}
+
+export function deletePreset(presetId: string) {
+  return data(api.DELETE("/api/presets/{preset_id}", { params: { path: { preset_id: presetId } } }));
+}
