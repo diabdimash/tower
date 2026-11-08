@@ -109,6 +109,15 @@ class V1ImportStore:
                 (source.scan_id, source.v1_dataset_id, json.dumps(source.v1_session_ids),
                  json.dumps(source.v1_batch_items), source.imported_at.isoformat(), json.dumps(source.notes)))
 
+    def add_source(self, source: V1Scan) -> None:
+        """Where a scan received in a v1 package came from in v1, with its notes; one already recorded stays."""
+        with self.db.transaction() as conn:
+            conn.execute(
+                'INSERT OR IGNORE INTO v1_scans (scan_id, v1_dataset_id, v1_session_ids, v1_batch_items, imported_at, '
+                'notes_json) VALUES (?, ?, ?, ?, ?, ?)',
+                (source.scan_id, source.v1_dataset_id, json.dumps(source.v1_session_ids),
+                 json.dumps(source.v1_batch_items), source.imported_at.isoformat(), json.dumps(source.notes)))
+
     def add_results(self, results: Sequence[V1Result]) -> None:
         """v1 results a scan received in a package carries (M7); one already kept is left as it is."""
         with self.db.transaction() as conn:

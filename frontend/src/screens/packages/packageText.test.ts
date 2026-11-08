@@ -7,7 +7,7 @@ import { addsText, batchChoices, differenceText, importedText, originText, prese
 
 const scan = (id: string, over: Partial<ScanPreview> = {}): ScanPreview => ({
   scan_id: id, name: id, here: true, name_here: id, here_batch: null, readings: "same", versions_to_add: 0,
-  assessments_to_add: 0, v1_results_to_add: 0, inputs_in_package: true, inputs_here: true, inputs: [], ...over,
+  assessments_to_add: 0, v1_results_to_add: 0, inputs_in_package: true, inputs_here: true, inputs: [], notes: [], ...over,
 });
 
 const preview = (list: ScanPreview[], over: Partial<PackagePreview> = {}): PackagePreview => ({
@@ -24,6 +24,8 @@ const run = (done: number, failures = 0): ImportRun => ({
 test("where it came from, and sizes", () => {
   assert.equal(originText(preview([])), "Shared 8 Nov 2026, 14:05 from LAB-PC-2 by jsmith · 224 MB · current state");
   assert.deepEqual([sizeText(391_837), sizeText(2_033_246), sizeText(1_200_000_000), sizeText(10)], ["392 KB", "2 MB", "1.2 GB", "1 KB"]);
+  assert.equal(originText(preview([], { v1_format: 2, size_bytes: 91_720_635 })),
+    "Exported by Tower v1 on 8 Nov 2026, 14:05 · 92 MB · a v1 package, read as the v1 import reads v1's data");
 });
 
 test("inputs that differ, by their label and unit", () => {

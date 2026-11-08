@@ -18,6 +18,6 @@ class Origin(BaseModel):
     shared_at: datetime
     engine_version: str
     schema_version: int
-    machine: str
-    user: str
+    machine: Optional[str] = None   # None for a v1 package: v1 recorded neither
+    user: Optional[str] = None
     package: Optional[str] = None

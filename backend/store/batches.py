@@ -38,6 +38,12 @@ class BatchStore:
             rows = conn.execute(_SELECT + ' GROUP BY b.id ORDER BY b.created_at, b.id').fetchall()
         return [_batch(r) for r in rows]
 
+    def from_v1_named(self, name: str) -> Optional[str]:
+        """The one batch imported from v1 with this name, if exactly one is (a v1 package names its batch only)."""
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT id FROM batches WHERE name = ? AND v1_id IS NOT NULL', (name,)).fetchall()
+        return rows[0]['id'] if len(rows) == 1 else None
+
     def scan_ids(self, batch_id: str) -> List[str]:
         """In batch order."""
         with self.db.read() as conn:

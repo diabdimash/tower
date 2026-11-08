@@ -2528,8 +2528,15 @@
             "type": "string"
           },
           "machine": {
-            "title": "Machine",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine"
           },
           "package": {
             "anyOf": [
@@ -2552,16 +2559,21 @@
             "type": "string"
           },
           "user": {
-            "title": "User",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
           }
         },
         "required": [
           "shared_at",
           "engine_version",
-          "schema_version",
-          "machine",
-          "user"
+          "schema_version"
         ],
         "title": "Origin",
         "type": "object"
@@ -2619,6 +2631,17 @@
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
+          },
+          "v1_format": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V1 Format"
           }
         },
         "required": [
@@ -3538,6 +3561,14 @@
               }
             ],
             "title": "Name Here"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
           },
           "readings": {
             "anyOf": [

@@ -21,10 +21,11 @@ export function sizeText(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
-/** "Shared 8 Nov 2026, 14:05 from LAB-PC-2 by jsmith · 224 MB · current state" */
+/** "Shared 8 Nov 2026, 14:05 from LAB-PC-2 by jsmith · 224 MB · current state"; a v1 package says it is one. */
 export function originText(p: PackagePreview): string {
   const o = p.origin;
-  return `Shared ${when(o.shared_at)} from ${o.machine} by ${o.user} · ${sizeText(p.size_bytes)} · ${p.history === "full" ? "full history" : "current state"}`;
+  if (p.v1_format != null) return `Exported by Tower v1 on ${when(o.shared_at)} · ${sizeText(p.size_bytes)} · a v1 package, read as the v1 import reads v1's data`;
+  return `Shared ${when(o.shared_at)} from ${o.machine ?? "an unknown machine"} by ${o.user ?? "an unknown user"} · ${sizeText(p.size_bytes)} · ${p.history === "full" ? "full history" : "current state"}`;
 }
 
 const LABELS = Object.fromEntries(FIELDS.map((f) => [f.key, f])) as Record<string, (typeof FIELDS)[number]>;

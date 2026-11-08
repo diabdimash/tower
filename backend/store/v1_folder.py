@@ -139,10 +139,14 @@ class V1Folder:
         v1 keeps a scan as data.parquet: the first column is the row labels
         (axial positions), the rest one column per circumferential position.
         """
-        frame = pd.read_parquet(self.root / 'datasets' / dataset_id / 'data.parquet')
-        frame = frame[[c for c in frame.columns if not str(c).startswith('_')]]   # v1's row ids, if any
-        return ScanGrid.build(frame.iloc[:, 0], frame.columns[1:],
-                              frame.iloc[:, 1:].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float))
+        return grid_from_v1_frame(pd.read_parquet(self.root / 'datasets' / dataset_id / 'data.parquet'))
+
+
+def grid_from_v1_frame(frame: pd.DataFrame) -> ScanGrid:
+    """A v1 dataset's frame (its data.parquet) as readings: row labels first, a column per circumferential position."""
+    frame = frame[[c for c in frame.columns if not str(c).startswith('_')]]   # v1's row ids, if any
+    return ScanGrid.build(frame.iloc[:, 0], frame.columns[1:],
+                          frame.iloc[:, 1:].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float))
 
 
 def loads(value: Optional[str]) -> Optional[Dict[str, Any]]:

@@ -52,6 +52,7 @@ class ScanPreview(BaseModel):
     inputs_in_package: bool
     inputs_here: bool
     inputs: List[InputDifference] = []   # here, with inputs on both sides: the values that differ
+    notes: List[str] = []              # how it was read from a v1 package
 
 
 class BatchPreview(BaseModel):
@@ -87,6 +88,7 @@ class PackagePreview(BaseModel):
     presets: List[PresetPreview] = []
     new_scans: int
     scans_here: int
+    v1_format: Optional[int] = None    # a v1 package
 
 
 class ReceivedPackage(BaseModel):

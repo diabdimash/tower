@@ -201,6 +201,7 @@ function Preview({ preview: p, frozen, mode, onMode, inputs, onInputs, current, 
   const differing = p.scans.filter((s) => s.here && s.inputs.length);
   const elsewhere = p.scans.filter((s) => s.here_batch && s.here_batch.id !== p.batch?.id);
   const adds = addsText(p.scans);
+  const noted = p.scans.filter((s) => s.notes.length);
   const merge = mode === "merge" || p.scans_here === 0;
   return (
     <fieldset disabled={frozen} className="flex flex-col gap-3">
@@ -303,6 +304,19 @@ function Preview({ preview: p, frozen, mode, onMode, inputs, onInputs, current, 
           Makes {scans(p.scans.length)}, unrelated to the ones here
           {p.batch ? `, in a new batch named ${p.batch.name} (or "${p.batch.name} (copy)" if a batch here has that name)` : ""}.
         </p>
+      )}
+
+      {noted.length > 0 && (
+        <details className="rounded-md border px-3 py-2">
+          <summary className="cursor-pointer">Notes from reading v1's package ({scans(noted.length)})</summary>
+          <ul className="mt-1 flex max-h-48 flex-col gap-1 overflow-auto text-muted-foreground">
+            {noted.map((s) => (
+              <li key={s.scan_id}>
+                <span className="text-foreground">{s.name}</span>: {s.notes.join("; ")}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {p.presets.length > 0 && (

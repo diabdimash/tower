@@ -14,6 +14,7 @@ Received packages are there to be imported, not kept: they go after a day.
 import shutil
 import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO, Dict, List, Optional, Set
 
@@ -21,9 +22,11 @@ from backend.domain.assessment import AssessmentInputs
 from backend.domain.package import PackagedScan
 from backend.domain.package_import import ImportFailure, ImportOrder, ImportRun
 from backend.domain.scan import ReadingsVersion
+from backend.domain.v1_import import V1Scan
 from backend.domain.package_preview import (BatchPreview, BatchRef, InputDifference, PackagePreview, PresetPreview,
                                             ReadingsRelation, ReceivedPackage, ScanPreview)
 from backend.services.packages import OpenedPackage, Report, read_manifest, read_package, read_scan
+from backend.services.v1_packages import convert_v1_package, v1_format
 from backend.store.batches import BatchNotFound
 from backend.store.jobs import JobNotFound
 from backend.store.presets import PresetNotFound
@@ -97,6 +100,12 @@ class PackageImportService:
     def open(self, received_id: str, report: Report = lambda fraction, stage: None) -> str:
         """Check the package and keep what importing it would do here. Safe to run twice."""
         job = self.jobs.get(received_id)
+        path = self.path(received_id)
+        if v1_format(path) is not None:   # v1's: read by the v1 import's rules into a v2 package, then as any other
+            report(0.0, "Reading v1's package")
+            converted = path.with_name(f'{path.stem}.v2.tmp')
+            convert_v1_package(path, converted, job.name or path.name, self.presets.list(), self.batches.from_v1_named)
+            converted.replace(path)
         opened = read_package(self.path(received_id), report=lambda f, s: report(0.6 * f, 'Checking the readings'),
                               name=job.name)
         preview = self.preview(opened, job.name or opened.path.name,
@@ -231,6 +240,10 @@ class PackageImportService:
                     shared.windows)
         self.v1_imports.add_results([r if params['mode'] == 'merge' else r.model_copy(update={
             'id': uuid.uuid5(_IDS, f'{here_id}/{r.id}').hex, 'scan_id': here_id}) for r in packaged.v1_results])
+        if packaged.v1_dataset_id is not None:   # from a v1 package: where it came from in v1, with its notes
+            self.v1_imports.add_source(V1Scan(scan_id=here_id, v1_dataset_id=packaged.v1_dataset_id, v1_session_ids=[],
+                                              v1_batch_items=[], imported_at=datetime.now(timezone.utc),
+                                              notes=packaged.notes))
         if params['batch_id'] is not None and here_id in params['positions']:
             self.batches.add_scan(params['batch_id'], here_id, params['positions'][here_id])
         return here_id
@@ -260,7 +273,7 @@ class PackageImportService:
         return PackagePreview(
             filename=filename, size_bytes=opened.path.stat().st_size, origin=m.origin, history=m.history,
             scans=scans, batch=self._batch(opened), presets=[self._preset(p.id, p.name) for p in m.presets],
-            new_scans=sum(not s.here for s in scans), scans_here=sum(s.here for s in scans))
+            new_scans=sum(not s.here for s in scans), scans_here=sum(s.here for s in scans), v1_format=m.v1_format)
 
     def _scan(self, packaged: PackagedScan) -> ScanPreview:
         scan_id = packaged.scan.id
@@ -270,7 +283,7 @@ class PackageImportService:
         if not self.scans.exists(scan_id):
             return ScanPreview(scan_id=scan_id, name=packaged.scan.name, here=False, versions_to_add=len(packed),
                                assessments_to_add=len(theirs_assessments), v1_results_to_add=len(theirs_v1),
-                               inputs_in_package=packaged.inputs is not None, inputs_here=False)
+                               inputs_in_package=packaged.inputs is not None, inputs_here=False, notes=packaged.notes)
         scan = self.scans.get(scan_id)
         versions = self.scans.versions(scan_id)
         ours = {v.fingerprint for v in versions}
@@ -285,7 +298,7 @@ class PackageImportService:
             assessments_to_add=len(theirs_assessments - {a.id for a in self.assessments.for_scan(scan_id)}),
             v1_results_to_add=len(theirs_v1 - {r.id for r in self.v1_imports.results(scan_id)}),
             inputs_in_package=packaged.inputs is not None, inputs_here=inputs_here is not None,
-            inputs=input_differences(inputs_here, packaged.inputs))
+            inputs=input_differences(inputs_here, packaged.inputs), notes=packaged.notes)
 
     def _batch(self, opened: OpenedPackage) -> Optional[BatchPreview]:
         shared = opened.manifest.batch

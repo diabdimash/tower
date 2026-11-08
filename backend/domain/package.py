@@ -54,6 +54,7 @@ class PackageManifest(BaseModel):
     scan_ids: List[str]            # every scan in the package, in the order shared
     batch: Optional[PackagedBatch] = None   # when the scans were shared as a batch
     presets: List[Preset] = []     # the presets the scans' inputs were filled from
+    v1_format: Optional[int] = None   # a v1 package (format 1 or 2), read by the v1 import's rules
 
 
 class PackagedVersion(ReadingsVersion):
@@ -77,6 +78,8 @@ class PackagedScan(BaseModel):
     preset_id: Optional[str] = None
     assessments: List[PackagedAssessment] = []   # oldest first
     v1_results: List[V1Result] = []
+    notes: List[str] = []          # how it was read, for a scan from a v1 package (as the v1 import notes)
+    v1_dataset_id: Optional[str] = None   # the v1 dataset, for a scan from a v1 package
 
 
 class ShareOrder(BaseModel):
