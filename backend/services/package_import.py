@@ -107,29 +107,79 @@ class PackageImportService:
 
     def start(self, received_id: str, order: ImportOrder) -> ImportRun:
         """
-        Queue importing a checked package as copies; the caller runs the job, one
-        item per scan. Presets and the batch are made now; each copy's id is fixed
-        now too, so an item run again finds its scan made.
+        Queue importing a checked package; the caller runs the job, one item per
+        scan. Presets and the batch are settled now, and so is what happens to
+        each scan - a copy's new id, or what a merge takes - so an item run again
+        does the same and finds its work done.
         """
         received = self.status(received_id)
         if received.state != 'ready':
             raise PackageNotReady(f'{received.filename} is still being checked' if received.state == 'working'
                                   else f'{received.filename} could not be opened: {received.error}')
-        manifest = read_manifest(self.path(received_id))
+        path = self.path(received_id)
+        manifest = read_manifest(path)
         came_from = Path(received.filename).stem
         for preset in manifest.presets:
             if not self._has_preset(preset.id):   # one here already stays as it is, edits and all
                 self.presets.add(preset, came_from=came_from)
-        batch_id = None
-        if manifest.batch is not None:
-            batch_id = self.batches.add(_free_name(manifest.batch.name, {b.name for b in self.batches.list()}),
-                                        manifest.batch.description).id
-        token = uuid.uuid4().hex
-        copies = {i: uuid.uuid5(_IDS, f'{token}/{i}').hex for i in manifest.scan_ids}
-        job = self.jobs.create(IMPORT_JOB, manifest.scan_ids, name=received.filename, params={
-            'received_id': received_id, 'mode': order.mode, 'batch_id': batch_id, 'copies': copies,
-            'positions': {i: n for n, i in enumerate(manifest.batch.scan_ids)} if manifest.batch else {}})
+        params = {'received_id': received_id, 'mode': order.mode, 'batch_id': None, 'positions': {}}
+        if order.mode == 'copy':
+            token = uuid.uuid4().hex
+            params['ids'] = {i: uuid.uuid5(_IDS, f'{token}/{i}').hex for i in manifest.scan_ids}
+            if manifest.batch is not None:
+                params['batch_id'] = self.batches.add(
+                    _free_name(manifest.batch.name, {b.name for b in self.batches.list()}), manifest.batch.description).id
+                params['positions'] = {params['ids'][i]: n for n, i in enumerate(manifest.batch.scan_ids)}
+        else:
+            # the preview again: this machine may have changed since the package was opened
+            preview = self.preview(read_package(path, check_readings=False), received.filename)
+            params['ids'] = {i: i for i in manifest.scan_ids}
+            params['decisions'] = {s.scan_id: self._decision(s, order) for s in preview.scans}
+            if manifest.batch is not None:
+                params['batch_id'], params['positions'] = self._merge_batch(manifest.batch, order)
+        job = self.jobs.create(IMPORT_JOB, manifest.scan_ids, name=received.filename, params=params)
         return self.import_status(job.id)
+
+    @staticmethod
+    def _decision(scan: ScanPreview, order: ImportOrder) -> Dict[str, bool]:
+        """What a merge takes for one scan here: the package's current readings, its inputs."""
+        if not scan.here:
+            return {'new': True, 'current': True, 'inputs': True}
+        chosen_inputs = order.inputs_from_package is None or scan.scan_id in order.inputs_from_package
+        return {
+            'new': False,
+            'current': scan.readings == 'theirs_newer'
+                       or (scan.readings == 'both_changed' and scan.scan_id in order.current_from_package),
+            'inputs': scan.inputs_in_package and (not scan.inputs_here or (bool(scan.inputs) and chosen_inputs)),
+        }
+
+    def _merge_batch(self, shared, order: ImportOrder):
+        """
+        Settle the batch now (made here with the package's id and name if it isn't
+        here) and give each of its scans its place; the scans not here yet are put
+        there as they are made.
+        """
+        try:
+            self.batches.get(shared.id)
+            ours = self.batches.scan_ids(shared.id)
+            here = True
+        except BatchNotFound:
+            self.batches.add(shared.name, shared.description, batch_id=shared.id)
+            ours, here = [], False
+        elsewhere = {i: b for i, b in self.batches.batch_of(shared.scan_ids).items() if b != shared.id}
+        if here and order.batch == 'as_package':
+            final = list(shared.scan_ids)
+            self.batches.remove_scans(shared.id, [i for i in ours if i not in final])
+            self.batches.move_scans(shared.id, [i for i in final if i in elsewhere])
+        else:
+            joining = [i for i in shared.scan_ids if i not in elsewhere]   # one in another batch here stays there
+            if here and order.batch == 'package_order':
+                final = joining + [i for i in ours if i not in joining]
+            else:
+                final = ours + [i for i in joining if i not in ours]
+        positions = {i: n for n, i in enumerate(final)}
+        self.batches.set_order(shared.id, final)
+        return shared.id, positions
 
     def import_status(self, job_id: str) -> ImportRun:
         job = self.jobs.get(job_id)
@@ -144,34 +194,45 @@ class PackageImportService:
         return ImportRun(job_id=job_id, received_id=params['received_id'], mode=params['mode'],
                          state='working' if working else 'finished', total=len(items),
                          done=sum(i.state == 'done' for i in items), failures=failures, batch_id=params['batch_id'],
-                         scan_ids=[params['copies'][i.key] for i in items if i.state == 'done'])
+                         scan_ids=[params['ids'][i.key] for i in items if i.state == 'done'])
 
     def import_scan(self, job_id: str, scan_id: str) -> str:
-        """The job's task: one of the package's scans made here as a copy. Safe to run again. Gives its id here."""
+        """The job's task: one of the package's scans, copied or merged here. Safe to run again. Gives its id here."""
         params = self.jobs.store.params(job_id)
         path = self.path(params['received_id'])
-        new_id = params['copies'][scan_id]
+        here_id = params['ids'][scan_id]
         origin = read_manifest(path).origin.model_copy(update={'package': self.jobs.get(job_id).name})
         packaged = read_scan(path, scan_id)
         readings = OpenedPackage(path=path, manifest=None, scans={})
-        if not self.scans.exists(new_id):
-            versions = [(ReadingsVersion(**v.model_dump(exclude={'packed', 'origin'}), origin=v.origin or origin),
-                         readings.grid(scan_id, v.fingerprint)) for v in packaged.versions if v.packed]
-            self.scans.add_received(new_id, packaged.scan.name, packaged.scan.source_filename, versions)
-        if packaged.inputs is not None and self.scans.inputs(new_id) is None:
+        decision = params.get('decisions', {}).get(scan_id, {'new': True, 'current': True, 'inputs': True})
+        received = [(ReadingsVersion(**v.model_dump(exclude={'packed', 'origin'}), origin=v.origin or origin), v)
+                    for v in packaged.versions if v.packed]
+        if not self.scans.exists(here_id):
+            self.scans.add_received(here_id, packaged.scan.name, packaged.scan.source_filename,
+                                    [(r, readings.grid(scan_id, v.fingerprint)) for r, v in received])
+        elif not decision['new']:
+            known = {v.fingerprint for v in self.scans.versions(here_id)}
+            self.scans.add_versions(here_id, [(r, readings.grid(scan_id, v.fingerprint))
+                                              for r, v in received if v.fingerprint not in known])
+            if decision['current'] and self.scans.get(here_id).fingerprint != packaged.scan.fingerprint:
+                self.scans.set_current(here_id, packaged.scan.fingerprint)
+        if packaged.inputs is not None and (self.scans.inputs(here_id) is None or
+                                            (decision['inputs'] and not decision['new'])):
             preset_id = packaged.preset_id if packaged.preset_id and self._has_preset(packaged.preset_id) else None
-            self.scans.change_inputs(new_id, lambda _inputs, _preset: (packaged.inputs, preset_id))
+            if self.scans.inputs(here_id) != packaged.inputs or self.scans.inputs_preset_id(here_id) != preset_id:
+                self.scans.change_inputs(here_id, lambda _inputs, _preset: (packaged.inputs, preset_id))
         for shared in packaged.assessments:
-            assessment_id = uuid.uuid5(_IDS, f'{new_id}/{shared.assessment.id}').hex
+            assessment_id = (shared.assessment.id if params['mode'] == 'merge'
+                             else uuid.uuid5(_IDS, f'{here_id}/{shared.assessment.id}').hex)
             if not self.assessments.exists(assessment_id):
                 self.assessments.save(shared.assessment.model_copy(update={
-                    'id': assessment_id, 'scan_id': new_id, 'origin': shared.assessment.origin or origin}),
+                    'id': assessment_id, 'scan_id': here_id, 'origin': shared.assessment.origin or origin}),
                     shared.windows)
-        self.v1_imports.add_results([r.model_copy(update={'id': uuid.uuid5(_IDS, f'{new_id}/{r.id}').hex,
-                                                          'scan_id': new_id}) for r in packaged.v1_results])
-        if params['batch_id'] is not None:
-            self.batches.add_scan(params['batch_id'], new_id, params['positions'].get(scan_id))
-        return new_id
+        self.v1_imports.add_results([r if params['mode'] == 'merge' else r.model_copy(update={
+            'id': uuid.uuid5(_IDS, f'{here_id}/{r.id}').hex, 'scan_id': here_id}) for r in packaged.v1_results])
+        if params['batch_id'] is not None and here_id in params['positions']:
+            self.batches.add_scan(params['batch_id'], here_id, params['positions'][here_id])
+        return here_id
 
     def _name(self, received_id: str, scan_id: str) -> str:
         try:

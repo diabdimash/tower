@@ -50,7 +50,7 @@ def get_received(received_id: str, backend: Backend = Depends(get_backend)) -> R
 @router.post('/received/{received_id}/import', response_model=ImportRun, status_code=status.HTTP_202_ACCEPTED)
 def import_package(received_id: str, order: ImportOrder, backend: Backend = Depends(get_backend),
                    launch: JobLauncher = Depends(get_job_launcher)) -> ImportRun:
-    """Import a checked package (as copies), in the background; follow it at /api/packages/imports/{job_id}."""
+    """Import a checked package, as copies or merged into the scans here, in the background; follow it at /api/packages/imports/{job_id}."""
     started = backend.package_import.start(received_id, order)
     launch(started.job_id)
     return started

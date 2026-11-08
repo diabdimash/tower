@@ -161,7 +161,7 @@ def read_scan(path: Path, scan_id: str) -> PackagedScan:
         return PackagedScan.model_validate(_json(z, scan_file(scan_id), Path(path)))
 
 
-def read_package(path: Path, report: Report = lambda fraction, stage: None) -> OpenedPackage:
+def read_package(path: Path, report: Report = lambda fraction, stage: None, check_readings: bool = True) -> OpenedPackage:
     """Open and check a package: UnreadablePackage (or PackageTooNew, DamagedPackage) with the reason if it can't be."""
     path = Path(path)
     try:
@@ -197,6 +197,8 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None) -> O
                 raise DamagedPackage(f'{path.name}: scan {scan_id} is filed under another id')
             checked = set()
             for v in scan.versions:
+                if not check_readings:   # opened and checked before: its records only
+                    break
                 if not v.packed or v.fingerprint in checked:
                     continue
                 member = readings_member(scan_id, v.fingerprint)

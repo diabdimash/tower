@@ -2252,10 +2252,45 @@
       },
       "ImportOrder": {
         "additionalProperties": false,
-        "description": "copy: new scans and a new batch, unrelated to anything here (merge comes in slice 5).",
+        "description": "copy: new scans and a new batch, unrelated to anything here.\nmerge: into the scans here by their ids (ADR 0009) - only what's missing is\nadded; where both sides changed, the choices below say what happens.",
         "properties": {
+          "batch": {
+            "default": "keep_order",
+            "enum": [
+              "keep_order",
+              "package_order",
+              "as_package"
+            ],
+            "title": "Batch",
+            "type": "string"
+          },
+          "current_from_package": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Current From Package",
+            "type": "array"
+          },
+          "inputs_from_package": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs From Package"
+          },
           "mode": {
-            "const": "copy",
+            "enum": [
+              "copy",
+              "merge"
+            ],
             "title": "Mode",
             "type": "string"
           }
@@ -2296,7 +2331,10 @@
             "type": "string"
           },
           "mode": {
-            "const": "copy",
+            "enum": [
+              "copy",
+              "merge"
+            ],
             "title": "Mode",
             "type": "string"
           },
@@ -6296,7 +6334,7 @@
     },
     "/api/packages/received/{received_id}/import": {
       "post": {
-        "description": "Import a checked package (as copies), in the background; follow it at /api/packages/imports/{job_id}.",
+        "description": "Import a checked package, as copies or merged into the scans here, in the background; follow it at /api/packages/imports/{job_id}.",
         "operationId": "import_package",
         "parameters": [
           {

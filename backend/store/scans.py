@@ -173,6 +173,50 @@ class ScanStore:
                   v.origin.model_dump_json() if v.origin else None) for v, _ in versions])
         return scan
 
+    def add_versions(self, scan_id: str, versions: Sequence[Tuple[ReadingsVersion, ScanGrid]]) -> Dict[str, int]:
+        """
+        Readings versions received for a scan here (a merge, M7), oldest first:
+        each one this scan lacks is added under its next number, keeping when it
+        was saved, what it was made from, how it was made and where it came from.
+        The current readings don't change. Gives each fingerprint's number here.
+        """
+        known = {v.fingerprint: v.number for v in self.versions(scan_id)}
+        new = []
+        for version, grid in versions:
+            if version.fingerprint in known or any(v.fingerprint == version.fingerprint for v, _ in new):
+                continue
+            if grid.fingerprint != version.fingerprint:
+                raise ValueError(f'a received version of {scan_id} does not match its fingerprint')
+            path = self._path(scan_id, version.fingerprint)
+            if not path.exists():
+                write_grid(path, grid)
+            new.append((version, grid))
+        if new:
+            with self.db.transaction() as conn:
+                last = conn.execute('SELECT MAX(number) FROM readings_versions WHERE scan_id = ?', (scan_id,)).fetchone()[0]
+                rows = []
+                for i, (v, _) in enumerate(new, start=(last or 0) + 1):
+                    rows.append((scan_id, i, v.fingerprint, v.saved_at.isoformat(), v.changed,
+                                 v.compression.model_dump_json() if v.compression else None, v.made_from,
+                                 v.origin.model_dump_json() if v.origin else None))
+                    known[v.fingerprint] = i
+                conn.executemany(
+                    'INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed, compression_json, '
+                    'made_from, origin_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', rows)
+        return known
+
+    def set_current(self, scan_id: str, fingerprint: str) -> Scan:
+        """Make a version the scan already has its current readings (a merge, M7): its newest with that fingerprint."""
+        grid = self.grid(scan_id, fingerprint)
+        with self.db.transaction() as conn:
+            row = conn.execute('SELECT MAX(number) FROM readings_versions WHERE scan_id = ? AND fingerprint = ?',
+                               (scan_id, fingerprint)).fetchone()
+            if row[0] is None:
+                raise ReadingsVersionNotFound(f'{scan_id} has no readings {fingerprint}')
+            conn.execute('UPDATE scans SET fingerprint = ?, version = ?, n_cols = ? WHERE id = ?',
+                         (fingerprint, row[0], grid.shape[1], scan_id))
+        return self.get(scan_id)
+
     def readings_file(self, scan_id: str, fingerprint: str) -> Path:
         """Where a readings version of the scan is kept (it may be missing for a version saved before ADR 0008)."""
         return self._path(scan_id, fingerprint)

@@ -171,7 +171,10 @@ Slices, in order, each verifiable on its own:
 
    Done as: an `import_package` job, one item per scan (`services/package_import.py`), started at `POST /api/packages/received/{id}/import` for a checked package (409 otherwise). A copy keeps the packed versions' numbers, so "Readings v3" means the same on both machines; each received version and assessment records its origin (migration 14), keeping the one it already had if it was received before. The 340-scan package copied into a fresh data folder in 47 s; its batch table equals the original's row for row (states, every answer, inputs, presets).
 
-5. **Merge.** The rules above, by a job, idempotent; received versions and assessments show their origin in the versions list and the assessment's header.
+5. **Merge** (done). The rules above, by a job, idempotent; received versions and assessments show their origin in the versions list and the assessment's header.
+
+   Done as: `ImportOrder(mode='merge')` with `inputs_from_package` (default: every scan whose inputs differ), `current_from_package` (scans changed on both sides; default: none) and `batch` (`keep_order`, `package_order`, `as_package`); everything is settled when the import starts, from the preview worked out again then, and each job item carries out its scan's part. Found on the way: version numbers are per machine (both sides may have saved a "version 2"), so received versions take this machine's next numbers; a copy keeps the sender's, starting empty. The 340-scan batch round trip: merged into a fresh folder in 35 s, one scan edited and assessed and two scans' inputs changed there, shared back and merged in 27 s (339 the same, 1 newer; its readings current as version 3 and its answer up to date here; one scan's inputs taken, the other kept as not chosen), and merged again with nothing changed.
+
 6. **The import dialog.**
    - Import files and dropping on the window take `.corr`;
    - the preview, with merge or copy, the inputs list, readings choices where both changed, and the batch options;
