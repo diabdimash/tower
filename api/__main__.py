@@ -16,7 +16,7 @@ import uvicorn
 
 from api.app import create_app
 from api.static import frontend_dist
-from backend.wiring import build_backend
+from backend.wiring import DataFolderRefused, build_backend
 
 
 def main() -> None:
@@ -26,7 +26,11 @@ def main() -> None:
     parser.add_argument('--port', type=int, default=8081)
     args = parser.parse_args()
     # The built frontend too, when there is one (npm run build); `npm run dev` serves it with hot reload instead
-    uvicorn.run(create_app(build_backend(args.data_root), frontend_dist()), host=args.host, port=args.port,
+    try:
+        backend = build_backend(args.data_root)
+    except DataFolderRefused as e:
+        parser.exit(2, f'{e}\n')   # the reason, not a traceback
+    uvicorn.run(create_app(backend, frontend_dist()), host=args.host, port=args.port,
                 ws='none')   # no websockets
 
 

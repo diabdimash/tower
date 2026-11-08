@@ -29,7 +29,7 @@ import webview  # noqa: E402
 
 from api.app import create_app  # noqa: E402
 from api.static import frontend_dist  # noqa: E402
-from backend.wiring import build_backend  # noqa: E402
+from backend.wiring import DataFolderRefused, build_backend  # noqa: E402
 
 HOST = '127.0.0.1'
 DEV_API_PORT = 8081          # what frontend/vite.config.ts proxies /api to
@@ -67,7 +67,10 @@ def main() -> None:
     parser.add_argument('--dev', action='store_true', help="show Vite's dev server instead of the built frontend")
     args = parser.parse_args()
 
-    backend = build_backend(args.data_root)
+    try:
+        backend = build_backend(args.data_root)
+    except DataFolderRefused as e:
+        parser.exit(2, f'{e}\n')   # the reason, not a traceback
     if args.dev:
         server, url = start_server(create_app(backend), DEV_API_PORT), DEV_SERVER
     else:

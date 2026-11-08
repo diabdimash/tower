@@ -37,6 +37,7 @@ from backend.store.fatigue_assessments import FatigueAssessmentStore
 from backend.store.fatigue_presets import FatiguePresetStore
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawStore
+from backend.store.data_folder import DataFolderRefused, DataFolderTooDeep, check_room  # noqa: F401 (re-exported)
 from backend.store.jobs import JobStore
 from backend.store.migrations import current_version, migrate
 from backend.store.presets import PresetStore
@@ -52,7 +53,7 @@ DATA_ROOT_ENV = 'TOWER2_DATA_ROOT'   # not DATA_ROOT, which points the old app/ 
 V1_DATABASE = 'metadata.db'
 
 
-class NotAV2DataFolder(Exception):
+class NotAV2DataFolder(DataFolderRefused):
     """The chosen data folder belongs to v1."""
 
 
@@ -64,6 +65,11 @@ def default_data_root() -> Path:
     override = os.environ.get(DATA_ROOT_ENV)
     if override:
         return Path(override).resolve()
+    return _default_folder()
+
+
+def _default_folder() -> Path:
+    """The per-user app-data folder, whatever TOWER2_DATA_ROOT says."""
     if sys.platform == 'win32':
         base = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local'))
     elif sys.platform == 'darwin':
@@ -145,6 +151,7 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     root = Path(data_root).resolve() if data_root else default_data_root()
     if (root / V1_DATABASE).exists():
         raise NotAV2DataFolder(f'{root} holds v1 data; v2 imports from it but never writes to it')
+    check_room(root, suggestion=_default_folder())   # DataFolderTooDeep when its path is too long for Windows
     root.mkdir(parents=True, exist_ok=True)
     db = Database(root / DATABASE_FILE)
     migrate(db)
