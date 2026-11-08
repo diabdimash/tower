@@ -23,4 +23,5 @@ TASKS = {
     'import_v1': 'backend.jobs.import_v1',
     'compare_v1': 'backend.jobs.compare_v1',
     'export_readings': 'backend.jobs.export_readings',
+    'export_batch': 'backend.jobs.export_batch',
 }

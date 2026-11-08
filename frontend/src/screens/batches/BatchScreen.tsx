@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "../imports";
 import { DeleteBatch, Rename } from "./BatchDialogs";
+import { BatchExport } from "./BatchExport";
 import { moveBefore } from "./batchNames";
 import { planText } from "./batchRun";
 import { BatchRunStrip } from "./BatchRunStrip";
@@ -210,6 +211,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
               e.target.value = "";
             }}
           />
+          {batch && <BatchExport batch={batch} disabled={!overview || rows.length === 0} />}
           <Popover open={menu} onOpenChange={setMenu}>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon" title="More" disabled={!overview}>

@@ -6,10 +6,12 @@ from typing import List
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
-from api.deps import get_backend
+from api.background import JobLauncher
+from api.deps import get_backend, get_job_launcher
 from backend.domain.batch import Batch, BatchDeletion, BatchDraft, ScanIds
 from backend.domain.batch_view import BatchOverview, ScanQuality
 from backend.domain.scan import Scan
+from backend.services.export_jobs import ExportStatus
 from backend.wiring import Backend
 
 router = APIRouter(prefix='/batches', tags=['batches'])
@@ -46,6 +48,15 @@ def batch_overview(batch_id: str, backend: Backend = Depends(get_backend)) -> Ba
 async def batch_quality(batch_id: str, backend: Backend = Depends(get_backend)) -> List[ScanQuality]:
     """Each scan's valid readings and excluded counts, in order; the first time, each scan's readings are read."""
     return await run_in_threadpool(backend.batch_service.quality, batch_id)
+
+
+@router.post('/{batch_id}/exports', response_model=ExportStatus, status_code=status.HTTP_202_ACCEPTED)
+def export_batch(batch_id: str, backend: Backend = Depends(get_backend),
+                 launch: JobLauncher = Depends(get_job_launcher)) -> ExportStatus:
+    """Start writing the batch as v1's Excel workbook in the background; follow it at /api/exports/{job_id}."""
+    started = backend.batch_export.start(batch_id)
+    launch(started.job_id)
+    return started
 
 
 @router.get('/{batch_id}/deletion', response_model=BatchDeletion)

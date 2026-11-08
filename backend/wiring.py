@@ -20,7 +20,9 @@ from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
 from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
-from backend.services.readings_export import ReadingsExportService
+from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
+from backend.services.export_jobs import ExportJobs
+from backend.services.readings_export import EXPORT_JOB, ReadingsExportService
 from backend.services.scan_import import ScanImportService
 from backend.services.scan_inputs import ScanInputsService
 from backend.services.v1_comparison import V1ComparisonService
@@ -93,7 +95,9 @@ class Backend:
     batch_runs: BatchRunService = field(init=False)
     bulk_inputs: BulkInputsService = field(init=False)
     preset_service: PresetService = field(init=False)   # managing presets; the store is `presets`
+    exports: ExportJobs = field(init=False)   # every export written by a job: its state and its file
     readings_export: ReadingsExportService = field(init=False)
+    batch_export: BatchExportService = field(init=False)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
@@ -119,8 +123,11 @@ class Backend:
         object.__setattr__(self, 'preset_service', PresetService(self.presets, self.scans))
         self.batch_service.failures = self.batch_runs.failures          # failed runs of either kind, for each row
         self.single_runs.assessing_in_batch = self.batch_runs.assessing_in   # a batch run still to do the scan
-        object.__setattr__(self, 'readings_export',
-                           ReadingsExportService(self.scans, self.jobs, self.data_root / 'exports'))
+        object.__setattr__(self, 'exports', ExportJobs(self.jobs, self.data_root / 'exports',
+                                                       (EXPORT_JOB, BATCH_EXPORT_JOB)))
+        object.__setattr__(self, 'readings_export', ReadingsExportService(self.scans, self.jobs, self.exports))
+        object.__setattr__(self, 'batch_export', BatchExportService(
+            self.batch_service, self.batch_runs, self.scans, self.presets, self.jobs, self.exports))
         imports = V1ImportStore(self.db)
         object.__setattr__(self, 'v1_import', V1ImportService(
             self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,

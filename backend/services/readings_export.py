@@ -10,11 +10,10 @@ positions with one row per circumferential position below it. A Bands sheet
 lists each band's range and count.
 
 Exports are written by a job (backend/jobs/export_readings.py), off the
-screen's thread, into the data folder's exports/ folder.
+screen's thread, into the data folder's exports/ folder (export_jobs.py).
 """
 
 import os
-import time
 import uuid
 from pathlib import Path
 from typing import Dict, Literal, Optional, Tuple
@@ -27,10 +26,11 @@ from backend.domain.reading_view import ReadingLimits
 from backend.domain.scan import Scan, ScanGrid
 from backend.store.scans import ReadingsVersionNotFound, ScanStore
 from engine.corrosion.bands import BANDS, CLASS_NAMES, FIRST_BAND, NO_READING, VALID_UNBANDED, band_ranges_mm, classify
+from backend.services.export_jobs import (ExportJobs, ExportNotFound, ExportNotReady,  # noqa: F401 (named here too)
+                                          ExportStatus, safe_filename)
 from engine.corrosion.cleanliness import reading_limits
 
 EXPORT_JOB = 'export_readings'
-KEEP_EXPORTS_SECONDS = 24 * 3600   # a written workbook is there to be downloaded, not kept
 
 ExportView = Literal['all', 'valid']   # every reading, or only those an assessment uses (excluded left blank)
 
@@ -54,32 +54,15 @@ class ExportRequest(BaseModel):
     limits: ReadingLimits
 
 
-class ExportStatus(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    job_id: str
-    state: Literal['working', 'ready', 'failed']
-    filename: str                 # the name the workbook is offered under
-    error: Optional[str] = None   # why it failed
-
-
 class TooWideForExcel(Exception):
     """The scan has more axial positions than an Excel sheet has columns."""
 
 
-class ExportNotFound(KeyError):
-    pass
-
-
-class ExportNotReady(Exception):
-    """The workbook is still being written, or writing it failed."""
-
-
 class ReadingsExportService:
-    def __init__(self, scans: ScanStore, jobs, folder: Path):
+    def __init__(self, scans: ScanStore, jobs, files: ExportJobs):
         self.scans = scans
         self.jobs = jobs
-        self.folder = Path(folder)
+        self.files = files
 
     def start(self, scan_id: str, view: ExportView, limits: ReadingLimits,
               fingerprint: Optional[str] = None) -> ExportStatus:
@@ -95,35 +78,22 @@ class ReadingsExportService:
         if scan.n_rows + 1 > EXCEL_MAX_COLUMNS:
             raise TooWideForExcel(f'{scan.n_rows} axial positions; an Excel sheet has room for '
                                   f'{EXCEL_MAX_COLUMNS - 1}')
-        self._prune()
+        self.files.prune()
         request = ExportRequest(fingerprint=fingerprint, view=view, limits=limits)
         job = self.jobs.create(EXPORT_JOB, [scan_id], name=export_filename(scan, version, view),
                                params=request.model_dump())
         return self.status(job.id)
 
     def status(self, job_id: str) -> ExportStatus:
-        job = self.jobs.get(job_id)
-        if job.kind != EXPORT_JOB:
-            raise ExportNotFound(job_id)
-        item = self.jobs.items(job_id)[0]
-        if item.state == 'done':
-            return ExportStatus(job_id=job_id, state='ready', filename=job.name)
-        if item.state == 'pending' and job.state != 'cancelled':
-            return ExportStatus(job_id=job_id, state='working', filename=job.name)
-        error = (item.error or 'cancelled').splitlines()[0]   # the message, not the traceback
-        return ExportStatus(job_id=job_id, state='failed', filename=job.name, error=error)
+        return self.files.status(job_id)
 
     def file(self, job_id: str) -> Tuple[Path, str]:
         """The written workbook and the name to offer it under."""
-        status = self.status(job_id)
-        path = self._path(job_id)
-        if status.state != 'ready' or not path.exists():
-            raise ExportNotReady(status.error or f'{status.filename} is still being written')
-        return path, status.filename
+        return self.files.file(job_id)
 
     def write(self, job_id: str, scan_id: str) -> str:
         """The job's task: write the workbook (once; a rerun finds it written)."""
-        path = self._path(job_id)
+        path = self.files.path(job_id)
         if not path.exists():
             request = ExportRequest(**self.jobs.store.params(job_id))
             scan = self.scans.get(scan_id)
@@ -132,25 +102,11 @@ class ReadingsExportService:
             write_workbook(path, scan, version, grid, request.view, request.limits)
         return path.name
 
-    def _path(self, job_id: str) -> Path:
-        return self.folder / f'{job_id}.xlsx'
-
-    def _prune(self) -> None:
-        if not self.folder.exists():
-            return
-        cutoff = time.time() - KEEP_EXPORTS_SECONDS
-        for path in self.folder.glob('*.xlsx'):
-            try:
-                if path.stat().st_mtime < cutoff:
-                    path.unlink()
-            except OSError:
-                pass   # being downloaded right now; next time
-
 
 def export_filename(scan: Scan, version: Optional[int], view: ExportView) -> str:
     """The name the workbook is offered under."""
     stem = scan.name.rsplit('.', 1)[0] if scan.name.lower().endswith(('.csv', '.xlsx', '.xls')) else scan.name
-    safe = ''.join(ch if ch.isalnum() or ch in ' -_.()' else '_' for ch in stem).strip() or 'scan'
+    safe = safe_filename(stem, 'scan')
     suffix = f' v{version}' if version else ''
     return f'{safe}{suffix} {"valid readings" if view == "valid" else "readings"}.xlsx'
 

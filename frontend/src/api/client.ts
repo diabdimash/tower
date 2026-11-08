@@ -153,6 +153,11 @@ export function startExport(scanId: string, order: ExportOrder) {
   return data(api.POST("/api/scans/{scan_id}/exports", { params: { path: { scan_id: scanId } }, body: order }));
 }
 
+/** Start writing a batch as v1's Excel workbook in the background; follow it with fetchExport. */
+export function startBatchExport(batchId: string) {
+  return data(api.POST("/api/batches/{batch_id}/exports", { params: { path: { batch_id: batchId } } }));
+}
+
 export function fetchExport(jobId: string) {
   return data(api.GET("/api/exports/{job_id}", { params: { path: { job_id: jobId } } }));
 }
