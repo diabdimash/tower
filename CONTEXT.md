@@ -65,7 +65,7 @@ How a remaining life is judged: red below 20 years, amber below 50, otherwise ok
 _Avoid_: severity, RL colour
 
 **Remaining life along the scan**:
-A check's remaining life window by window, in order along the scan: where its headline answer comes from.
+A check's remaining life window by window, in order along the scan: where its headline answer comes from. With the CF sensitivity study asked for, each window's critical remaining life is shown along the scan beside it.
 _Avoid_: profile (that is a window's readings), series
 
 **Window**:

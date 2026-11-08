@@ -43,6 +43,7 @@
   --rl-amber-soft: oklch(0.96 0.055 85);
   --rl-ok: oklch(0.52 0.13 155);
   --series-1: #2a78d6;
+  --series-2: #eb6834;   /* categorical slot 2: a CF check's sensitivity study, dashed */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -77,6 +78,7 @@
     --rl-amber-soft: oklch(0.27 0.04 75);
     --rl-ok: oklch(0.74 0.14 155);
     --series-1: #3987e5;
+    --series-2: #d95926;
   }
 }
 

@@ -160,7 +160,9 @@ class AssessmentService:
             along=[AlongScan(check=check, window_num=[w.window_num for w in rows],
                              position_mm=[_number(w.position_mm) for w in rows],
                              remaining_life_years=[_number(w.remaining_life_years) for w in rows],
-                             level=[REMAINING_LIFE_LIMITS.level(w.remaining_life_years) for w in rows])
+                             level=[REMAINING_LIFE_LIMITS.level(w.remaining_life_years) for w in rows],
+                             sensitivity_years=[_number(w.sensitivity_remaining_life_years) for w in rows]
+                             if _sensitivity_asked(assessment, check) else None)
                    for check, rows in windows.items() if _ran(assessment, check)],
             derived={k: v for k, v in assessment.results.items() if k in DERIVED},
             changed=changed)
@@ -265,6 +267,10 @@ def _ran(assessment: Assessment, check: str) -> bool:
     return bool(getattr(assessment.inputs, f'run_{check}'))
 
 
+def _sensitivity_asked(assessment: Assessment, check: str) -> bool:
+    return bool(assessment.inputs.run_cf_sensitivity) and check in ('cf_bottom', 'cf_top')
+
+
 def _number(value: Optional[float]) -> Optional[float]:
     return None if value is None or (isinstance(value, float) and math.isnan(value)) else value
 
@@ -275,7 +281,7 @@ def _answer(assessment: Assessment, check: str, rows: List[WindowSummary]) -> Ch
         return CheckAnswer(check=check, ran=False)
     lives = [(w.remaining_life_years, w) for w in rows if _number(w.remaining_life_years) is not None]
     sensitivity = None
-    if assessment.inputs.run_cf_sensitivity and check in ('cf_bottom', 'cf_top'):
+    if _sensitivity_asked(assessment, check):
         years = _number(assessment.results.get(f'min_rl_{check}_sens_years'))
         sensitivity = SensitivityAnswer(remaining_life_years=years, level=REMAINING_LIFE_LIMITS.level(years),
                                         position_mm=assessment.results.get(f'min_rl_{check}_sens_pos_mm'))
@@ -317,6 +323,14 @@ def _canonical(values: Dict[str, Any]) -> str:
     return json.dumps(values, sort_keys=True)   # NaN compares equal as text, unlike as floats
 
 
+def _critical_years(study: Any) -> Optional[float]:
+    """A window's sensitivity study's critical remaining life; the engine gives the study as a dataclass or a dict."""
+    if study is None:
+        return None
+    years = study.get('critical_remaining_life') if isinstance(study, dict) else getattr(study, 'critical_remaining_life', None)
+    return _number(_plain(years))
+
+
 def _window_summaries(result: Dict[str, Any]) -> List[WindowSummary]:
     summaries = []
     for check in CHECKS:
@@ -328,5 +342,6 @@ def _window_summaries(result: Dict[str, Any]) -> List[WindowSummary]:
                 position_mm=values.get('position_mm'),
                 remaining_life_years=values.get('remaining_life'),
                 values=values,
+                sensitivity_remaining_life_years=_critical_years(window.get('sensitivity')),
             ))
     return summaries

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { Level, LEVEL_STYLE } from "./RemainingLife";
 import { WindowDetail } from "./WindowDetail";
 import { lowestFirst, type OpenWindow } from "./windows";
-import { CHECK_LABELS, chartRows, describeChanged, mm, olderEngine, shownValues, where, worst, years } from "./results";
+import { CHECK_LABELS, chartRows, checkInSentence, describeChanged, mm, olderEngine, shownValues, where, worst, years } from "./results";
 
 const RemainingLifeChart = lazy(() => import("./RemainingLifeChart"));
 
@@ -136,7 +136,7 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow }: Answe
           </h2>
           {lowest && (
             <p className="text-sm">
-              Lowest remaining life <b className="tabular-nums">{years(lowest.remaining_life_years)}</b>, {(CHECK_LABELS[lowest.check] ?? lowest.check).toLowerCase()}, at{" "}
+              Lowest remaining life <b className="tabular-nums">{years(lowest.remaining_life_years)}</b>, {checkInSentence(lowest.check)}, at{" "}
               <span className="tabular-nums">{mm(lowest.position_mm)}</span>
             </p>
           )}

@@ -152,7 +152,10 @@ const CF: Shown[] = [
   s("utilization_factor", "Utilisation", "3"), s("theta", "θ", "1", "°"), s("groove_depth", "Groove depth", "3", "mm"),
 ];
 const WINDOW_VALUES: Record<CheckName, Shown[]> = {
-  collapse: [s("safety_factor", "Safety factor", "3"), s("mawpr_psi", "MAWPr", "1", "psi"), ...BASE],
+  collapse: [
+    s("safety_factor", "Safety factor", "3"), s("mawpr_psi", "MAWPr", "1", "psi"),
+    s("allowable_collapse_psi", "Allowable collapse", "1", "psi"), ...BASE,
+  ],
   burst: [s("rsf_min", "RSF min", "3"), s("rsfa_limit", "RSFa limit", "3"), s("mawp_psi", "MAWP", "1", "psi"), s("lambda_max", "λ max", "3"), ...BASE],
   cf_bottom: [...CF, ...BASE],
   cf_top: [...CF, ...BASE],

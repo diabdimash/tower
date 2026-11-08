@@ -57,8 +57,9 @@ class AssessmentStore:
                  assessment.inputs.model_dump_json(), to_json(assessment.results), assessment.seconds))
             conn.executemany(
                 'INSERT INTO assessment_windows (assessment_id, check_name, window_num, position_mm, '
-                'remaining_life_years, values_json) VALUES (?, ?, ?, ?, ?, ?)',
-                [(assessment.id, w.check, w.window_num, w.position_mm, w.remaining_life_years, to_json(w.values))
+                'remaining_life_years, values_json, sensitivity_years) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [(assessment.id, w.check, w.window_num, w.position_mm, w.remaining_life_years, to_json(w.values),
+                  w.sensitivity_remaining_life_years)
                  for w in windows])
 
     def get(self, assessment_id: str) -> Assessment:
@@ -122,4 +123,5 @@ def _assessment(row) -> Assessment:
 
 def _window(row) -> WindowSummary:
     return WindowSummary(check=row['check_name'], window_num=row['window_num'], position_mm=row['position_mm'],
-                         remaining_life_years=row['remaining_life_years'], values=json.loads(row['values_json']))
+                         remaining_life_years=row['remaining_life_years'], values=json.loads(row['values_json']),
+                         sensitivity_remaining_life_years=row['sensitivity_years'])

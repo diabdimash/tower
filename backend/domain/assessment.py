@@ -119,6 +119,8 @@ class WindowSummary(BaseModel):
     position_mm: Optional[float]
     remaining_life_years: Optional[float]
     values: Dict[str, Scalar]   # every scalar result of the window, as the engine gave it
+    # CF checks: the critical remaining life of the window's sensitivity study, when it was asked for
+    sensitivity_remaining_life_years: Optional[float] = None
 
 
 class Assessment(BaseModel):

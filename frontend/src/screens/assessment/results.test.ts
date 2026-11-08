@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { AssessmentState, CheckAnswer } from "../../api/client.ts";
-import { describeChanged, levelText, olderEngine, shownValues, where, worst, years } from "./results.ts";
+import type { AssessmentResults, AssessmentState, CheckAnswer } from "../../api/client.ts";
+import { chartRows, checkInSentence, describeChanged, levelText, olderEngine, shownValues, where, worst, years } from "./results.ts";
 
 const limits = { red_below: 20, amber_below: 50 };
 
@@ -33,6 +33,10 @@ test("each check's answer says where it falls, or why it has none", () => {
   assert.deepEqual(shownValues(answer({ check: "burst", values: { rsf_min: 0.76, mawp_psi: null } })), [
     { label: "RSF min", text: "0.760" },
   ]);
+});
+
+test("a check named inside a sentence keeps CF in capitals", () => {
+  assert.deepEqual(["collapse", "burst", "cf_bottom", "cf_top"].map(checkInSentence), ["collapse", "burst", "CF bottom", "CF top"]);
 });
 
 test("the worst check is the lowest that ran, the first on a tie", () => {
@@ -66,4 +70,25 @@ test("an older engine's assessment says so", () => {
   const state = { older_engine: true, engine_version: "1.0.7" } as AssessmentState;
   assert.equal(olderEngine(state, "2.0.0"), "Made by engine 1.0.7; this is 2.0.0. Assess again to see this engine's answer.");
   assert.equal(olderEngine({ ...state, older_engine: false }, "2.0.0"), null);
+});
+
+test("the chart's rows: each check's windows, and a CF check's sensitivity study when it has one", () => {
+  const results = {
+    checks: [{ check: "collapse", ran: true, window_count: 2 }, { check: "cf_bottom", ran: true, window_count: 2 }, { check: "cf_top", ran: true, window_count: 2 }],
+    along: [
+      { check: "collapse", window_num: [1, 2], position_mm: [60, 285], remaining_life_years: [20, null], level: ["amber", null] },
+      { check: "cf_bottom", window_num: [1, 2], position_mm: [60, 285], remaining_life_years: [13, 10], level: ["red", "red"], sensitivity_years: [19, null] },
+      { check: "cf_top", window_num: [1, 2], position_mm: [60, 285], remaining_life_years: [14, 15], level: ["red", "red"], sensitivity_years: [null, null] },
+    ],
+  } as unknown as AssessmentResults;
+  const [collapse, bottom, top] = chartRows(results);
+  assert.deepEqual(collapse?.points, [
+    { window: 1, position: 60, years: 20, sensitivity: null },
+    { window: 2, position: 285, years: null, sensitivity: null },
+  ]);
+  assert.equal(collapse?.sensitivity, false);
+  assert.equal(bottom?.label, "CF bottom");
+  assert.deepEqual(bottom?.points.map((p) => p.sensitivity), [19, null]);
+  assert.equal(bottom?.sensitivity, true);
+  assert.equal(top?.sensitivity, false);   // assessed before the study was kept per window: no line to draw
 });

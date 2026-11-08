@@ -18,6 +18,11 @@ export const CHECK_LABELS: Record<string, string> = {
   cf_top: "CF top",
 };
 
+/** A check's name inside a sentence: "collapse", "burst", but "CF bottom" keeps its capitals. */
+export function checkInSentence(check: string): string {
+  return (CHECK_LABELS[check] ?? check).replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
+}
+
 const oneDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const threeDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
@@ -117,12 +122,22 @@ export function olderEngine(state: AssessmentState, current: string | undefined)
   return `Made by engine ${state.engine_version}${current ? `; this is ${current}` : ""}. Assess again to see this engine's answer.`;
 }
 
-/** The checks that ran with their windows, for the chart: positions and remaining life, nulls left as gaps. */
+/**
+ * The checks that ran with their windows, for the chart: positions and
+ * remaining life, nulls left as gaps; and for a CF check whose sensitivity
+ * study was asked for, each window's critical remaining life.
+ */
 export function chartRows(results: AssessmentResults) {
   return results.along.map((a) => ({
     check: a.check,
     label: CHECK_LABELS[a.check] ?? a.check,
-    points: a.window_num.map((n, i) => ({ window: n, position: a.position_mm[i] ?? null, years: a.remaining_life_years[i] ?? null })),
+    points: a.window_num.map((n, i) => ({
+      window: n,
+      position: a.position_mm[i] ?? null,
+      years: a.remaining_life_years[i] ?? null,
+      sensitivity: a.sensitivity_years?.[i] ?? null,
+    })),
+    sensitivity: !!a.sensitivity_years?.some((y) => y !== null),
     answer: results.checks.find((c) => c.check === a.check) ?? null,
   }));
 }

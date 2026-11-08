@@ -280,6 +280,11 @@ MIGRATIONS: Tuple[Migration, ...] = (
         # which and what has been changed since; not part of the inputs or their fingerprint
         'ALTER TABLE scans ADD COLUMN inputs_preset_id TEXT REFERENCES presets(id) ON DELETE SET NULL',
     )),
+    Migration(9, 'window_sensitivity', (
+        # A CF window's sensitivity study's critical remaining life, so the chart can
+        # draw it along the scan as v1's does; NULL for windows assessed before this
+        'ALTER TABLE assessment_windows ADD COLUMN sensitivity_years REAL',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

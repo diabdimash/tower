@@ -55,6 +55,27 @@
             "title": "Remaining Life Years",
             "type": "array"
           },
+          "sensitivity_years": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Years"
+          },
           "window_num": {
             "items": {
               "type": "integer"

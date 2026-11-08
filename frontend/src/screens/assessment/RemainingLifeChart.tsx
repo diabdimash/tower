@@ -1,12 +1,15 @@
 // Each check's remaining life along the scan, one strip per check (small
 // multiples: four lines on one plot can't be told apart), sharing the
 // position axis and crosshair. The levels the backend judges remaining life
-// by are shaded behind, and each check's lowest is marked with its value.
+// by are shaded behind, and each check's lowest is marked with its value. A
+// CF check's sensitivity study, when asked for, is a second, dashed line in
+// its strip (each window's critical remaining life, as v1 draws it).
 import { LineChart } from "echarts/charts";
 import {
   AxisPointerComponent,
   DataZoomComponent,
   GridComponent,
+  LegendComponent,
   MarkAreaComponent,
   MarkPointComponent,
   TitleComponent,
@@ -22,8 +25,8 @@ import { onSchemeChange, tokens } from "./chartColors";
 import type { chartRows } from "./results";
 
 echarts.use([
-  LineChart, GridComponent, TooltipComponent, DataZoomComponent, MarkAreaComponent, MarkPointComponent, TitleComponent,
-  AxisPointerComponent, CanvasRenderer,
+  LineChart, GridComponent, LegendComponent, TooltipComponent, DataZoomComponent, MarkAreaComponent, MarkPointComponent,
+  TitleComponent, AxisPointerComponent, CanvasRenderer,
 ]);
 
 type Rows = ReturnType<typeof chartRows>;
@@ -35,6 +38,8 @@ const SLIDER = 34;    // a zoom slider once there are many windows
 const MANY = 80;
 
 const oneDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export const sensitivityName = (label: string) => `${label} sensitivity study`;
 
 function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOption {
   const t = tokens();
@@ -53,6 +58,19 @@ function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOpt
       top: top(i) - TITLE + 6,
       textStyle: { fontSize: 12, fontWeight: 600, color: t.text },
     })),
+    // two lines in a strip: say which is which
+    legend: rows.flatMap((r, i) =>
+      r.sensitivity
+        ? [{
+            data: [r.label, sensitivityName(r.label)],
+            top: top(i) - TITLE + 4,
+            right: 64,
+            selectedMode: false,
+            itemWidth: 22,
+            itemHeight: 8,
+            textStyle: { color: t.muted, fontSize: 11 },
+          }]
+        : []),
     grid: rows.map((_, i) => ({ left: 44, right: 64, top: top(i), height: STRIP })),
     xAxis: rows.map((_, i) => ({
       type: "value",
@@ -104,10 +122,24 @@ function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOpt
           },
         ]
       : [],
-    series: rows.map((r, i) => {
+    series: rows.flatMap((r, i) => {
       const low = r.answer?.remaining_life_years;
       const at = r.answer?.position_mm;
-      return {
+      const sensitivity = r.sensitivity
+        ? [{
+            type: "line",
+            name: sensitivityName(r.label),
+            xAxisIndex: i,
+            yAxisIndex: i,
+            data: r.points.filter((p) => p.position !== null).map((p) => [p.position, p.sensitivity, p.window]),
+            color: t.series2,
+            lineStyle: { width: 2, type: "dashed" },
+            showSymbol: false,
+            connectNulls: false,
+            z: 1,
+          }]
+        : [];
+      return [{
         type: "line",
         name: r.label,
         xAxisIndex: i,
@@ -143,13 +175,13 @@ function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOpt
                 label: { show: true, position: low < 0.2 * yMax(rows, limits) ? "top" : "bottom", distance: 6, color: t.text, fontSize: 11, fontWeight: 600, formatter: `${oneDp.format(low)} y` },
                 data: [{ coord: [at, low], name: "lowest" }],
               },
-      };
+      }, ...sensitivity];
     }),
   };
 }
 
 function yMax(rows: Rows, limits: RemainingLifeLimits): number {
-  const most = Math.max(limits.amber_below, ...rows.flatMap((r) => r.points.map((p) => p.years ?? 0)));
+  const most = Math.max(limits.amber_below, ...rows.flatMap((r) => r.points.flatMap((p) => [p.years ?? 0, p.sensitivity ?? 0])));
   return Math.ceil((most * 1.1) / 10) * 10;
 }
 

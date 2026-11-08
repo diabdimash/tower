@@ -94,6 +94,23 @@ def test_sensitivity_when_asked_for(backend, scan):
             assert answer.sensitivity is None
 
 
+def test_sensitivity_along_the_scan(backend, scan):
+    plain = backend.assessments.results(backend.assessments.assess(scan.id).id)
+    assert all(a.sensitivity_years is None for a in plain.along)
+    backend.scans.set_inputs(scan.id, INPUTS.model_copy(update={'run_cf_sensitivity': True}))
+    assessment = backend.assessments.assess(scan.id)
+    results = backend.assessments.results(assessment.id)
+    for along in results.along:
+        if along.check not in ('cf_bottom', 'cf_top'):
+            assert along.sensitivity_years is None
+            continue
+        # each window's study's critical remaining life, as its detail rebuilds it; the lowest is the headline's
+        assert along.sensitivity_years == [backend.assessments.window(assessment.id, along.check, n).sensitivity
+                                           .critical_remaining_life_years for n in along.window_num]
+        answer = next(c for c in results.checks if c.check == along.check)
+        assert min(y for y in along.sensitivity_years if y is not None) == answer.sensitivity.remaining_life_years
+
+
 def test_a_stale_assessment_says_what_changed(backend, scan):
     assessment = backend.assessments.assess(scan.id)
     backend.scans.set_inputs(scan.id, INPUTS.model_copy(update={'years_service': 12, 'rsfa': 0.85}))

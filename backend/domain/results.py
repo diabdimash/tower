@@ -54,6 +54,9 @@ class AlongScan(BaseModel):
     position_mm: List[Optional[float]]
     remaining_life_years: List[Optional[float]]
     level: List[Optional[RemainingLifeLevel]]
+    # CF checks with the sensitivity study asked for: each window's critical remaining
+    # life (None where a window has none, or was assessed before it was kept)
+    sensitivity_years: Optional[List[Optional[float]]] = None
 
 
 class InputChange(BaseModel):

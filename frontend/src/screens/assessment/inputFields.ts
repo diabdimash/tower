@@ -28,7 +28,7 @@ export const GROUPS: Group[] = [
       n("allowable_stress_psi", "Allowable stress", "psi"),
       n("weld_efficiency_ec", "Weld efficiency (Ec)", undefined, "0 to 1"),
     ],
-    derived: [{ key: "nominal_wall_mm", label: "Nominal wall thickness", unit: "mm", help: "The nominal wall in mm", digits: 2 }],
+    derived: [{ key: "nominal_wall_mm", label: "Nominal wall thickness", unit: "mm", help: "The nominal wall in mm", digits: 3 }],
   },
   {
     title: "Corrosion",

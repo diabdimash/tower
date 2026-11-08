@@ -19,6 +19,7 @@ export function tokens() {
     surface: rgb("--surface"),
     background: rgb("--background"),
     series: rgb("--series-1"),
+    series2: rgb("--series-2"),
     red: rgb("--rl-red-soft"),
     amber: rgb("--rl-amber-soft"),
     redInk: rgb("--rl-red"),
