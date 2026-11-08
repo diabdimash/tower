@@ -124,6 +124,24 @@ _Avoid_: calculated rate, measured rate
 Named values for some of a flaw's inputs — typically a riser's pipe, material and environment — applied over a flaw's inputs. Separate from corrosion presets, whose inputs differ.
 _Avoid_: fatigue template
 
+### Sharing
+
+**Package**:
+A file that carries scans (a `.corr`) or flaws (a `.flaw`) from one machine to another, with their readings, inputs, presets and assessments, and where and by whom it was shared. Its scans keep who they are, so a package sent back is recognised. It carries either each scan's current state or its full history.
+_Avoid_: export (that is a workbook), archive, bundle
+
+**Merge**:
+Opening a package into scans this machine already has: only what's missing is added, nothing here is overwritten, and where both sides changed the engineer chooses. Opening the same package twice changes nothing.
+_Avoid_: sync, overwrite, update
+
+**Copy** (of a package):
+Opening a package as new scans, unrelated to any already here, even if they came from them.
+_Avoid_: duplicate, imported copy
+
+**Origin**:
+Where a received readings version or assessment came from: the package, when it was shared, the app and engine versions, and the sending machine and user.
+_Avoid_: author, source (that is a scan's measurement file)
+
 ### Coming from v1
 
 **v1 result**:

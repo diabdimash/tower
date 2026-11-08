@@ -84,3 +84,91 @@ Slices, in order, each verifiable on its own:
 7. **Excel export** (done) — v1's workbook (summary, detailed results, inputs, cleanliness, window summary, each scan's window mean and minimum thickness by position) with the same content, written by a job from the stored assessments without recomputing, each scan's row saying when its answer is stale, older-engine, failed or missing; saved through Save As. Done as: Export on the batch screen asks Save As first (the name suggested as "<batch> export <date>.xlsx"; cancelling starts nothing; where the window has no Save As it downloads under the same name), then an `export_batch` job writes the workbook while the button says how far it has got, and a note under the button says where it was saved or why it couldn't be; v1's seven sheets keep their names, columns and formats, with Status replaced by each scan's State (coloured; an answer that is not up to date in grey) and Detailed Results adding why, when it was assessed, the readings version and the engine; the Summary adds when it was written, the engine, the counts by state and level, the lowest, and a batch run going at the time; answers are each scan's newest assessment as the table shows them, inputs and valid readings the current ones, window statistics and valid-reading counts the engine's own (v1's, ported). 340 scans in ~4.7 s, the screen usable throughout. v1's Min RL (sensitivity answers included) is kept in the workbook. The readings export's state and file moved to `services/export_jobs.py`, shared by both.
 8. **Compress** (under Advanced) (done) — v1's resampling of the readings around the pipe to the standard count for the pipe type (main tube 164 to 64, choke/kill 60 to 45, booster 53 to 45, each reading the minimum of its group), moved into `engine/` unchanged (Cython list) and tested equal to v1's on real scans; for selected scans in a batch and for one scan from its grid; refused with the reason when a scan's column count fits no pipe type; saved as a new readings version (ADR 0008), so earlier assessments stay explained and the scan shows stale; an edit to the earlier shape saved after it is refused, not merged; marked in the batch table ("compressed 164 → 64"). Done as: `engine/corrosion/grid_compression.py` is v1's file with its width rule split out (`detect_pipe_type`, `column_map`), and `tests/test_grid_compression.py` checks v2's path against v1's own file on every width each pipe type takes and on real scans from v1's data folder (2 each of 164, 60, 53 and 55 wide); a `compress` job, one item per scan, each pinned to the readings it had (or the grid showed) at the press, safe to run again; "Compress readings…" under Advanced in the batch's selection bar and in the grid's header (the grid saves what's typed first, then reopens on the compressed readings); before anything is written the dialog groups the scans by pipe type and width ("Main Tube: 164 → 64 round the pipe, 12 scans"), says what's worth knowing (readings round the pipe v1 didn't read; inputs that name another pipe type) and what is left alone and why; a compressed version records the pipe type and the widths (migration 12), the versions list says "compressed 164 → 64", and the batch table marks the scan. v1's own rules are kept, with three refusals where v1's data shows it would go wrong: 64 wide (already a main tube's count: v1 read it as choke/kill and would take it to 45; 210 of v1's scans), more than 164 (v1 dropped every reading past the 164th; only DAQ workbooks are that wide, and v1 compressed CSV files only), and a scan already compressed. Real scans: four (53 and 60 wide, 800-4,400 rows) compressed in ~4.3 s on worker processes; v1 takes 1.2-1.7 s a scan on one thread.
 9. **Review** (done) — the largest v1 batch (340 scans) assessed by both apps on the same machine (total time, memory, the screen during the run, cancel, a second batch queued); the batch table checked against v1's for every scan; the Excel workbook compared with v1's sheet by sheet and cell by cell; compress compared with v1's on each pipe type; a side-by-side checklist in `docs/reviews/`. Done as: `docs/reviews/m6-batch-review.md`. HMH-BRAZIL (340 scans, 87 million readings, sensitivity on) took v1 36 min 33 s (8 workers, 7.8 GB peak) and v2 23 min 42 s (11 workers, 3.6 GB); a second batch was queued and said so in v2, refused silently in v1; cancel kept every answer in v2. All 8,160 values of v1's batch table equal; the workbook equal in all 231,718 cells but State and v1's always-blank Riser Model; compress equal on 77.9 million readings over four pipe types and widths (409 scans, 612 s in v1, 255 s in v2). Fixed: the v1 import keeps each batch's order (v1 lists by when added; `display_order` is never set) and each scan's preset (`config_display`); valid readings worked out with numpy (equal to v1's loops, export 54 s to 28 s); the compressed tag no longer squeezes names; min real shown to its own places.
+
+## M7 — Sharing between machines
+
+Sending scans and batches from one v2 to another as a `.corr` package, and opening v1's `.corr` files, so work can move between engineers and machines without losing what each scan is. Fatigue's `.flaw` package is designed alongside it, to the same format and rules, and built with the fatigue screens.
+
+Decided (ADR 0009):
+- **A scan keeps its identity across machines.** When a package holds scans this machine already has, the import asks each time: *merge* into them or make *copies*.
+- **A merge only adds.** Readings versions and assessments this machine lacks come in, each saying where it came from, and nothing here is overwritten. Importing the same package twice changes nothing.
+- **Readings on a merge:**
+  - when the package's current readings were made from this machine's current ones, they become current;
+  - when both sides changed, the dialog asks which to make current (this machine's by default), and the other is kept as a version.
+- **Inputs on a merge:** scans whose inputs differ are listed with what differs, the package's ticked to apply.
+- **A batch that exists here, on a merge:** the dialog offers to add the missing scans and keep this order (the default), to add them and take the package's order, or to take the package's batch as it is.
+- **Presets** a packaged scan was filled from travel with it. One this machine lacks is added; a name taken by another becomes "<name> (from <package>)". This machine's own edits win.
+- **Copies** are new scans (and a new batch) with new ids, unrelated to anything here.
+- **What the share dialog offers:**
+  - *Current* (the default): each scan's current readings, its newest assessment, and the readings version that assessment was made from;
+  - *Full history*: every readings version and every assessment.
+
+  Every package lists each scan's version fingerprints either way, so a merge can tell whether one side's readings build on the other's.
+- **What else travels:** each scan's inputs, its preset link and its v1 results.
+- **A package records its origin:**
+  - when it was shared;
+  - the app and engine versions;
+  - the sending machine's name and Windows user.
+
+  Received versions and assessments show that origin.
+- **What can be shared:** a batch, a selection of scans, or one scan, through Save As.
+- **How a package is opened:**
+  - Import files on the scan list and batch screen (`.corr` alongside measurement files);
+  - dropping it on the window;
+  - a path on the desktop app's command line.
+
+  The double-click association comes with v2's installer, taking `.corr` over from v1 then.
+- **v1's `.corr` files** (format 1, with a presets table, and format 2, with each scan's inputs) open by the v1 import's rules (ADR 0004):
+  - inputs converted and noted as the folder import does;
+  - v1's analysis kept as a read-only v1 result;
+  - each scan given the id the folder import gives it, so one already imported is recognised.
+- **Checks on opening:** a package is refused if any readings don't match their fingerprint, or if its format is newer than this app's. Nothing is written until the import is confirmed.
+- **`.flaw` packages:**
+  - flaws, each with its inputs and captured stress histogram (bins, plus the record of its source, which the receiving machine may not have);
+  - fatigue assessments, flaw batches and fatigue presets;
+  - the same manifest, origin, merge-or-copy and history rules.
+
+Reviewed against v1's sharing, whose flaws are not carried over:
+- every import is a new "(imported)" copy, so a round trip makes duplicates (there are re-exports of re-imports in Downloads);
+- a dataset or analysis that fails to pack is left out silently, and the package is still written;
+- nothing checks a package's readings;
+- export writes to a temporary folder and downloads it, not where the engineer chooses;
+- fatigue can't be shared.
+
+Slices, in order, each verifiable on its own:
+
+1. **The package format and writer.** A zip with a typed manifest (format version, kind, origin, history mode) and, per scan:
+   - its name, source file and batch place;
+   - its version fingerprints, oldest first, each with the one it was made from;
+   - the packed versions' readings, as stored;
+   - its inputs and preset;
+   - its assessments, as stored (window summary rows included), and its v1 results.
+
+   Plus the batch (name, description, order) and the presets. Each readings version records the fingerprint it was made from (a migration; existing versions take the one numbered before them). Round-trip tests at the format level.
+2. **Share.** From the batch screen, a selection (batch or scan list) and a scan's screens:
+   - Save As first, named "<batch or scan> <date>.corr";
+   - Current or Full history;
+   - written by a job, with progress, the screen usable throughout;
+   - the note under the button says where it was saved.
+3. **Reading a package.** It is opened and checked (fingerprints, format), and a preview says:
+   - what it holds;
+   - which scans are new here and which are here already;
+   - for those, what differs: inputs, readings (builds on this machine's, or both changed), assessments to add;
+   - whether its batch exists;
+   - which presets are new, or taken by name.
+
+   Nothing is written.
+4. **Import as copies.** New scans, versions, assessments (each with its origin) and a new batch, by a job. Safe to resume.
+5. **Merge.** The rules above, by a job, idempotent; received versions and assessments show their origin in the versions list and the assessment's header.
+6. **The import dialog.**
+   - Import files and dropping on the window take `.corr`;
+   - the preview, with merge or copy, the inputs list, readings choices where both changed, and the batch options;
+   - then the job, and a notice of what changed;
+   - the desktop app opens a package given on its command line.
+7. **v1's `.corr` files.** Formats 1 and 2 through the v1 import's rules, checked on the packages in Downloads (read only).
+8. **The `.flaw` format.** Written down, its manifest a kind of the same package layer, with a writer and reader test on made-up flaws. Its share and import are slices of the fatigue screens milestone.
+9. **Review.**
+   - The 340-scan batch shared from one data folder to another (Current and Full history), imported as copies, edited and compressed there, shared back and merged; every reading, input and assessment compared.
+   - Each of the 12 v1 packages opened, and compared with what v1's own import makes of it.
+   - Package sizes and times against v1's.
+   - A side-by-side checklist in `docs/reviews/`.
