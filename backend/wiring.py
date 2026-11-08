@@ -18,6 +18,7 @@ from backend.services.batches import BatchService
 from backend.services.single_runs import SingleRunService
 from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
+from backend.services.flaw_packages import FlawPackageService
 from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
 from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
@@ -111,6 +112,7 @@ class Backend:
     batch_export: BatchExportService = field(init=False)
     compress: CompressService = field(init=False)
     packages: PackageService = field(init=False)   # .corr packages (M7)
+    flaw_packages: FlawPackageService = field(init=False)   # .flaw packages: the format (M7 slice 8)
     share: ShareService = field(init=False)
     package_import: PackageImportService = field(init=False)   # opening packages sent here
     v1_import: V1ImportService = field(init=False)
@@ -147,6 +149,8 @@ class Backend:
         imports = V1ImportStore(self.db)
         object.__setattr__(self, 'packages', PackageService(
             self.db, self.scans, self.assessments.store, self.batches, self.presets, imports, ENGINE_VERSION))
+        object.__setattr__(self, 'flaw_packages', FlawPackageService(
+            self.db, self.flaws, self.fatigue.store, self.flaw_batches, self.fatigue_presets, imports, ENGINE_VERSION))
         object.__setattr__(self, 'share', ShareService(self.scans, self.batch_service, self.packages, self.jobs,
                                                        self.exports))
         object.__setattr__(self, 'package_import', PackageImportService(

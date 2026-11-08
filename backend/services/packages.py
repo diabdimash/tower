@@ -27,18 +27,19 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from pydantic import ValidationError
 
-from backend.domain.package import (PACKAGE_FORMAT, History, Origin, PackagedAssessment, PackagedBatch,
-                                    PackagedScan, PackagedVersion, PackageManifest)
+from backend.domain.package import (EXTENSIONS, PACKAGE_FORMAT, History, Origin, PackageKind, PackagedAssessment,
+                                    PackagedBatch, PackagedScan, PackagedVersion, PackageManifest)
 from backend.domain.scan import Scan, ScanGrid
 from backend.store.migrations import current_version
 from backend.store.scans import read_grid
 
 MANIFEST = 'manifest.json'
 Report = Callable[[float, str], None]
+KIND_NAMES = {'corr': 'a corrosion package', 'flaw': 'a fatigue package'}
 
 
 class UnreadablePackage(Exception):
@@ -169,22 +170,8 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None, chec
     """
     path = Path(path)
     label = name or path.name
-    try:
-        z = zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, OSError) as e:
-        raise UnreadablePackage(f'{label} is not a package (not a zip file: {e})') from None
-    with z:
-        if MANIFEST not in z.NameToInfo:
-            raise UnreadablePackage(f'{label} is not a package: it has no manifest')
-        raw = _json(z, MANIFEST, label)
-        version = raw.get('format_version') if isinstance(raw, dict) else None
-        if not isinstance(version, int):
-            raise UnreadablePackage(f'{label} is not a package: its manifest has no format version')
-        if version > PACKAGE_FORMAT:
-            raise PackageTooNew(f'{label} was written by a newer Tower (package format {version}; this one '
-                                f'reads up to {PACKAGE_FORMAT}); update Tower to open it')
-        if version < PACKAGE_FORMAT:
-            raise UnreadablePackage(f'{label} is a v1 package (format {version}), which v2 cannot open yet')
+    with open_package_zip(path, label) as z:
+        raw = package_header(z, label, 'corr')
         try:
             manifest = PackageManifest.model_validate(raw)
         except ValidationError as e:
@@ -221,6 +208,40 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None, chec
             scans[scan_id] = scan
     report(1.0, 'checked')
     return OpenedPackage(path=path, manifest=manifest, scans=scans)
+
+
+def open_package_zip(path: Path, label: str) -> zipfile.ZipFile:
+    try:
+        return zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, OSError) as e:
+        raise UnreadablePackage(f'{label} is not a package (not a zip file: {e})') from None
+
+
+def package_header(z: zipfile.ZipFile, label: str, kind: PackageKind) -> Dict[str, Any]:
+    """
+    The manifest, as read, once its header says it is a package of this kind
+    in a format this Tower reads; every kind of package is checked here first.
+    """
+    if MANIFEST not in z.NameToInfo:
+        raise UnreadablePackage(f'{label} is not a package: it has no manifest')
+    raw = _json(z, MANIFEST, label)
+    version = raw.get('format_version') if isinstance(raw, dict) else None
+    if not isinstance(version, int):
+        raise UnreadablePackage(f'{label} is not a package: its manifest has no format version')
+    if version > PACKAGE_FORMAT:
+        raise PackageTooNew(f'{label} was written by a newer Tower (package format {version}; this one '
+                            f'reads up to {PACKAGE_FORMAT}); update Tower to open it')
+    if version < PACKAGE_FORMAT:   # only v1 wrote these, and only .corr
+        if kind == 'corr':
+            raise UnreadablePackage(f'{label} is a v1 package (format {version}), which v2 cannot open yet')
+        raise UnreadablePackage(f'{label} is a v1 package (format {version}), not {KIND_NAMES[kind]}')
+    found = raw.get('kind')
+    if found not in KIND_NAMES:
+        raise PackageTooNew(f'{label} is a kind of package this Tower does not know ({found}); update Tower to open it')
+    if found != kind:   # the import dialog opens .corr only until the fatigue screens are built
+        raise UnreadablePackage(f'{label} is {KIND_NAMES[found]} ({EXTENSIONS[found]}), not {KIND_NAMES[kind]}'
+                                + ("; this Tower cannot open fatigue packages yet" if found == 'flaw' else ''))
+    return raw
 
 
 def _json(z: zipfile.ZipFile, member: str, label: str):
