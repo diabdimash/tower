@@ -24,7 +24,7 @@ MAX_PATH = 259                    # characters in a full path Windows will open 
 
 SCAN_ID = 32                      # uuid hex (store/scans.py; an imported scan's uuid5 hex too)
 FINGERPRINT = 64                  # sha256 hex of the readings
-TEMPORARY = len('.12345678.tmp')  # store/scans.py::_write_grid writes beside the file, then renames
+TEMPORARY = len('.12345678.tmp')  # store/scans.py::write_grid writes beside the file, then renames
 ROOM = len('scans') + 1 + SCAN_ID + 1 + FINGERPRINT + len('.parquet') + TEMPORARY
 
 

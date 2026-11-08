@@ -49,6 +49,7 @@ class ReadingsVersion(BaseModel):
     saved_at: datetime
     changed: int           # readings that differ from the version before (all of them, when compressed)
     compression: Optional[Compression] = None   # made by compress, not by editing
+    made_from: Optional[str] = None   # the fingerprint of the version it was made from; None for the first
 
 
 @dataclass(frozen=True, eq=False)

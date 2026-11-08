@@ -2795,6 +2795,17 @@
             "title": "Fingerprint",
             "type": "string"
           },
+          "made_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made From"
+          },
           "number": {
             "title": "Number",
             "type": "integer"

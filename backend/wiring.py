@@ -22,6 +22,7 @@ from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
 from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
 from backend.services.compress import CompressService
+from backend.services.packages import PackageService
 from backend.services.export_jobs import ExportJobs
 from backend.services.readings_export import EXPORT_JOB, ReadingsExportService
 from backend.services.scan_import import ScanImportService
@@ -106,6 +107,7 @@ class Backend:
     readings_export: ReadingsExportService = field(init=False)
     batch_export: BatchExportService = field(init=False)
     compress: CompressService = field(init=False)
+    packages: PackageService = field(init=False)   # .corr packages (M7)
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
@@ -138,6 +140,8 @@ class Backend:
         object.__setattr__(self, 'batch_export', BatchExportService(
             self.batch_service, self.batch_runs, self.scans, self.presets, self.jobs, self.exports))
         imports = V1ImportStore(self.db)
+        object.__setattr__(self, 'packages', PackageService(
+            self.db, self.scans, self.assessments.store, self.batches, self.presets, imports, ENGINE_VERSION))
         object.__setattr__(self, 'v1_import', V1ImportService(
             self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,
             self.flaws, self.flaw_batches, self.fatigue_presets))

@@ -137,7 +137,7 @@ Reviewed against v1's sharing, whose flaws are not carried over:
 
 Slices, in order, each verifiable on its own:
 
-1. **The package format and writer.** A zip with a typed manifest (format version, kind, origin, history mode) and, per scan:
+1. **The package format and writer** (done). A zip with a typed manifest (format version, kind, origin, history mode) and, per scan:
    - its name, source file and batch place;
    - its version fingerprints, oldest first, each with the one it was made from;
    - the packed versions' readings, as stored;
@@ -145,6 +145,9 @@ Slices, in order, each verifiable on its own:
    - its assessments, as stored (window summary rows included), and its v1 results.
 
    Plus the batch (name, description, order) and the presets. Each readings version records the fingerprint it was made from (a migration; existing versions take the one numbered before them). Round-trip tests at the format level.
+
+   Done as: `domain/package.py` (the manifest and scan records, format 3) and `services/packages.py` (`backend.packages.write`, `read_package`); migration 13 adds `made_from`, existing versions backfilled from the one numbered before. Reading checks every packed readings version against its fingerprint and refuses a v1 package for now (slice 7). The review's 340-scan batch (87 million readings, two versions each) packs to 224 MB (`current`; 228 MB `full`) in 16 s and reads back, checked, in 11 s; v1 packed 4 scans to 92 MB, carrying every window's tables.
+
 2. **Share.** From the batch screen, a selection (batch or scan list) and a scan's screens:
    - Save As first, named "<batch or scan> <date>.corr";
    - Current or Full history;

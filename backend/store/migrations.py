@@ -311,6 +311,15 @@ MIGRATIONS: Tuple[Migration, ...] = (
         # readings round the pipe before and after. NULL for a version saved by editing.
         'ALTER TABLE readings_versions ADD COLUMN compression_json TEXT',
     )),
+    Migration(13, 'versions_made_from', (
+        # The fingerprint each readings version was made from (ADR 0009), so a package
+        # from another machine can tell whether its readings build on these. NULL for a
+        # scan's first version; a version saved before this was made from the one before it.
+        'ALTER TABLE readings_versions ADD COLUMN made_from TEXT',
+        'UPDATE readings_versions SET made_from = (SELECT p.fingerprint FROM readings_versions p '
+        'WHERE p.scan_id = readings_versions.scan_id AND p.number = readings_versions.number - 1) '
+        'WHERE made_from IS NULL',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

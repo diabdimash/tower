@@ -14,7 +14,7 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import BinaryIO, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pyarrow as pa
@@ -67,7 +67,7 @@ class ScanStore:
             created_at=datetime.now(timezone.utc),
         )
         path = self._path(scan.id, scan.fingerprint)
-        _write_grid(path, grid)
+        write_grid(path, grid)
         try:
             with self.db.transaction() as conn:
                 conn.execute(
@@ -107,7 +107,7 @@ class ScanStore:
                                      (scan_id, fingerprint)).fetchone()
             if known is None:
                 raise ReadingsVersionNotFound(f'{scan_id} has no saved readings {fingerprint}')
-        return _read_grid(self._path(scan_id, fingerprint or scan.fingerprint))
+        return read_grid(self._path(scan_id, fingerprint or scan.fingerprint))
 
     def save_readings(self, scan_id: str, grid: ScanGrid, replacing: str, changed: int,
                       compression: Optional[Compression] = None) -> Scan:
@@ -123,7 +123,7 @@ class ScanStore:
                              + (f', compressed to {expected[1]} round the pipe' if compression else ''))
         path = self._path(scan_id, grid.fingerprint)
         if not path.exists():   # written first: a crash leaves an unlisted file, never a listed one missing
-            _write_grid(path, grid)
+            write_grid(path, grid)
         saved_at = datetime.now(timezone.utc).isoformat()
         with self.db.transaction() as conn:
             moved = conn.execute('UPDATE scans SET fingerprint = ?, version = version + 1, n_cols = ? '
@@ -135,16 +135,20 @@ class ScanStore:
                 raise ReadingsMoved(scan_id)
             number = conn.execute('SELECT version FROM scans WHERE id = ?', (scan_id,)).fetchone()[0]
             conn.execute('INSERT INTO readings_versions (scan_id, number, fingerprint, saved_at, changed, '
-                         'compression_json) VALUES (?, ?, ?, ?, ?, ?)',
+                         'compression_json, made_from) VALUES (?, ?, ?, ?, ?, ?, ?)',
                          (scan_id, number, grid.fingerprint, saved_at, changed,
-                          compression.model_dump_json() if compression else None))
+                          compression.model_dump_json() if compression else None, replacing))
         return self.get(scan_id)
+
+    def readings_file(self, scan_id: str, fingerprint: str) -> Path:
+        """Where a readings version of the scan is kept (it may be missing for a version saved before ADR 0008)."""
+        return self._path(scan_id, fingerprint)
 
     def versions(self, scan_id: str) -> List[ReadingsVersion]:
         """Every saved version, oldest first."""
         self.get(scan_id)
         with self.db.read() as conn:
-            rows = conn.execute('SELECT number, fingerprint, saved_at, changed, compression_json '
+            rows = conn.execute('SELECT number, fingerprint, saved_at, changed, compression_json, made_from '
                                 'FROM readings_versions WHERE scan_id = ? ORDER BY number', (scan_id,)).fetchall()
         return [_version(r) for r in rows]
 
@@ -287,7 +291,7 @@ def _version(row) -> ReadingsVersion:
     return ReadingsVersion(**found, compression=Compression.model_validate_json(compression) if compression else None)
 
 
-def _write_grid(path: Path, grid: ScanGrid) -> None:
+def write_grid(path: Path, grid: ScanGrid) -> None:
     """One column of readings, row by row; shape and labels in the file's metadata."""
     table = pa.table({READING_COLUMN: pa.array(np.ascontiguousarray(grid.readings).ravel(), type=pa.float64())})
     table = table.replace_schema_metadata({
@@ -301,7 +305,8 @@ def _write_grid(path: Path, grid: ScanGrid) -> None:
     os.replace(tmp, path)   # never a half-written version under the real name
 
 
-def _read_grid(path: Path) -> ScanGrid:
+def read_grid(path: Union[Path, BinaryIO]) -> ScanGrid:
+    """A readings file as written by write_grid: a path, or the file's bytes opened (a package's)."""
     table = pq.read_table(path)
     metadata = table.schema.metadata
     column_labels = json.loads(metadata[COLUMN_LABELS_KEY].decode('utf-8'))
