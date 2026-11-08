@@ -26,4 +26,5 @@ TASKS = {
     'export_batch': 'backend.jobs.export_batch',
     'compress': 'backend.jobs.compress',
     'share': 'backend.jobs.share',
+    'open_package': 'backend.jobs.open_package',
 }

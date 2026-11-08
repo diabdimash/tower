@@ -815,6 +815,78 @@
         "title": "BatchOverview",
         "type": "object"
       },
+      "BatchPreview": {
+        "properties": {
+          "here": {
+            "title": "Here",
+            "type": "boolean"
+          },
+          "here_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Here Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "missing_here": {
+            "default": 0,
+            "title": "Missing Here",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "only_here": {
+            "default": 0,
+            "title": "Only Here",
+            "type": "integer"
+          },
+          "order_differs": {
+            "default": false,
+            "title": "Order Differs",
+            "type": "boolean"
+          },
+          "scans": {
+            "title": "Scans",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "here",
+          "scans"
+        ],
+        "title": "BatchPreview",
+        "type": "object"
+      },
+      "BatchRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BatchRef",
+        "type": "object"
+      },
       "BatchRow": {
         "properties": {
           "assessment": {
@@ -1248,6 +1320,21 @@
           "file"
         ],
         "title": "Body_import_scan",
+        "type": "object"
+      },
+      "Body_receive": {
+        "properties": {
+          "file": {
+            "description": "A .corr package",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_receive",
         "type": "object"
       },
       "BulkChange": {
@@ -2195,6 +2282,27 @@
         "title": "InputChange",
         "type": "object"
       },
+      "InputDifference": {
+        "properties": {
+          "here": {
+            "title": "Here"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "package": {
+            "title": "Package"
+          }
+        },
+        "required": [
+          "name",
+          "here",
+          "package"
+        ],
+        "title": "InputDifference",
+        "type": "object"
+      },
       "InputsChange": {
         "additionalProperties": false,
         "description": "Some inputs' new values; the others stay as they are now, including ones changed elsewhere meanwhile.",
@@ -2263,6 +2371,108 @@
           "state"
         ],
         "title": "Lowest",
+        "type": "object"
+      },
+      "Origin": {
+        "description": "Where and when a package was shared; received versions and assessments show it.",
+        "properties": {
+          "engine_version": {
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "machine": {
+            "title": "Machine",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "shared_at": {
+            "format": "date-time",
+            "title": "Shared At",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shared_at",
+          "engine_version",
+          "schema_version",
+          "machine",
+          "user"
+        ],
+        "title": "Origin",
+        "type": "object"
+      },
+      "PackagePreview": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "history": {
+            "enum": [
+              "current",
+              "full"
+            ],
+            "title": "History",
+            "type": "string"
+          },
+          "new_scans": {
+            "title": "New Scans",
+            "type": "integer"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "presets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PresetPreview"
+            },
+            "title": "Presets",
+            "type": "array"
+          },
+          "scans": {
+            "items": {
+              "$ref": "#/components/schemas/ScanPreview"
+            },
+            "title": "Scans",
+            "type": "array"
+          },
+          "scans_here": {
+            "title": "Scans Here",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "size_bytes",
+          "origin",
+          "history",
+          "scans",
+          "new_scans",
+          "scans_here"
+        ],
+        "title": "PackagePreview",
         "type": "object"
       },
       "Preset": {
@@ -2461,6 +2671,34 @@
           "name"
         ],
         "title": "PresetName",
+        "type": "object"
+      },
+      "PresetPreview": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "here",
+              "name_taken"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "title": "PresetPreview",
         "type": "object"
       },
       "PresetUse": {
@@ -2825,6 +3063,78 @@
         "title": "ReadingsVersion",
         "type": "object"
       },
+      "ReceivedPackage": {
+        "description": "A package sent to this machine: being checked, checked with its preview, or refused and why.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackagePreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "state": {
+            "enum": [
+              "working",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "state"
+        ],
+        "title": "ReceivedPackage",
+        "type": "object"
+      },
       "RemainingLifeLimits": {
         "description": "Remaining life below red_below is red; below amber_below, amber; otherwise ok.",
         "properties": {
@@ -3008,6 +3318,100 @@
           "pipe_types"
         ],
         "title": "ScanInputs",
+        "type": "object"
+      },
+      "ScanPreview": {
+        "properties": {
+          "assessments_to_add": {
+            "title": "Assessments To Add",
+            "type": "integer"
+          },
+          "here": {
+            "title": "Here",
+            "type": "boolean"
+          },
+          "here_batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InputDifference"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "inputs_here": {
+            "title": "Inputs Here",
+            "type": "boolean"
+          },
+          "inputs_in_package": {
+            "title": "Inputs In Package",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_here": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Here"
+          },
+          "readings": {
+            "anyOf": [
+              {
+                "enum": [
+                  "same",
+                  "theirs_newer",
+                  "ours_newer",
+                  "both_changed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readings"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "v1_results_to_add": {
+            "title": "V1 Results To Add",
+            "type": "integer"
+          },
+          "versions_to_add": {
+            "title": "Versions To Add",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "here",
+          "versions_to_add",
+          "assessments_to_add",
+          "v1_results_to_add",
+          "inputs_in_package",
+          "inputs_here"
+        ],
+        "title": "ScanPreview",
         "type": "object"
       },
       "ScanProgress": {
@@ -5568,6 +5972,131 @@
           }
         },
         "summary": "Share",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/received": {
+      "post": {
+        "description": "Open a package sent to this machine: it is saved, then checked in the\nbackground and compared with this machine; follow it at\n/api/packages/received/{id} for the preview. Nothing is imported.",
+        "operationId": "receive",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_receive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedPackage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Receive",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/received/{received_id}": {
+      "get": {
+        "description": "A received package: being checked, refused and why, or ready with what importing it would do here.",
+        "operationId": "get_received",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "received_id",
+            "required": true,
+            "schema": {
+              "title": "Received Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedPackage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Received",
         "tags": [
           "packages"
         ]

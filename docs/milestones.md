@@ -156,7 +156,7 @@ Slices, in order, each verifiable on its own:
 
    Done as: "Share…" in the batch screen's header (the batch), its selection bar and the scan list's (the scans chosen: as their batch, in its order, when all are in one; otherwise as chosen), the grid's header (what's typed is saved first) and the assessment screens' (that scan). The dialog says what goes and that the package records this computer's name and Windows user, offers Current (the default) or Full history, then Save As, named "<batch> <date>.corr", "<batch> (n scans) <date>.corr", "n scans <date>.corr" or "<scan> <date>.corr" (its measurement file's extension left off); cancelling writes nothing. A `share` job writes the package, the dialog saying "Scan 33 of 340" and "Packing 9%" as it goes. The 340-scan batch: 224 MB in ~20 s from the press. Fixed on the way: below 1280 px the grid's header overflowed (Export and Advanced off-screen at 1024 px even before Share); its buttons now show icons only there, and the readings count is left out.
 
-3. **Reading a package.** It is opened and checked (fingerprints, format), and a preview says:
+3. **Reading a package** (done). It is opened and checked (fingerprints, format), and a preview says:
    - what it holds;
    - which scans are new here and which are here already;
    - for those, what differs: inputs, readings (builds on this machine's, or both changed), assessments to add;
@@ -164,6 +164,9 @@ Slices, in order, each verifiable on its own:
    - which presets are new, or taken by name.
 
    Nothing is written.
+
+   Done as: `POST /api/packages/received` saves the upload (streamed) and an `open_package` job checks it and works out the preview (`services/package_import.py`), followed at `GET /api/packages/received/{id}`. Whether readings build on each other comes from each version's `made_from`. The 340-scan package (224 MB): uploaded in 0.9 s, checked and compared in ~14 s on a fresh data folder (all new) and ~21 s on the one it came from (all the same, nothing to add), progress reported throughout.
+
 4. **Import as copies.** New scans, versions, assessments (each with its origin) and a new batch, by a job. Safe to resume.
 5. **Merge.** The rules above, by a job, idempotent; received versions and assessments show their origin in the versions list and the assessment's header.
 6. **The import dialog.**

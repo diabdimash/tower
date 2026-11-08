@@ -24,6 +24,7 @@ from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
 from backend.services.compress import CompressService
 from backend.services.packages import PackageService
 from backend.services.share import SHARE_JOB, ShareService
+from backend.services.package_import import PackageImportService
 from backend.domain.package import CORR_EXTENSION
 from backend.services.export_jobs import ExportJobs
 from backend.services.readings_export import EXPORT_JOB, ReadingsExportService
@@ -111,6 +112,7 @@ class Backend:
     compress: CompressService = field(init=False)
     packages: PackageService = field(init=False)   # .corr packages (M7)
     share: ShareService = field(init=False)
+    package_import: PackageImportService = field(init=False)   # opening packages sent here
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
@@ -147,6 +149,8 @@ class Backend:
             self.db, self.scans, self.assessments.store, self.batches, self.presets, imports, ENGINE_VERSION))
         object.__setattr__(self, 'share', ShareService(self.scans, self.batch_service, self.packages, self.jobs,
                                                        self.exports))
+        object.__setattr__(self, 'package_import', PackageImportService(
+            self.scans, self.assessments.store, self.batches, self.presets, imports, self.jobs, self.data_root / 'received'))
         object.__setattr__(self, 'v1_import', V1ImportService(
             self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,
             self.flaws, self.flaw_batches, self.fatigue_presets))
