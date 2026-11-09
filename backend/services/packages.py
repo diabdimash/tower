@@ -128,6 +128,9 @@ class PackageService:
             wanted = {scan.fingerprint} | {a.scan_fingerprint for a in chosen}
         # a version saved before ADR 0008 may have no file: it is listed, but not packed
         packed = {fp for fp in wanted if self.scans.readings_file(scan.id, fp).exists()}
+        if scan.fingerprint not in packed:   # never a package without a scan's readings, as v1 wrote them
+            raise FileNotFoundError(f"{scan.name}: its current readings are missing from the data folder, "
+                                    'so it cannot be shared')
         return PackagedScan(
             scan=scan,
             versions=[PackagedVersion(**v.model_dump(), packed=v.fingerprint in packed) for v in versions],

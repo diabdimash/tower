@@ -175,3 +175,12 @@ def test_a_newer_format_and_other_files_are_refused(backend, tmp_path):
         z.writestr('readme.txt', 'hello')
     with pytest.raises(UnreadablePackage, match='no manifest'):
         read_package(tmp_path / 'empty.corr')
+
+
+def test_a_scan_whose_current_readings_are_missing_is_not_shared(backend, tmp_path):
+    """v1 left such a scan out and wrote the package anyway (M7 review); v2 refuses and writes nothing."""
+    scan = backend.scans.add('joint', synthetic_grid(rows=60, cols=45))
+    backend.scans.readings_file(scan.id, scan.fingerprint).unlink()
+    with pytest.raises(FileNotFoundError, match='joint: its current readings are missing'):
+        backend.packages.write(tmp_path / 'one.corr', [scan], None)
+    assert list(tmp_path.glob('one.corr*')) == []
