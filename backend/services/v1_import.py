@@ -176,7 +176,8 @@ class V1ImportService:
 
         batch = None
         if session['batch_id']:
-            batch = (v2_id('flaw_batch', session['batch_id']), session['batch_sort_order'] or 0)
+            # its place as v1 lists the batch: v1 left every session's sort order empty, so by when it was made
+            batch = (v2_id('flaw_batch', session['batch_id']), folder.fatigue_batch_order(session['batch_id']).index(session_id))
         self.imports.record_flaw(V1Flaw(flaw_id=flaw_id, v1_session_id=session_id,
                                         imported_at=datetime.now(timezone.utc), notes=list(dict.fromkeys(notes))),
                                  result, batch)

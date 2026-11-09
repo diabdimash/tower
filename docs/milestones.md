@@ -198,7 +198,7 @@ Slices, in order, each verifiable on its own:
 
    Done as: `docs/reviews/m7-sharing-review.md`. The 340-scan batch (87 million readings): Current 213 MB in 16 s, Full 218 MB in 17 s; Full merged into a fresh folder equal in every version (154.6 million readings), assessment and window row; Current as copies equal in every reading and newest assessment; a colleague's 3 edits, 20 compressions, 5 assessments and 2 input changes merged back as chosen (both-changed, newer-here and an unticked input kept), all 345 of its assessments arrived with their origin, and merging again changed nothing. Each of the 12 v1 packages: the same readings (4.86 million), inputs and v1 result as v1's own import for all 28 scans, BVS-024-KL recognised across three packages. v1's 340-scan package would be about 7.1 GB, 98% window tables. Every v2 job spends about 2 s starting its workers, so a small package takes about 4 s to open and import against v1's 0.1-1.3 s. Fixed: a scan whose current readings were missing would have been left out of a package silently; the share now fails, naming it.
 
-## M8 — Fatigue screens
+## M8 — Fatigue screens (done)
 
 Fatigue in React, from the flaw list to a flaw batch's workbook: make flaws by hand or from a joint list, set their inputs and choose their stress histogram, assess them through the job runner, read the answer and its charts, run and export flaw batches, and share them as `.flaw` packages. The backend for most of it exists since M3 (flaws, captured histograms, fatigue assessments, flaw batches, fatigue presets, v1's fatigue import); M8 gives it an API and screens. With M8, v2 can replace v1 for fatigue; the 3D viewer follows.
 
@@ -392,9 +392,21 @@ Slices, in order, each verifiable on its own:
     - **Fixed on the way:**
       - "the 1 scan only here go last" in the `.corr` dialog;
       - on the flaw list, the remaining life wrapping onto two lines beside a state.
-11. **Review.**
+11. **Review** (done).
     - All 19 of v1's fatigue sessions assessed in both apps: headline results, and each chart's series point by point.
     - Each of the 4 batches run in both, timed, and exported, the workbooks compared cell by cell.
     - A joint list imported by both.
     - A `.flaw` round trip between two data folders.
     - A side-by-side checklist in `docs/reviews/`.
+
+    Done as: `docs/reviews/m8-fatigue-review.md`. v1 1.0.7 ran on a scratch copy through its own services and chart classes, v2 on its import of the same data.
+    - **Engine and charts:** given the inputs v1 runs today, all 13 headline values and all 2,752,280 growth-history values are equal on all 19 sessions; every point either app draws lies on that history; the FAD boundary and histogram bars are equal.
+    - **As imported:** 6 of the 17 assessable sessions give v1's answer exactly. The other 11 were stored when "primary membrane" meant Pm0; v1 now runs them at Pm0 355.2 rather than 444 (ADR 0004). v1 answers the 2 without a source from a made-up histogram; v2 holds them as not ready.
+    - **Batches:** the workbooks equal in 357 of the 360 cells v1 writes. The 3 others are p = 0, which v1 leaves blank and v2 writes, as all 35 MATLAB-layout workbooks on this machine do. v2's runs take ~2 s longer from the press, for its worker start.
+    - **Joint list:** the same 6 rows and answers; the embedded crack with p = 0, refused by v2 and assessed at p = 0 by v1.
+    - **`.flaw` round trip:** 25 flaws and 43 assessments, Full history, equal in an empty folder; copies equal; changes on both sides merged back as chosen; merging again changed nothing.
+    - **Fixed:**
+      - the Results charts failed to draw for an answer of 172,792 points (one of v1's sessions);
+      - flaw batches imported from v1 came out in id order, not v1's;
+      - the Summary's water depth was text;
+      - the last year on the chart axes was unrounded.

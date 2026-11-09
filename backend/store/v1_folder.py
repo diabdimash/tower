@@ -75,6 +75,11 @@ class V1Folder:
         return self._rows('SELECT f.* FROM fatigue_sessions f LEFT JOIN fatigue_batch_sessions b ON b.id = f.batch_id '
                           'ORDER BY b.id IS NULL, b.created_at, b.id, f.batch_sort_order, f.created_at, f.id')
 
+    def fatigue_batch_order(self, batch_id: str) -> List[str]:
+        """A fatigue batch's sessions as v1 lists them (FatigueService.list_sessions): by sort order, then when made."""
+        return [r['id'] for r in self._rows('SELECT id FROM fatigue_sessions WHERE batch_id = ? '
+                                            'ORDER BY batch_sort_order, created_at', batch_id)]
+
     def fatigue_batches(self) -> List[Dict[str, Any]]:
         return self._rows('SELECT id, name, description, created_at FROM fatigue_batch_sessions '
                           'ORDER BY created_at, id')

@@ -93,7 +93,7 @@ export default function FatigueCharts({ growth, bins, wallMm, finalLr, finalKr, 
       { left: 44, right: 16, top: 20, height: 96 },
       { left: 44, right: 16, top: 158, height: 96 },
     ],
-    xAxis: [0, 1].map((i) => axis(t, i === 1 ? "Years" : "", { type: "value", gridIndex: i, min: 0, max: years || undefined, axisLabel: { show: i === 1, color: t.muted, fontSize: 11 }, splitLine: { show: false } })),
+    xAxis: [0, 1].map((i) => axis(t, i === 1 ? "Years" : "", { type: "value", gridIndex: i, min: 0, max: years || undefined, axisLabel: { show: i === 1, color: t.muted, fontSize: 11, formatter: (v: number) => n1.format(v) }, splitLine: { show: false } })),
     yAxis: [0, 1].map((i) => axis(t, "", { type: "value", gridIndex: i, scale: true, splitNumber: 3 })),
     axisPointer: { link: [{ xAxisIndex: "all" }], lineStyle: { color: t.muted } },
     tooltip: tooltip(t, {
@@ -135,7 +135,7 @@ export default function FatigueCharts({ growth, bins, wallMm, finalLr, finalKr, 
 
   const deltaK = (t: T): echarts.EChartsCoreOption => ({
     grid: { left: 52, right: 16, top: 16, bottom: 40 },
-    xAxis: axis(t, "Years", { type: "value", min: 0, max: years || undefined, splitLine: { show: false } }),
+    xAxis: axis(t, "Years", { type: "value", min: 0, max: years || undefined, axisLabel: { color: t.muted, fontSize: 11, formatter: (v: number) => n1.format(v) }, splitLine: { show: false } }),
     yAxis: axis(t, "ΔK (MPa√mm)", { type: "value", scale: true, nameGap: 40 }),
     tooltip: tooltip(t, {
       trigger: "axis",

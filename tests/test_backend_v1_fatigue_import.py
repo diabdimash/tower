@@ -163,3 +163,20 @@ def test_only_the_exact_old_default_pair_is_read_as_pm0():
     assert convert_fatigue_inputs({**base, 'primary_membrane_mpa': 520.0})[0].design_yield_mpa == 520.0
     kept, _, notes = convert_fatigue_inputs({**base, 'primary_membrane_mpa': 444.0}, current=False)
     assert kept.design_yield_mpa == 444.0 and not notes   # a v1 result keeps what v1 ran
+
+
+def test_a_flaw_batch_keeps_v1_s_order(backend, v1):
+    """v1 lists a batch by sort order, then when each session was made; it left every sort order empty (M8 review)."""
+    db = sqlite3.connect(v1 / 'metadata.db')
+    row = db.execute('SELECT * FROM fatigue_sessions WHERE id = ?', ('f1',)).fetchone()
+    names = [d[0] for d in db.execute('SELECT * FROM fatigue_sessions LIMIT 0').description]
+    db.execute('UPDATE fatigue_sessions SET batch_sort_order = NULL WHERE id = ?', ('f1',))
+    for sid, made in (('zz-first', '2026-01-15 21:04:38'), ('aa-last', '2026-01-22 16:00:50')):   # ids that sort the other way
+        copy = dict(zip(names, row), id=sid, name=sid, created_at=made, batch_sort_order=None, last_analysis_id=None)
+        db.execute(f"INSERT INTO fatigue_sessions ({', '.join(copy)}) VALUES ({', '.join('?' * len(copy))})",
+                   list(copy.values()))
+    db.commit()
+    db.close()
+    run_import(backend, v1)
+    [batch] = backend.flaw_batches.list()
+    assert backend.flaw_batches.flaw_ids(batch.id) == [v2_id('flaw', s) for s in ('zz-first', 'f1', 'aa-last')]

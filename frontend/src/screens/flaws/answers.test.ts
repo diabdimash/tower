@@ -66,4 +66,8 @@ test("long series are thinned evenly, keeping both ends; points that aren't numb
   assert.deepEqual(peaks([[0, 0], [0.4, 5], [0.9, 7], [1.1, 2], [1.8, 9], [2.0, 1]], 2), [[0.9, 7], [1.8, 9], [2.0, 1]]);
   assert.deepEqual(peaks([[0, 0], [0.2, 5], [0.3, 7], [0.55, 2], [0.6, 9]], 2), [[0.2, 5], [0.3, 7], [0.6, 9]]);   // stretches of 0.3 years
   assert.equal(peaks(Array.from({ length: 6001 }, (_, i) => [i / 100, i % 100] as [number, number])).length, 61);   // 60 years: one a year
+  // a long answer (v1's "Fatigue Single Analysis 2025-12-12" has 172,792 points): too many to spread into Math.max
+  const long = Array.from({ length: 200_000 }, (_, i) => [i / 2000, i % 2000] as [number, number]);
+  assert.equal(peaks(long).length, 100);   // 100 years: one a year
+  assert.equal(chartData({ years: long.map((p) => p[0]), a_mm: long.map((p) => p[1]), two_c_mm: long.map((p) => p[1]), Lr: [], Kr: [], Lr_dyn: [], Kr_dyn: [], delta_K: long.map((p) => p[1]), fad_curve_Lr: [], fad_curve_Kr: [] }).depth.length, 800);
 });

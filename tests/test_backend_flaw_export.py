@@ -116,7 +116,7 @@ def test_v1_s_summary_then_v2_s_sheets(client, backend, launched, batch):
     summary = {r[0]: r[1] for r in book['Summary'].iter_rows(values_only=True) if r[0]}
     assert summary['Batch Name'] == 'Riser A' and summary['Total Sessions'] == 3
     assert (summary['Completed'], summary['Pending'], summary['Needs Recalc']) == (1, 1, 1)
-    assert summary['Water Depth (ft)'] == '5000' and 'Brava' in summary['Histogram Path']
+    assert summary['Water Depth (ft)'] == 5000 and 'Brava' in summary['Histogram Path']
 
     flaws = list(book['Flaws'].iter_rows(min_row=2, values_only=True))
     assert [(f[0], f[1]) for f in flaws] == [('J-1', 'Up to date'), ('J-2', 'Stale'), ('J-3', 'Not ready')]

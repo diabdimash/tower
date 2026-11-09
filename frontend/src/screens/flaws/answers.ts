@@ -100,7 +100,8 @@ const MOST = 800;
  * through the bins' stress ranges within each year.
  */
 export function peaks(points: Point[], stretches = 30): Point[] {
-  const span = Math.max(0, ...points.map((p) => p[0]));
+  let span = 0;   // a loop, not Math.max(...points): a long answer has hundreds of thousands of points
+  for (const p of points) if (p[0] > span) span = p[0];
   const width = span > 0 ? Math.min(1, span / stretches) : 1;
   const best = new Map<number, Point>();
   for (const p of points) {

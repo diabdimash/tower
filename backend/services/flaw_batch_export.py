@@ -214,7 +214,8 @@ def _summary_sheet(ws, book: FlawBatchWorkbook, bold) -> None:
         (None, None),
         ('Settings', None),
         ('Histogram Path', '; '.join(sources) or 'Not set'),
-        ('Water Depth (ft)', ', '.join(f'{d:g}' for d in depths) or 'N/A'),
+        # a number, as v1 writes it, when the flaws share one depth; else each, as text
+        ('Water Depth (ft)', depths[0] if len(depths) == 1 else ', '.join(f'{d:g}' for d in depths) or 'N/A'),
         (None, None),
         ('Written by', f'Tower v2, engine {ENGINE_VERSION}'),
         ('Not ready (no inputs or histogram)', states.count('not_ready')),
