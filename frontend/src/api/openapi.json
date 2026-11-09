@@ -9617,6 +9617,69 @@
         ]
       }
     },
+    "/api/flaw-batches/{batch_id}/exports": {
+      "post": {
+        "description": "Start writing the flaw batch as an Excel workbook in the background (the\nMATLAB output sheet and v1's summary, then v2's sheets); follow it at\n/api/exports/{job_id}.",
+        "operationId": "export_flaw_batch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Export Flaw Batch",
+        "tags": [
+          "flaw batches"
+        ]
+      }
+    },
     "/api/flaw-batches/{batch_id}/flaws": {
       "get": {
         "description": "The batch's flaws in its order, each as the flaw list shows it.",

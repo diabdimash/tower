@@ -20,6 +20,7 @@ from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
 from backend.services.fatigue_runs import FatigueRunService
 from backend.services.flaw_packages import FlawPackageService
+from backend.services.flaw_batch_export import FLAW_BATCH_EXPORT_JOB, FlawBatchExportService
 from backend.services.flaw_batch_runs import FlawBatchRunService
 from backend.services.flaw_bulk_inputs import FlawBulkInputsService
 from backend.services.flaws import FlawService
@@ -130,6 +131,7 @@ class Backend:
     flaw_batch_runs: FlawBatchRunService = field(init=False)   # assessing a flaw batch's flaws (M8 slice 7)
     flaw_bulk_inputs: FlawBulkInputsService = field(init=False)   # many flaws' inputs at once, and their sources
     joint_lists: JointListService = field(init=False)   # a joint list imported as a flaw batch (M8 slice 8)
+    flaw_batch_export: FlawBatchExportService = field(init=False)   # a flaw batch as Excel (M8 slice 9)
 
     @property
     def engine_version(self) -> str:
@@ -153,7 +155,8 @@ class Backend:
         self.batch_service.failures = self.batch_runs.failures          # failed runs of either kind, for each row
         self.single_runs.assessing_in_batch = self.batch_runs.assessing_in   # a batch run still to do the scan
         object.__setattr__(self, 'exports', ExportJobs(self.jobs, self.data_root / 'exports',
-                                                       {EXPORT_JOB: '.xlsx', BATCH_EXPORT_JOB: '.xlsx', SHARE_JOB: CORR_EXTENSION}))
+                                                       {EXPORT_JOB: '.xlsx', BATCH_EXPORT_JOB: '.xlsx', SHARE_JOB: CORR_EXTENSION,
+                                                        FLAW_BATCH_EXPORT_JOB: '.xlsx'}))
         object.__setattr__(self, 'readings_export', ReadingsExportService(self.scans, self.jobs, self.exports))
         object.__setattr__(self, 'compress', CompressService(self.scans, self.jobs))
         object.__setattr__(self, 'batch_export', BatchExportService(
@@ -183,6 +186,8 @@ class Backend:
         object.__setattr__(self, 'flaw_bulk_inputs', FlawBulkInputsService(self.flaws, self.fatigue_presets, self.fatigue))
         object.__setattr__(self, 'joint_lists', JointListService(self.flaws, self.flaw_batches, self.fatigue_presets,
                                                                  self.fatigue))
+        object.__setattr__(self, 'flaw_batch_export', FlawBatchExportService(
+            self.flaws, self.flaw_batches, self.fatigue, self.flaw_service, self.jobs, self.exports))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:

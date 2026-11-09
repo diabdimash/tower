@@ -11,12 +11,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
 import {
-  ApiFailure, checkFlawSources, fetchFlawBatch, fetchFlawBatchRows, removeFlaws, takeSourceHistograms,
+  ApiFailure, checkFlawSources, fetchFlawBatch, fetchFlawBatchRows, removeFlaws, startFlawBatchExport, takeSourceHistograms,
   type FlawBatch, type FlawRow, type FlawSourceCheck,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { BatchExport } from "../batches/BatchExport";
+import { flawExportName } from "../batches/exportName";
 import { NewFlaw } from "../flaws/NewFlaw";
 import { failureLabel, histogramText, STATE_LABEL, stateWhy, weldText } from "../flaws/listState";
 import { AddFlaws, DeleteFlawBatch, FlawBatchForm } from "./FlawBatchDialogs";
@@ -149,6 +151,15 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
             {runs.going ? <Loader2 className="animate-spin" /> : <Play />}
             {runs.going ? "Assessing…" : plan.count ? `Assess ${plan.count}` : "Assess"}
           </Button>
+          {batch && (
+            <BatchExport
+              batch={batch}
+              disabled={!rows || all.length === 0}
+              start={startFlawBatchExport}
+              nameFor={flawExportName}
+              title="Export to Excel: the MATLAB output sheet and v1's summary, then each flaw's state, inputs and histogram"
+            />
+          )}
           <Button variant="outline" disabled={!batch} onClick={() => setDialog("add")} title="Add flaws from the flaw list">
             <ListPlus />
             Add flaws…

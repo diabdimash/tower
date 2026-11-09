@@ -1,10 +1,11 @@
-// "Export": the batch as v1's Excel workbook. Save As comes first (where the
-// window has it), then the workbook is written by a job in the background,
-// saying how far it has got, and saved where asked. The screen stays usable.
+// "Export": the batch as v1's Excel workbook (or a flaw batch's, given its
+// own start and name). Save As comes first (where the window has it), then the
+// workbook is written by a job in the background, saying how far it has got,
+// and saved where asked. The screen stays usable.
 import { Download, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ApiFailure, exportFileUrl, fetchExport, startBatchExport, type Batch } from "@/api/client";
+import { ApiFailure, exportFileUrl, fetchExport, startBatchExport, type ExportStatus } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { chooseSaveTarget, saveTo, XLSX } from "@/lib/saveFile";
 
@@ -19,7 +20,15 @@ type State =
 const POLL_MS = 400;
 const SAID_FOR_MS = 8000;
 
-export function BatchExport({ batch, disabled }: { batch: Batch; disabled?: boolean }) {
+type Props = {
+  batch: { id: string; name: string };
+  disabled?: boolean;
+  start?: (batchId: string) => Promise<ExportStatus>;   // a corrosion batch's, unless given
+  nameFor?: (batchName: string, when: Date) => string;
+  title?: string;
+};
+
+export function BatchExport({ batch, disabled, start = startBatchExport, nameFor = batchExportName, title }: Props) {
   const [state, setState] = useState<State>({ state: "idle" });
 
   useEffect(() => {   // "Saved …" is said for a while, then goes
@@ -29,11 +38,11 @@ export function BatchExport({ batch, disabled }: { batch: Batch; disabled?: bool
   }, [state]);
 
   async function go() {
-    const target = await chooseSaveTarget(batchExportName(batch.name, new Date()), XLSX);
+    const target = await chooseSaveTarget(nameFor(batch.name, new Date()), XLSX);
     if (!target) return;   // Save As cancelled
     setState({ state: "working" });
     try {
-      let status = await startBatchExport(batch.id);
+      let status = await start(batch.id);
       while (status.state === "working") {
         setState({ state: "working", progress: status.progress, stage: status.stage });
         await new Promise((r) => setTimeout(r, POLL_MS));
@@ -68,7 +77,7 @@ export function BatchExport({ batch, disabled }: { batch: Batch; disabled?: bool
         variant="outline"
         onClick={() => void go()}
         disabled={disabled || working}
-        title={working ? (state.stage ?? "Writing the workbook") : "Export the batch to Excel: v1's sheets, each scan's answer and its state"}
+        title={working ? (state.stage ?? "Writing the workbook") : (title ?? "Export the batch to Excel: v1's sheets, each scan's answer and its state")}
       >
         {working ? <Loader2 className="animate-spin" /> : <Download />}
         <span className="tabular-nums">{working ? exportingText(state.progress) : "Export"}</span>

@@ -709,3 +709,8 @@ export function importJointList(ask: JointListAsk, batchName: string) {
     }),
   );
 }
+
+/** Start writing the flaw batch's workbook in the background; follow it with fetchExport. */
+export function startFlawBatchExport(batchId: string) {
+  return data(api.POST("/api/flaw-batches/{batch_id}/exports", { params: { path: { batch_id: batchId } } }));
+}

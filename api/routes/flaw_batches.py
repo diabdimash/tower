@@ -5,9 +5,11 @@ from typing import List
 
 from fastapi import APIRouter, Depends, status
 
-from api.deps import get_backend
+from api.background import JobLauncher
+from api.deps import get_backend, get_job_launcher
 from backend.domain.flaw_batch import FlawBatch
 from backend.domain.flaw_view import FlawBatchDeletion, FlawBatchDraft, FlawIds, FlawRow
+from backend.services.export_jobs import ExportStatus
 from backend.wiring import Backend
 
 router = APIRouter(prefix='/flaw-batches', tags=['flaw batches'])
@@ -56,6 +58,19 @@ def remove_flaws(batch_id: str, flaws: FlawIds, backend: Backend = Depends(get_b
 def reorder_flaws(batch_id: str, flaws: FlawIds, backend: Backend = Depends(get_backend)) -> List[FlawRow]:
     """Every flaw in the batch, once, in its new order (422 otherwise)."""
     return backend.flaw_service.reorder(batch_id, flaws.flaw_ids)
+
+
+@router.post('/{batch_id}/exports', response_model=ExportStatus, status_code=status.HTTP_202_ACCEPTED)
+def export_flaw_batch(batch_id: str, backend: Backend = Depends(get_backend),
+                      launch: JobLauncher = Depends(get_job_launcher)) -> ExportStatus:
+    """
+    Start writing the flaw batch as an Excel workbook in the background (the
+    MATLAB output sheet and v1's summary, then v2's sheets); follow it at
+    /api/exports/{job_id}.
+    """
+    started = backend.flaw_batch_export.start(batch_id)
+    launch(started.job_id)
+    return started
 
 
 @router.get('/{batch_id}/deletion', response_model=FlawBatchDeletion)

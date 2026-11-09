@@ -350,7 +350,19 @@ Slices, in order, each verifiable on its own:
      Joint ids used twice are noted, not refused. A depth the source doesn't offer is refused, naming those it does.
    - **Import** makes the flaw batch of the readable rows in the file's order. Each flaw takes its crack from its row and every other input from the preset (linked), or v2's defaults. Each zone's histogram is read once before anything is made.
    - **Against v1:** on the 35 MATLAB-layout workbooks on this machine (client files, read in place and kept out of the repo), v2 and v1 read 2,232 rows identically, in order. The only difference: 3 embedded cracks with p = 0, which v1 took and v2 refuses. `tests/test_backend_joint_list.py` holds the same comparison on made-up workbooks.
-9. **Export.** v1's Output and Summary sheets, then v2's, by a job, Save As first.
+9. **Export** (done). v1's Output and Summary sheets, then v2's, by a job, Save As first.
+
+   Done as: Export on the flaw batch screen (corrosion's export button, now given its start and name), over `services/flaw_batch_export.py`, the `export_flaw_batch` job and `POST /api/flaw-batches/{id}/exports`, followed and fetched at `/api/exports` as corrosion's are.
+   - **Output** is the MATLAB original's output sheet column for column: rows 2 to 5 the headings, a flaw a row from row 6, A to G its joint list row, then H aend, I 2cend, J Nc, K Life to Frac, L Nc/Ntot (Nc over the histogram's cycles a year).
+     - Its headings equal those of 33 of the 35 MATLAB-layout workbooks on this machine; the other two were edited by hand.
+     - v1's own variant put the failure mode in L and rounded the values. v2 keeps MATLAB's L and writes unrounded values (to the 16 figures a workbook holds), with the failure mode and the answer's state after them in M and N.
+     - A row's A to G and its answer come from the same assessment, so a stale answer is written with the inputs it was made with, and N says it is stale. A flaw never assessed has H to L empty.
+   - **Summary** is v1's, with v2's counts of each state and the engine.
+   - **v2's sheets:**
+     - Flaws: each flaw's state, why, its newest answer and v1's;
+     - Inputs: each flaw's inputs now, with units;
+     - Histograms: the histogram each answer was made with, and whether the flaw still has it;
+     - Histogram bins: each histogram's stress ranges and cycles, once each.
 10. **`.flaw` share and open.** Share from the flaw list, a flaw batch and a flaw's screen; open through Import files, drop and the desktop command line; merge or copies by M7's rules, with the histogram in the place readings take for scans.
 11. **Review.**
     - All 19 of v1's fatigue sessions assessed in both apps: headline results, and each chart's series point by point.
