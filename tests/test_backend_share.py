@@ -5,7 +5,7 @@ Share (M7 slice 2): a batch, a selection of scans or one scan written as a
 Scans that are all in one batch travel with it, in its order.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote
 
 import pytest
@@ -18,7 +18,12 @@ from backend.services.packages import read_package
 from backend.wiring import build_backend
 from test_backend_assessments import synthetic_grid
 
-TODAY = datetime.now().strftime('%Y-%m-%d')
+
+
+def named(pattern: str) -> set:
+    """A package's name as made today, or yesterday when the test ran across midnight."""
+    now = datetime.now()
+    return {pattern.format(day.strftime('%Y-%m-%d')) for day in (now, now - timedelta(days=1))}
 
 
 @pytest.fixture
@@ -49,7 +54,7 @@ def shared(backend, order):
 def test_a_batch_is_shared_with_its_order(backend):
     batch, a, b, _ = scans_in_a_batch(backend)
     package, name = shared(backend, ShareOrder(batch_id=batch.id, history='full'))
-    assert name == f'Riser A {TODAY}.corr'
+    assert name in named('Riser A {}.corr')
     assert package.manifest.batch.name == 'Riser A' and package.manifest.scan_ids == [b.id, a.id]
     assert package.manifest.history == 'full'
 
@@ -57,7 +62,7 @@ def test_a_batch_is_shared_with_its_order(backend):
 def test_scans_all_in_one_batch_travel_with_it_in_its_order(backend):
     batch, a, b, _ = scans_in_a_batch(backend)
     package, name = shared(backend, ShareOrder(scan_ids=[a.id, b.id]))
-    assert name == f'Riser A (2 scans) {TODAY}.corr'
+    assert name in named('Riser A (2 scans) {}.corr')
     assert package.manifest.batch.id == batch.id and package.manifest.batch.scan_ids == [b.id, a.id]
     assert package.manifest.scan_ids == [b.id, a.id] and package.manifest.history == 'current'
 
@@ -65,10 +70,10 @@ def test_scans_all_in_one_batch_travel_with_it_in_its_order(backend):
 def test_other_scans_travel_as_chosen_without_a_batch(backend):
     _, a, _, loose = scans_in_a_batch(backend)
     package, name = shared(backend, ShareOrder(scan_ids=[loose.id, a.id]))
-    assert name == f'2 scans {TODAY}.corr'
+    assert name in named('2 scans {}.corr')
     assert package.manifest.batch is None and package.manifest.scan_ids == [loose.id, a.id]
     package, name = shared(backend, ShareOrder(scan_ids=[a.id]))
-    assert name == f'AMS-026-BR {TODAY}.corr'   # the measurement file's extension left off
+    assert name in named('AMS-026-BR {}.corr')   # the measurement file's extension left off
 
 
 def test_package_names():
@@ -102,12 +107,13 @@ def test_share_over_http(backend):
     job_id = started.json()['job_id']
     assert client.get(f'/api/exports/{job_id}').json()['state'] == 'working'
     backend.jobs.run(job_id)
-    assert client.get(f'/api/exports/{job_id}').json() == {
-        'job_id': job_id, 'state': 'ready', 'filename': f'Riser A {TODAY}.corr', 'error': None, 'progress': None,
-        'stage': None}
+    status = client.get(f'/api/exports/{job_id}').json()
+    assert status.pop('filename') in named('Riser A {}.corr')
+    assert status == {'job_id': job_id, 'state': 'ready', 'error': None, 'progress': None, 'stage': None}
+    filename = client.get(f'/api/exports/{job_id}').json()['filename']
     file = client.get(f'/api/exports/{job_id}/file')
     assert file.status_code == 200 and file.headers['content-type'] == 'application/zip'
-    assert quote(f'Riser A {TODAY}.corr') in file.headers['content-disposition'] and file.content[:2] == b'PK'
+    assert quote(filename) in file.headers['content-disposition'] and file.content[:2] == b'PK'
     assert client.post('/api/packages', json={'scan_ids': ['nope']}).status_code == 404
     assert client.post('/api/packages', json={}).status_code == 422
     assert client.post('/api/packages', json={'scan_ids': [a.id], 'history': 'some'}).status_code == 422
