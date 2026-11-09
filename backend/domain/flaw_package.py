@@ -55,7 +55,7 @@ class PackagedFlaw(BaseModel):
 
     flaw: Flaw                     # as it is on the sending machine, its current histogram's record included
     inputs: Optional[FlawInputs] = None
-    preset_id: Optional[str] = None   # once a flaw records the preset it was filled from (the fatigue screens)
+    preset_id: Optional[str] = None   # the fatigue preset its inputs were last filled from
     assessments: List[FatigueAssessment] = []   # oldest first; current: the newest only
     v1_results: List[V1FatigueResult] = []
 

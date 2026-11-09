@@ -26,7 +26,8 @@ from backend.domain.v1_import import (V1_FATIGUE_RENAMES, ImportPlan, V1FatigueR
                                       known_inputs, v2_id)
 from backend.services.fatigue import FatigueService
 from backend.store.batches import BatchStore
-from backend.store.fatigue_presets import FatiguePresetStore
+from backend.store.fatigue_presets import FatiguePresetNotFound, FatiguePresetStore
+from backend.store.histogram_sources import HistogramSourceStore, HistogramSourceTaken
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawStore
 from backend.store.histogram_source import HistogramUnavailable, read_histogram
@@ -46,7 +47,7 @@ _V1_FATIGUE_NOT_RESULTS = frozenset({'id', 'session_id', 'inputs_json', 'inputs_
 class V1ImportService:
     def __init__(self, data_root: Path, scans: ScanStore, batches: BatchStore, presets: PresetStore,
                  imports: V1ImportStore, jobs, flaws: FlawStore, flaw_batches: FlawBatchStore,
-                 fatigue_presets: FatiguePresetStore):
+                 fatigue_presets: FatiguePresetStore, histogram_sources: HistogramSourceStore):
         self.data_root = Path(data_root)
         self.scans = scans
         self.batches = batches
@@ -56,6 +57,7 @@ class V1ImportService:
         self.flaws = flaws
         self.flaw_batches = flaw_batches
         self.fatigue_presets = fatigue_presets
+        self.histogram_sources = histogram_sources
 
     def _folder(self, v1_root: Path) -> V1Folder:
         folder = V1Folder(v1_root)
@@ -146,7 +148,8 @@ class V1ImportService:
 
         self.flaws.add(session['name'], flaw_id=flaw_id, created_at=session['created_at'])
         if inputs is not None:
-            self.flaws.set_inputs(flaw_id, inputs)
+            preset_id = self._fatigue_preset_link(folder, session.get('applied_preset_id'), notes)
+            self.flaws.change_inputs(flaw_id, lambda _current, _old: (inputs, preset_id))
         # v1's snapshots from before the zone was recorded never match a session,
         # so v1 itself would read the histogram from the source again; so does this.
         if choice.source is None:
@@ -154,8 +157,8 @@ class V1ImportService:
         else:
             try:
                 data = read_histogram(Path(choice.source), choice.water_depth_ft, choice.zone)
-                self.flaws.set_histogram(
-                    flaw_id, FatigueService.capture(data, choice.source, choice.water_depth_ft, choice.zone), data)
+                self.flaws.set_histogram(flaw_id, FatigueService.capture(
+                    data, choice.source, choice.water_depth_ft, choice.zone, self._source_name(choice.source)), data)
             except HistogramUnavailable as e:
                 notes.append(f'no stress histogram: {e}')
 
@@ -178,6 +181,33 @@ class V1ImportService:
                                         imported_at=datetime.now(timezone.utc), notes=list(dict.fromkeys(notes))),
                                  result, batch)
         return flaw_id
+
+    def _fatigue_preset_link(self, folder: V1Folder, v1_preset_id: Optional[str], notes: List[str]) -> Optional[str]:
+        """The imported fatigue preset v1 says the session's inputs were filled from, when it came across."""
+        if not v1_preset_id:
+            return None
+        preset_id = v2_id('fatigue_preset', v1_preset_id)
+        try:
+            self.fatigue_presets.get(preset_id)
+            return preset_id
+        except FatiguePresetNotFound:
+            names = {r['id']: r['name'] for r in folder.fatigue_presets()}
+            notes.append(f'v1 says its inputs were filled from fatigue preset "{names.get(v1_preset_id, v1_preset_id)}", '
+                         "which isn't here")
+            return None
+
+    def _source_name(self, folder: str) -> str:
+        """The name the histogram folder is a source under here, added under its own name if it isn't one yet."""
+        for _ in range(3):   # flaws are imported side by side: another may add it first
+            found = self.histogram_sources.for_folder(folder)
+            if found is not None:
+                return found.name
+            try:
+                return self.histogram_sources.add(self.histogram_sources.free_name(Path(folder).name or folder),
+                                                  folder).name
+            except HistogramSourceTaken:
+                continue
+        raise HistogramSourceTaken(f'{folder} could not be added as a histogram source')
 
     # ------------------------------------------------------------ one scan
     def import_scan(self, v1_root: Path, dataset_id: str) -> str:

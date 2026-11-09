@@ -13,8 +13,9 @@ except that a missing or unreadable file is an error: v1 went on with the
 other file alone.
 """
 
+import re
 from pathlib import Path
-from typing import Tuple
+from typing import Dict, List, Tuple
 
 import numpy as np
 
@@ -37,6 +38,27 @@ def histogram_files(source: Path, water_depth_ft: float, zone: str) -> Tuple[Pat
     n = ZONE_NUMBERS[zone]
     folder = Path(source) / f'D{depth // 1000}' / f'Zone-{n}'
     return folder / 'VIV' / f'VIV-Zone-{n}-Hist-{depth}ft.csv', folder / 'WM' / f'Zone{n}-Hist-{depth}ft.csv'
+
+
+def source_contents(source: Path) -> Dict[float, List[str]]:
+    """
+    The water depths (ft) a source offers, each with the zones that have both
+    their VIV and wave-motion files there, by the layout above.
+    """
+    source = Path(source)
+    if not source.is_dir():
+        raise HistogramUnavailable(f'{source} is not a folder that can be read here')
+    zones = {n: z for z, n in ZONE_NUMBERS.items()}
+    found: Dict[float, List[str]] = {}
+    for viv in source.glob('D*/Zone-*/VIV/VIV-Zone-*-Hist-*ft.csv'):
+        m = re.fullmatch(r'VIV-Zone-(\d)-Hist-(\d+)ft\.csv', viv.name)
+        if m is None or int(m.group(1)) not in zones:
+            continue
+        depth, zone = float(m.group(2)), zones[int(m.group(1))]
+        viv_path, wm_path = histogram_files(source, depth, zone)
+        if viv_path == viv and wm_path.is_file():   # in its own depth and zone folder, with its pair
+            found.setdefault(depth, []).append(zone)
+    return {d: sorted(z) for d, z in sorted(found.items())}
 
 
 def read_histogram(source: Path, water_depth_ft: float, zone: str) -> HistogramData:

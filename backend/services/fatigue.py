@@ -15,14 +15,16 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from backend.domain.fatigue_assessment import FatigueAssessment, FlawInputs
-from backend.domain.flaw import HistogramData, StressHistogram
+from backend.domain.fatigue_preset import FatiguePreset
+from backend.domain.flaw import HistogramData, SourceCheck, StressHistogram
 from backend.store.assessments import plain
 from backend.store.fatigue_assessments import FatigueAssessmentStore
 from backend.store.flaws import FlawStore
-from backend.store.histogram_source import read_histogram
+from backend.store.histogram_source import HistogramUnavailable, read_histogram, source_contents
+from backend.store.histogram_sources import HistogramSourceStore
 from engine import ENGINE_VERSION
 from engine.fatigue.assessment import assess as engine_assess
 
@@ -43,29 +45,93 @@ class HistoryUnavailable(Exception):
 
 
 class FatigueService:
-    def __init__(self, flaws: FlawStore, store: FatigueAssessmentStore):
+    def __init__(self, flaws: FlawStore, store: FatigueAssessmentStore, sources: HistogramSourceStore):
         self.flaws = flaws
         self.store = store
+        self.sources = sources
 
     # ------------------------------------------------------------ histogram
     @staticmethod
-    def capture(data: HistogramData, source: str, water_depth_ft: float, zone: str) -> StressHistogram:
+    def capture(data: HistogramData, source: str, water_depth_ft: float, zone: str,
+                source_name: Optional[str] = None) -> StressHistogram:
         """The record of a histogram read from a source for a depth and zone."""
-        return StressHistogram(fingerprint=data.fingerprint, source=str(source), water_depth_ft=water_depth_ft,
-                               zone=zone, captured_at=datetime.now(timezone.utc), bins=len(data.stress_ranges_mpa),
-                               cycles_per_year=data.cycles_per_year)
+        return StressHistogram(fingerprint=data.fingerprint, source=str(source), source_name=source_name,
+                               water_depth_ft=water_depth_ft, zone=zone, captured_at=datetime.now(timezone.utc),
+                               bins=len(data.stress_ranges_mpa), cycles_per_year=data.cycles_per_year)
 
-    def choose_histogram(self, flaw_id: str, source: Path, water_depth_ft: float, zone: str) -> StressHistogram:
+    def choose_histogram(self, flaw_id: str, source: Path, water_depth_ft: float, zone: str,
+                         source_name: Optional[str] = None) -> StressHistogram:
         """
         Read the stress histogram for this depth and zone from the source and
         assess the flaw against it from now on. Raises HistogramUnavailable;
-        there is no fallback histogram.
+        there is no fallback histogram. A folder added here as a source is
+        recorded under its name unless one is given.
         """
         self.flaws.get(flaw_id)   # FlawNotFound before reading anything
         data = read_histogram(Path(source), water_depth_ft, zone)
-        histogram = self.capture(data, str(source), water_depth_ft, zone)
+        if source_name is None:
+            named = self.sources.for_folder(source)
+            source_name = named.name if named else None
+        histogram = self.capture(data, str(source), water_depth_ft, zone, source_name)
         self.flaws.set_histogram(flaw_id, histogram, data)
         return histogram
+
+    def choose_from(self, flaw_id: str, source_id: str, water_depth_ft: float, zone: str) -> StressHistogram:
+        """choose_histogram from a source added here, by its id."""
+        source = self.sources.get(source_id)
+        return self.choose_histogram(flaw_id, Path(source.folder), water_depth_ft, zone, source.name)
+
+    def source_contents(self, source_id: str) -> Dict[float, List[str]]:
+        """The depths a source added here offers, each with its zones. Raises HistogramUnavailable."""
+        return source_contents(Path(self.sources.get(source_id).folder))
+
+    def check_source(self, flaw_id: str) -> SourceCheck:
+        """
+        Whether the flaw's histogram source still gives the bins the flaw holds,
+        read again now. Nothing changes: taking the source's bins is
+        use_source_histogram.
+        """
+        held = self.flaws.get(flaw_id).histogram
+        if held is None:
+            return SourceCheck(state='no_histogram')
+        try:
+            data = read_histogram(Path(held.source), held.water_depth_ft, held.zone)
+        except HistogramUnavailable as e:
+            return SourceCheck(state='unreachable', reason=str(e))
+        if data.fingerprint == held.fingerprint:
+            return SourceCheck(state='same')
+        return SourceCheck(state='differs', source_histogram=self.capture(
+            data, held.source, held.water_depth_ft, held.zone, held.source_name))
+
+    def use_source_histogram(self, flaw_id: str) -> StressHistogram:
+        """Take the bins the flaw's source gives now, for the same depth and zone."""
+        held = self.flaws.get(flaw_id).histogram
+        if held is None:
+            raise NoHistogram(flaw_id)
+        return self.choose_histogram(flaw_id, Path(held.source), held.water_depth_ft, held.zone, held.source_name)
+
+    # ------------------------------------------------------------ presets
+    def apply_preset(self, flaw_id: str, preset: FatiguePreset) -> Tuple[FlawInputs, Optional[str]]:
+        """
+        Fill the flaw's inputs from the preset (over v2's defaults when it has
+        none) and link it. A preset with a water depth then chooses the
+        histogram at that depth from the flaw's source and zone. When it can't
+        (no histogram yet, or the source hasn't that depth) the inputs are
+        applied all the same and a note says why the histogram wasn't.
+        """
+        inputs, _ = self.flaws.change_inputs(
+            flaw_id, lambda current, _old: (preset.apply(current or FlawInputs()), preset.id))
+        held = self.flaws.get(flaw_id).histogram
+        depth = preset.water_depth_ft
+        if depth is None or (held is not None and held.water_depth_ft == depth):
+            return inputs, None
+        if held is None:
+            return inputs, f'"{preset.name}" is for {depth:g} ft: choose the histogram, as this flaw has none yet'
+        try:
+            self.choose_histogram(flaw_id, Path(held.source), depth, held.zone, held.source_name)
+        except HistogramUnavailable as e:
+            return inputs, f'"{preset.name}" is for {depth:g} ft, but its histogram could not be read: {e}'
+        return inputs, None
 
     # ------------------------------------------------------------ assess
     def assess(self, flaw_id: str, progress: Optional[Callable[[float, str], None]] = None,

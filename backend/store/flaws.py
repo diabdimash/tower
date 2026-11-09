@@ -10,7 +10,7 @@ import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -63,6 +63,36 @@ class FlawStore:
             if conn.execute('UPDATE flaws SET inputs_json = ? WHERE id = ?',
                             (inputs.model_dump_json(), flaw_id)).rowcount == 0:
                 raise FlawNotFound(flaw_id)
+
+    def change_inputs(self, flaw_id: str, change: Callable[[Optional[FlawInputs], Optional[str]],
+                                                         Tuple[FlawInputs, Optional[str]]]
+                      ) -> Tuple[FlawInputs, Optional[str]]:
+        """
+        Read the flaw's inputs and preset id, and store what change makes of
+        them, under one write lock (as ScanStore.change_inputs).
+        """
+        with self.db.transaction() as conn:
+            row = conn.execute('SELECT inputs_json, inputs_preset_id FROM flaws WHERE id = ?', (flaw_id,)).fetchone()
+            if row is None:
+                raise FlawNotFound(flaw_id)
+            current = FlawInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
+            inputs, preset_id = change(current, row['inputs_preset_id'])
+            conn.execute('UPDATE flaws SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
+                         (inputs.model_dump_json(), preset_id, flaw_id))
+        return inputs, preset_id
+
+    def inputs_preset_id(self, flaw_id: str) -> Optional[str]:
+        """The fatigue preset the flaw's inputs were last filled from, if any."""
+        with self.db.read() as conn:
+            row = conn.execute('SELECT inputs_preset_id FROM flaws WHERE id = ?', (flaw_id,)).fetchone()
+        if row is None:
+            raise FlawNotFound(flaw_id)
+        return row['inputs_preset_id']
+
+    def all_inputs_preset_ids(self) -> Dict[str, Optional[str]]:
+        """Flaw id -> the fatigue preset its inputs were last filled from, for every flaw."""
+        with self.db.read() as conn:
+            return {r['id']: r['inputs_preset_id'] for r in conn.execute('SELECT id, inputs_preset_id FROM flaws')}
 
     def inputs(self, flaw_id: str) -> Optional[FlawInputs]:
         """The flaw's current inputs; None until set."""

@@ -192,18 +192,17 @@ def test_damaged_records_are_refused(backend, tmp_path):
         read_flaw_package(path)
 
 
-def test_a_preset_travels_in_the_manifest(backend, tmp_path):
-    """Flaws don't record their preset yet (the fatigue screens); the format carries it when they do."""
+def test_the_preset_a_flaw_was_filled_from_travels_with_it(backend, tmp_path):
     batch, flaws, _, _ = flaws_to_share(backend)
-    j2 = flaws[0]
-    preset = FatiguePreset(id='fp1', name='Brava 21in', inputs={'outer_diameter_mm': 533.4}, water_depth_ft=5000,
-                           created_at=WHEN)
-    path = backend.flaw_packages.write(tmp_path / 'brava.flaw', flaws, batch.id)
-    rewrite(path, 'manifest.json', lambda raw: json.dumps(
-        {**json.loads(raw), 'presets': [json.loads(preset.model_dump_json())]}).encode())
-    rewrite(path, f'flaws/{j2.id}/flaw.json', lambda raw: json.dumps({**json.loads(raw), 'preset_id': 'fp1'}).encode())
-    package = read_flaw_package(path)
-    assert package.manifest.presets == [preset] and package.flaws[j2.id].preset_id == 'fp1'
+    j2, j1, j3 = flaws
+    preset = backend.fatigue_presets.add(FatiguePreset(id='fp1', name='Brava 21in', inputs={'outer_diameter_mm': 533.4},
+                                                       created_at=WHEN))
+    for flaw in (j2, j3):   # two flaws filled from it, the preset listed once
+        backend.flaws.change_inputs(flaw.id, lambda current, _old: (preset.apply(current), preset.id))
+    package = read_flaw_package(backend.flaw_packages.write(tmp_path / 'brava.flaw', flaws, batch.id))
+    assert package.manifest.presets == [preset]
+    assert [package.flaws[f.id].preset_id for f in flaws] == ['fp1', None, 'fp1']
+    assert package.flaws[j2.id].inputs.outer_diameter_mm == 533.4
 
 
 def test_each_kind_refuses_the_other_and_a_newer_format(backend, tmp_path):

@@ -27,11 +27,31 @@ class StressHistogram(BaseModel):
 
     fingerprint: str        # of the stress ranges and cycle counts; see HistogramData.fingerprint
     source: str             # the histogram folder it was read from
+    source_name: Optional[str] = None   # the name that folder was added under on the machine that chose it
     water_depth_ft: float
     zone: ZoneName
     captured_at: datetime
     bins: int
     cycles_per_year: float
+
+
+class HistogramSource(BaseModel):
+    """A histogram source folder added on this machine under a name (CONTEXT.md)."""
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    name: str
+    folder: str
+    added_at: datetime
+
+
+class SourceCheck(BaseModel):
+    """Whether a flaw's histogram source still gives the bins the flaw holds."""
+    model_config = ConfigDict(frozen=True)
+
+    state: Literal['same', 'differs', 'unreachable', 'no_histogram']
+    reason: Optional[str] = None             # unreachable: why the source couldn't be read
+    source_histogram: Optional[StressHistogram] = None   # differs: what the source gives now
 
 
 class Flaw(BaseModel):

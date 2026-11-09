@@ -27,7 +27,8 @@ V1_FATIGUE_TABLES = """
         batch_id TEXT, batch_sort_order INTEGER, last_analysis_id TEXT, histogram_dataset_id TEXT,
         water_depth_ft REAL, zone TEXT, environment TEXT, cathodic_protection TEXT, primary_membrane_mpa REAL,
         primary_bending_mpa REAL, km_misalignment REAL, weld_type TEXT, crack_location TEXT, initial_a_mm REAL,
-        initial_2c_mm REAL, embedment_p_mm REAL, max_years INTEGER, n_increments INTEGER);
+        initial_2c_mm REAL, embedment_p_mm REAL, max_years INTEGER, n_increments INTEGER,
+        applied_preset_id TEXT);
     CREATE TABLE fatigue_batch_sessions (id TEXT PRIMARY KEY, name TEXT, description TEXT,
         default_config_json TEXT, created_at TIMESTAMP);
     CREATE TABLE fatigue_presets (id TEXT PRIMARY KEY, name TEXT, description TEXT, preset_type TEXT,

@@ -327,6 +327,36 @@ MIGRATIONS: Tuple[Migration, ...] = (
         'ALTER TABLE readings_versions ADD COLUMN origin_json TEXT',
         'ALTER TABLE assessments ADD COLUMN origin_json TEXT',
     )),
+    Migration(15, 'flaw_inputs_preset', (
+        # The fatigue preset a flaw's inputs were last filled from (M8), as migration 8
+        # did for scans; not part of the inputs or their fingerprint
+        'ALTER TABLE flaws ADD COLUMN inputs_preset_id TEXT REFERENCES fatigue_presets(id) ON DELETE SET NULL',
+    )),
+    Migration(16, 'one_batch_per_flaw', (
+        # A flaw is in at most one flaw batch (CONTEXT.md), as migration 10 made scans.
+        # v1 never put a session in two; should a database have one, the flaw stays
+        # in the batch it joined first
+        'DELETE FROM flaw_batch_flaws WHERE rowid NOT IN (SELECT MIN(rowid) FROM flaw_batch_flaws GROUP BY flaw_id)',
+        'DROP INDEX idx_flaw_batch_flaws_flaw',
+        'CREATE UNIQUE INDEX idx_flaw_batch_flaws_flaw ON flaw_batch_flaws (flaw_id)',
+    )),
+    Migration(17, 'histogram_sources', (
+        # Stress histogram source folders added on this machine under a name (M8);
+        # a flaw records the name and folder it was chosen from, and keeps the bins
+        """
+        CREATE TABLE histogram_sources (
+            id       TEXT PRIMARY KEY,
+            name     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            folder   TEXT NOT NULL UNIQUE,
+            added_at TEXT NOT NULL
+        )
+        """,
+    )),
+    Migration(18, 'fatigue_origin', (
+        # Where a fatigue assessment received in a .flaw came from (ADR 0009), as
+        # migration 14 did for corrosion assessments; NULL for one made here
+        'ALTER TABLE fatigue_assessments ADD COLUMN origin_json TEXT',
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

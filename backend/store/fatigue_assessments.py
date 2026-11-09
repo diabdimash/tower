@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from backend.domain.fatigue_assessment import FatigueAssessment, FlawInputs
 from backend.domain.flaw import StressHistogram
+from backend.domain.origin import Origin
 from backend.store.assessments import to_json
 from backend.store.database import Database
 
@@ -22,11 +23,12 @@ class FatigueAssessmentStore:
         with self.db.transaction() as conn:
             conn.execute(
                 'INSERT INTO fatigue_assessments (id, flaw_id, created_at, engine_version, inputs_fingerprint, '
-                'histogram_fingerprint, inputs_json, histogram_json, results_json, seconds) '
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'histogram_fingerprint, inputs_json, histogram_json, results_json, seconds, origin_json) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 (assessment.id, assessment.flaw_id, assessment.created_at.isoformat(), assessment.engine_version,
                  assessment.inputs_fingerprint, assessment.histogram.fingerprint, assessment.inputs.model_dump_json(),
-                 assessment.histogram.model_dump_json(), to_json(assessment.results), assessment.seconds))
+                 assessment.histogram.model_dump_json(), to_json(assessment.results), assessment.seconds,
+                 assessment.origin.model_dump_json() if assessment.origin else None))
 
     def get(self, assessment_id: str) -> FatigueAssessment:
         with self.db.read() as conn:
@@ -59,4 +61,5 @@ def _assessment(row) -> FatigueAssessment:
         id=row['id'], flaw_id=row['flaw_id'], created_at=row['created_at'], engine_version=row['engine_version'],
         inputs_fingerprint=row['inputs_fingerprint'], inputs=FlawInputs.model_validate_json(row['inputs_json']),
         histogram=StressHistogram.model_validate_json(row['histogram_json']),
-        results=json.loads(row['results_json']), seconds=row['seconds'])
+        results=json.loads(row['results_json']), seconds=row['seconds'],
+        origin=Origin.model_validate_json(row['origin_json']) if row['origin_json'] else None)

@@ -47,13 +47,29 @@ class FlawBatchStore:
         return [r['flaw_id'] for r in rows]
 
     def add_flaw(self, batch_id: str, flaw_id: str, position: Optional[int] = None) -> None:
-        """Put the flaw in the batch (last, unless a position is given); already there changes nothing."""
+        """
+        Put the flaw in the batch (last, unless a position is given), taking it
+        out of any other: a flaw is in at most one flaw batch. Already there changes nothing.
+        """
         with self.db.transaction() as conn:
+            conn.execute('DELETE FROM flaw_batch_flaws WHERE flaw_id = ? AND batch_id != ?', (flaw_id, batch_id))
             if position is None:
                 position = conn.execute('SELECT COALESCE(MAX(position) + 1, 0) FROM flaw_batch_flaws '
                                         'WHERE batch_id = ?', (batch_id,)).fetchone()[0]
             conn.execute('INSERT OR IGNORE INTO flaw_batch_flaws (batch_id, flaw_id, position) VALUES (?, ?, ?)',
                          (batch_id, flaw_id, position))
+
+
+    def remove_flaw(self, flaw_id: str) -> None:
+        """Take the flaw out of its batch, if it is in one; it is then assessed on its own."""
+        with self.db.transaction() as conn:
+            conn.execute('DELETE FROM flaw_batch_flaws WHERE flaw_id = ?', (flaw_id,))
+
+    def batch_of(self, flaw_id: str) -> Optional[str]:
+        """The flaw batch the flaw is in, if any."""
+        with self.db.read() as conn:
+            row = conn.execute('SELECT batch_id FROM flaw_batch_flaws WHERE flaw_id = ?', (flaw_id,)).fetchone()
+        return row['batch_id'] if row else None
 
 
 _SELECT = """

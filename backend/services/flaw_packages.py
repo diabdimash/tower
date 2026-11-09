@@ -6,7 +6,7 @@ package layer in services/packages.py: the same header check, origin and
 history, written beside its target and renamed.
 
 A flaw is written from what is stored: its record (with its current
-histogram's), inputs, preset, its assessments (`current`: the newest; `full`:
+histogram's), inputs, the fatigue preset it was filled from, its assessments (`current`: the newest; `full`:
 every one) and v1 results, and the bins of every histogram those refer to,
 once per content. Reading one checks the header, every record, and every
 histogram's bins against their fingerprint, so a damaged package is refused
@@ -95,7 +95,7 @@ class FlawPackageService:
         return PackagedFlaw(
             flaw=flaw,
             inputs=self.flaws.inputs(flaw.id),
-            preset_id=None,   # flaws don't record the preset they were filled from yet (the fatigue screens)
+            preset_id=self.flaws.inputs_preset_id(flaw.id),
             assessments=assessments if history == 'full' else assessments[-1:],
             v1_results=self.v1_imports.fatigue_results(flaw.id),
         )

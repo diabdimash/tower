@@ -36,6 +36,7 @@ from backend.store.fatigue_assessments import FatigueAssessmentNotFound
 from backend.store.fatigue_presets import FatiguePresetNotFound
 from backend.store.flaw_batches import FlawBatchNotFound
 from backend.store.flaws import FlawNotFound
+from backend.store.histogram_sources import HistogramSourceNotFound, HistogramSourceTaken
 from backend.store.histogram_source import HistogramUnavailable
 from backend.store.measurement_files import UnreadableFile
 from backend.store.jobs import JobBusy, JobFinished, JobNotFound
@@ -47,11 +48,12 @@ logger = logging.getLogger(__name__)
 
 NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound,
-             ReadingsVersionNotFound, ExportNotFound)
+             ReadingsVersionNotFound, ExportNotFound, HistogramSourceNotFound)
 REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (PackageNotReady, NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
              NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken,
+             HistogramSourceTaken,
              ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible)
 
 

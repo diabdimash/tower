@@ -2,7 +2,7 @@
 """A Fatigue preset: named values for some of a flaw's inputs, applied over them."""
 
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -27,3 +27,8 @@ class FatiguePreset(BaseModel):
 
     def apply(self, base: FlawInputs) -> FlawInputs:
         return FlawInputs(**{**base.model_dump(), **self.inputs})
+
+    def changed_in(self, inputs: FlawInputs) -> List[str]:
+        """The preset's inputs whose value in these inputs is no longer the preset's, in the preset's order."""
+        applied = FlawInputs(**{**inputs.model_dump(), **self.inputs})   # the preset's values, validated as inputs
+        return [name for name in self.inputs if getattr(inputs, name) != getattr(applied, name)]

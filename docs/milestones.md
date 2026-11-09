@@ -248,16 +248,23 @@ Reviewed against v1's fatigue screens, whose flaws are not carried over:
 
 Slices, in order, each verifiable on its own:
 
-1. **What the screens need underneath.**
+1. **What the screens need underneath** (done).
    - Store, with migrations:
      - a flaw's preset link;
-     - at most one flaw batch per flaw (any flaw in two keeps its first, noted);
+     - at most one flaw batch per flaw (any flaw in two stays in the one it joined first);
      - named histogram sources;
      - origin on fatigue assessments.
    - The depths a source offers.
    - Checking a flaw's captured histogram against its source.
    - v1's field rules as a backend function, tested against v1's `compute_ui_state`.
    - Backend tests only.
+
+   Done as: migrations 15-18 (`flaws.inputs_preset_id`; a unique flaw per flaw batch, as migration 10 did for scans; `histogram_sources`; `fatigue_assessments.origin_json`).
+   - **Preset link:** `FlawStore.change_inputs` keeps inputs and link together. `FatigueService.apply_preset` fills a flaw over v2's defaults and links it; a preset with a water depth re-chooses the histogram at that depth from the flaw's source and zone, or says why it couldn't. `FatiguePreset.changed_in` gives the values that differ since.
+   - **One batch per flaw:** `FlawBatchStore.add_flaw` moves a flaw; `remove_flaw`, `batch_of`.
+   - **Sources:** `HistogramSourceStore` (a name and a folder, each once; renaming or removing one never changes a flaw). `source_contents` gives the depths a folder offers and their zones, counting a depth only where both its VIV and wave-motion files are. A histogram's record now carries the source's name (`StressHistogram.source_name`). `FatigueService.check_source` says same, differs (with what the source gives now), unreachable (why) or no histogram, and changes nothing; `use_source_histogram` takes the source's bins.
+   - **Field rules:** `domain/flaw_fields.py`, equal to v1's `compute_ui_state` on all 30 combinations of weld type, crack location and environment. On four of them, changing each input that doesn't apply leaves the engine's answer unchanged.
+   - **The v1 import** links each flaw's preset (`applied_preset_id`; 1 of v1's 19 sessions has one) and adds each histogram folder it reads as a source under the folder's own name. `.flaw` packages carry the preset link.
 2. **The fatigue API.** Routes for:
    - flaws (list, new, rename, delete), their inputs and preset;
    - histogram sources and choosing a flaw's histogram;

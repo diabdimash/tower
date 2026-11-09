@@ -42,6 +42,7 @@ from backend.store.fatigue_assessments import FatigueAssessmentStore
 from backend.store.fatigue_presets import FatiguePresetStore
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawStore
+from backend.store.histogram_sources import HistogramSourceStore
 from backend.store.data_folder import DataFolderRefused, DataFolderTooDeep, check_room  # noqa: F401 (re-exported)
 from backend.store.jobs import JobStore
 from backend.store.migrations import current_version, migrate
@@ -100,6 +101,7 @@ class Backend:
     fatigue: FatigueService
     flaw_batches: FlawBatchStore
     fatigue_presets: FatiguePresetStore
+    histogram_sources: HistogramSourceStore
     # Built last: job tasks are given this backend, and the import starts jobs
     jobs: JobRunner = field(init=False)
     single_runs: SingleRunService = field(init=False)
@@ -157,7 +159,7 @@ class Backend:
             self.scans, self.assessments.store, self.batches, self.presets, imports, self.jobs, self.data_root / 'received'))
         object.__setattr__(self, 'v1_import', V1ImportService(
             self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,
-            self.flaws, self.flaw_batches, self.fatigue_presets))
+            self.flaws, self.flaw_batches, self.fatigue_presets, self.histogram_sources))
         object.__setattr__(self, 'v1_comparison', V1ComparisonService(
             self.scans, self.assessments, imports, V1ComparisonStore(self.db), self.batches, self.jobs))
         object.__setattr__(self, 'v1_fatigue_comparison', V1FatigueComparisonService(self.flaws, self.fatigue, imports))
@@ -174,10 +176,12 @@ def build_backend(data_root: Optional[Path] = None) -> Backend:
     migrate(db)
     scans = ScanStore(db, root / 'scans')
     flaws = FlawStore(db, root / 'histograms')
+    sources = HistogramSourceStore(db)
     presets = PresetStore(db)
     return Backend(data_root=root, db=db, scans=scans, scan_import=ScanImportService(scans),
                    reading_view=ReadingViewService(scans, ReadingSummaryStore(db)), readings_edit=ReadingsEditService(scans),
                    assessments=AssessmentService(scans, AssessmentStore(db)),
                    batches=BatchStore(db), presets=presets, scan_inputs=ScanInputsService(scans, presets),
-                   flaws=flaws, fatigue=FatigueService(flaws, FatigueAssessmentStore(db)),
-                   flaw_batches=FlawBatchStore(db), fatigue_presets=FatiguePresetStore(db))
+                   flaws=flaws, fatigue=FatigueService(flaws, FatigueAssessmentStore(db), sources),
+                   flaw_batches=FlawBatchStore(db), fatigue_presets=FatiguePresetStore(db),
+                   histogram_sources=sources)

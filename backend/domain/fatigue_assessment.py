@@ -18,6 +18,7 @@ from typing import Any, Dict, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.domain.flaw import StressHistogram
+from backend.domain.origin import Origin
 
 Scalar = Union[float, int, str, bool, None]
 
@@ -112,6 +113,7 @@ class FatigueAssessment(BaseModel):
     histogram: StressHistogram   # the histogram it was assessed against
     results: Dict[str, Scalar]   # every single-value result: remaining life, failure mode, final crack, ...
     seconds: float
+    origin: Optional[Origin] = None   # received from another machine: where from; None when made here
 
     @property
     def remaining_life_years(self) -> Optional[float]:

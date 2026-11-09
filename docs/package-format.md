@@ -121,8 +121,8 @@ In both kinds:
 
 The format is fixed and tested (`tests/test_backend_flaw_packages.py`). Sharing and opening a `.flaw` from the screens come with the fatigue screens, and need:
 
-- **A preset link on flaws.** Applying a fatigue preset should record it on the flaw, as a scan's preset link does. Until then the writer packs `preset_id` as empty and no presets.
-- **Origin on fatigue assessments.** This needs a migration: an `origin_json` column, as migration 14 added to `assessments`.
+- **A preset link on flaws** (done in M8 slice 1, migration 15): the writer packs each flaw's `preset_id` and the presets they name.
+- **Origin on fatigue assessments** (done in M8 slice 1, migration 18): an `origin_json` column, as migration 14 added to `assessments`.
 - **Share and open jobs** like `share` / `open_package` / `import_package`, with the preview and the merge choices above.
 - **The import dialog taking `.flaw`,** through Import files, dropping on the window, and the desktop command line.
 - **The `.flaw` file association,** with v2's installer.
