@@ -84,6 +84,12 @@ class FlawBatchStore:
                 conn.execute('UPDATE flaw_batch_flaws SET position = ? WHERE batch_id = ? AND flaw_id = ?',
                              (position, batch_id, flaw_id))
 
+    def set_positions(self, batch_id: str, positions: Dict[str, int]) -> None:
+        """The places of those of these flaws already in the batch; the others take theirs as they join."""
+        with self.db.transaction() as conn:
+            conn.executemany('UPDATE flaw_batch_flaws SET position = ? WHERE batch_id = ? AND flaw_id = ?',
+                             [(n, batch_id, flaw_id) for flaw_id, n in positions.items()])
+
     def delete(self, batch_id: str) -> None:
         """The batch; its flaws stay, in no batch."""
         with self.db.transaction() as conn:

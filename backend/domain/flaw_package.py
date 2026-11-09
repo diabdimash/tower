@@ -23,12 +23,12 @@ each packaged assessment's) is packed.
 from datetime import datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.domain.fatigue_assessment import FatigueAssessment, FlawInputs
 from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.flaw import Flaw, StressHistogram
-from backend.domain.package import PackageHeader
+from backend.domain.package import History, PackageHeader
 from backend.domain.v1_import import V1FatigueResult
 
 
@@ -65,3 +65,18 @@ class PackagedFlaw(BaseModel):
         for h in ([self.flaw.histogram] if self.flaw.histogram else []) + [a.histogram for a in self.assessments]:
             found.setdefault(h.fingerprint, h)
         return list(found.values())
+
+
+class FlawShareOrder(BaseModel):
+    """What to share as a .flaw (M8 slice 10): a whole flaw batch, or flaws (a selection, or one flaw from its screen)."""
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    batch_id: Optional[str] = None
+    flaw_ids: Optional[List[str]] = Field(None, min_length=1)
+    history: History = 'current'
+
+    @model_validator(mode='after')
+    def _one_of(self) -> 'FlawShareOrder':
+        if (self.batch_id is None) == (self.flaw_ids is None):
+            raise ValueError('name a flaw batch or flaws to share, not both')
+        return self

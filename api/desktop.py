@@ -89,7 +89,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog='python -m api.desktop')
     parser.add_argument('--data-root', type=Path, default=None)
     parser.add_argument('--dev', action='store_true', help="show Vite's dev server instead of the built frontend")
-    parser.add_argument('package', type=Path, nargs='?', help='a .corr package to open (as a double-click does)')
+    parser.add_argument('package', type=Path, nargs='?', help='a .corr or .flaw package to open (as a double-click does)')
     args = parser.parse_args()
     if args.package is not None and not args.package.is_file():
         parser.exit(2, f'{args.package} is not a file\n')

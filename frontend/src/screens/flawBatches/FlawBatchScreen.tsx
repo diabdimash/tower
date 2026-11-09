@@ -6,7 +6,7 @@
 // from the flaw list, made here, or taken out. When it opens, the flaws'
 // histogram sources are read again and any that now give other bins are
 // said, never applied on their own.
-import { ArrowLeft, CircleAlert, ListPlus, Loader2, Pencil, Play, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowLeft, CircleAlert, ListPlus, Loader2, Pencil, Play, Plus, RefreshCw, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { BatchExport } from "../batches/BatchExport";
 import { flawExportName } from "../batches/exportName";
 import { NewFlaw } from "../flaws/NewFlaw";
+import { ShareDialog } from "../share/ShareDialog";
 import { failureLabel, histogramText, STATE_LABEL, stateWhy, weldText } from "../flaws/listState";
 import { AddFlaws, DeleteFlawBatch, FlawBatchForm } from "./FlawBatchDialogs";
 import { planText, sourceSummary } from "./flawBatch";
@@ -30,7 +31,7 @@ const lifeFormat = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, ma
 const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-type Dialog = "rename" | "delete" | "add" | "new" | "inputs" | null;
+type Dialog = "rename" | "delete" | "add" | "new" | "inputs" | "share" | "share-selection" | null;
 
 export function FlawBatchScreen({ batchId }: { batchId: string }) {
   const [, navigate] = useLocation();
@@ -160,6 +161,10 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
               title="Export to Excel: the MATLAB output sheet and v1's summary, then each flaw's state, inputs and histogram"
             />
           )}
+          <Button variant="outline" disabled={!batch || !rows || rows.length === 0} title="Share the flaw batch with another machine as a .flaw package" onClick={() => setDialog("share")}>
+            <Share2 />
+            <span className="max-xl:hidden">Share…</span>
+          </Button>
           <Button variant="outline" disabled={!batch} onClick={() => setDialog("add")} title="Add flaws from the flaw list">
             <ListPlus />
             Add flaws…
@@ -222,6 +227,10 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
                   <Button variant="ghost" size="sm" disabled={runs.going} onClick={() => void assess(chosen.map((r) => r.id))}>
                     <Play />
                     Assess selected
+                  </Button>
+                  <Button variant="ghost" size="sm" title="Share the selected flaws with another machine as a .flaw package" onClick={() => setDialog("share-selection")}>
+                    <Share2 />
+                    Share…
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => void takeOut(chosen.map((r) => r.id))}>
                     Take out of the flaw batch
@@ -352,6 +361,20 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
             setDialog(null);
             void load();
           }}
+        />
+      )}
+      {dialog === "share" && batch && rows && (
+        <ShareDialog
+          what={{ batch_id: batch.id }}
+          sharing={{ batchName: batch.name, scanName: rows.length === 1 ? rows[0]!.name : null, count: rows.length, selection: false, kind: "flaw" }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "share-selection" && batch && chosen.length > 0 && (
+        <ShareDialog
+          what={{ flaw_ids: chosen.map((r) => r.id) }}
+          sharing={{ batchName: batch.name, scanName: chosen.length === 1 ? chosen[0]!.name : null, count: chosen.length, selection: true, kind: "flaw" }}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog === "inputs" && chosen.length > 0 && (

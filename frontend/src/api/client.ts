@@ -190,7 +190,7 @@ export type ScanPreview = Schemas["ScanPreview"];
 export type ImportOrder = Schemas["ImportOrder"];
 export type ImportRun = Schemas["ImportRun"];
 
-/** Send a .corr package to be checked and compared with this machine; follow it with fetchReceived. Nothing is imported. */
+/** Send a .corr or .flaw package to be checked and compared with this machine; follow it with fetchReceived. Nothing is imported. */
 export function receivePackage(file: File): Promise<ReceivedPackage> {
   return data(
     api.POST("/api/packages/received", {
@@ -215,6 +215,26 @@ export function startImport(receivedId: string, order: ImportOrder) {
 
 export function fetchImport(jobId: string) {
   return data(api.GET("/api/packages/imports/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
+export type FlawShareOrder = Schemas["FlawShareOrder"];
+export type FlawPackagePreview = Schemas["FlawPackagePreview"];
+export type FlawPreview = Schemas["FlawPreview"];
+export type FlawImportOrder = Schemas["FlawImportOrder"];
+export type FlawImportRun = Schemas["FlawImportRun"];
+
+/** Start writing a flaw batch or flaws as a .flaw package in the background; follow it with fetchExport. */
+export function startFlawShare(order: FlawShareOrder) {
+  return data(api.POST("/api/packages/flaws", { body: order }));
+}
+
+/** Import a checked .flaw, as copies or merged; follow it with fetchFlawImport. */
+export function startFlawImport(receivedId: string, order: FlawImportOrder) {
+  return data(api.POST("/api/packages/received/{received_id}/import-flaws", { params: { path: { received_id: receivedId } }, body: order }));
+}
+
+export function fetchFlawImport(jobId: string) {
+  return data(api.GET("/api/packages/flaw-imports/{job_id}", { params: { path: { job_id: jobId } } }));
 }
 
 export function fetchExport(jobId: string) {

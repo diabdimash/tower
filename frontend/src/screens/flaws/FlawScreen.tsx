@@ -7,7 +7,7 @@
 // assesses the inputs and histogram as shown (typed inputs saved first) and
 // follows the run here; and the flaw's answers (?view=results), the newest
 // shown once a run ends.
-import { ArrowLeft, ChartLine, CircleAlert, Loader2, Pencil, Play, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChartLine, CircleAlert, Loader2, Pencil, Play, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -34,6 +34,7 @@ import { FatiguePresetPicker } from "./FatiguePresetPicker";
 import { DeleteFlaw, RenameFlaw } from "./FlawDialogs";
 import { choiceValue, GROUPS, groupNotUsed, KINDS, notUsed, type FlawGroup, type FlawInputs } from "./flawFields";
 import { HistogramPanel } from "./HistogramPanel";
+import { ShareDialog } from "../share/ShareDialog";
 
 export function FlawScreen({ flawId }: { flawId: string }) {
   const [, navigate] = useLocation();
@@ -48,7 +49,7 @@ export function FlawScreen({ flawId }: { flawId: string }) {
   const inputs = useInputsSheet<FlawInputs, FlawSheet>(flawId, io, KINDS);
   const { sheet, draft, status, set, commit, flush } = inputs;
   const [note, setNote] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "delete" | "share" | null>(null);
 
   // Which view, and which answer, are in the address
   const search = new URLSearchParams(useSearch());
@@ -221,6 +222,19 @@ export function FlawScreen({ flawId }: { flawId: string }) {
             {going ? <Loader2 className="animate-spin" /> : <Play />}
             {going ? "Assessing…" : "Assess"}
           </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            title="Share the flaw with another machine as a .flaw package"
+            disabled={!sheet}
+            onClick={() => void (async () => {
+              // what's typed is saved first, so the package holds what the screen shows
+              if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Share the flaw as last saved?")) return;
+              setDialog("share");
+            })()}
+          >
+            <Share2 />
+          </Button>
           <Button variant="outline" size="icon" title="Rename the flaw" disabled={!sheet} onClick={() => setDialog("rename")}>
             <Pencil />
           </Button>
@@ -306,6 +320,13 @@ export function FlawScreen({ flawId }: { flawId: string }) {
             inputs.replace(next);
             setDialog(null);
           }}
+        />
+      )}
+      {dialog === "share" && sheet && (
+        <ShareDialog
+          what={{ flaw_ids: [sheet.flaw.id] }}
+          sharing={{ batchName: sheet.batch?.name ?? null, scanName: sheet.flaw.name, count: 1, selection: true, kind: "flaw" }}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog === "delete" && sheet && (

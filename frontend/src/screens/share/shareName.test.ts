@@ -17,6 +17,15 @@ test("the name is the backend's", () => {
   assert.equal(packageName(of(null, "///", 1), when), "___ 2026-11-08.corr");
 });
 
+test("a .flaw is named the same way by its flaws (tests/test_api_flaw_packages.py)", () => {
+  const flaws = (batchName: string | null, flawName: string | null, count: number, selection = false) => ({ ...of(batchName, flawName, count, selection), kind: "flaw" as const });
+  assert.equal(packageName(flaws("Riser A", null, 3), when), "Riser A 2026-11-08.flaw");
+  assert.equal(packageName(flaws("Riser A", null, 2, true), when), "Riser A (2 flaws) 2026-11-08.flaw");
+  assert.equal(packageName(flaws(null, null, 2), when), "2 flaws 2026-11-08.flaw");
+  assert.equal(packageName(flaws("Riser A", "J-2.csv", 1, true), when), "J-2.csv 2026-11-08.flaw");   // a flaw's name is not a file's
+  assert.equal(shareTitle(flaws("Riser A", null, 2, true)), "Share 2 flaws");
+});
+
 test("what the dialog and button say", () => {
   assert.equal(shareTitle(of("Riser A", null, 340)), "Share Riser A");
   assert.equal(shareTitle(of("Riser A", null, 3, true)), "Share 3 scans");

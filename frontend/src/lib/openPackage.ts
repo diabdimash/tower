@@ -1,4 +1,4 @@
-// Opening a .corr package from anywhere (M7 slice 6): Import files, a drop on
+// Opening a .corr or .flaw package from anywhere (M7 slice 6, M8 slice 10): Import files, a drop on
 // any screen, or the desktop app started with a package's path. Whoever has the
 // file says so here; the app shell shows the package dialog.
 
@@ -6,7 +6,7 @@ const EVENT = "tower:open-package";
 
 export type PackageToOpen = { file: File } | { receivedId: string };
 
-export const isPackage = (file: { name: string }) => /\.corr$/i.test(file.name);
+export const isPackage = (file: { name: string }) => /\.(corr|flaw)$/i.test(file.name);
 
 export function openPackage(what: PackageToOpen) {
   window.dispatchEvent(new CustomEvent<PackageToOpen>(EVENT, { detail: what }));

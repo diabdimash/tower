@@ -45,7 +45,7 @@ Both kinds go through `package_header` first. A package is refused, with the rea
 - it isn't a zip, or it has no manifest or no format version;
 - its format is newer than this Tower reads (`PackageTooNew`: "update Tower");
 - its kind is one this Tower doesn't know (also `PackageTooNew`);
-- it's the other kind. A `.flaw` given to the `.corr` import says it's a fatigue package, which this Tower can't open yet;
+- it's the other kind. Opening a package reads its kind first and hands it to that kind's reader, so this only happens to a reader called directly: it refuses the package, naming its kind;
 - its format is 1 or 2. Those are v1's. A `.corr` from v1 is converted to format 3 before it is read (`services/v1_packages.py`). A `.flaw` can't be format 1 or 2, because v1 never wrote one.
 
 Then every record is validated against its model. Every packed piece of content is read and checked against its fingerprint before anything is written. Any mismatch refuses the whole package (`DamagedPackage`).
@@ -117,12 +117,18 @@ In both kinds:
 - **A received assessment is shown as up to date** only when it matches the item's current inputs, the engine version, and the readings (for a scan) or the histogram (for a flaw), as for any assessment.
 - **Opening the same package twice changes nothing.**
 
-## What the fatigue screens milestone adds
+## Sharing and opening
 
-The format is fixed and tested (`tests/test_backend_flaw_packages.py`). Sharing and opening a `.flaw` from the screens come with the fatigue screens, and need:
+Both kinds share and open the same way.
 
-- **A preset link on flaws** (done in M8 slice 1, migration 15): the writer packs each flaw's `preset_id` and the presets they name.
-- **Origin on fatigue assessments** (done in M8 slice 1, migration 18): an `origin_json` column, as migration 14 added to `assessments`.
-- **Share and open jobs** like `share` / `open_package` / `import_package`, with the preview and the merge choices above.
-- **The import dialog taking `.flaw`,** through Import files, dropping on the window, and the desktop command line.
-- **The `.flaw` file association,** with v2's installer.
+| | `.corr` | `.flaw` |
+|---|---|---|
+| Share | `POST /api/packages`, job `share` (`services/share.py`) | `POST /api/packages/flaws`, job `share_flaws` (`services/flaw_share.py`) |
+| Receive and check | `POST /api/packages/received`, job `open_package`: the package's kind is read first | the same; a `.flaw` goes on to `services/flaw_package_import.py` |
+| Preview | `ReceivedPackage.preview` | `ReceivedPackage.flaw_preview` (`kind: 'flaw'`) |
+| Import | `POST /api/packages/received/{id}/import`, job `import_package` | `POST /api/packages/received/{id}/import-flaws`, job `import_flaw_package` |
+
+- **The share is followed and fetched** at `/api/exports`, as any file a job writes.
+- **An import refuses the other kind's package** (409), naming it.
+- **The preset link and assessments' origin** come from M8 slice 1 (migrations 15 and 18).
+- **Still to come:** the `.flaw` file association, with v2's installer.

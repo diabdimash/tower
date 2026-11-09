@@ -86,6 +86,16 @@ class V1ImportStore:
             histogram=V1HistogramChoice.model_validate_json(r['histogram_json']),
             results=json.loads(r['results_json'])) for r in rows]
 
+    def add_fatigue_results(self, results: Sequence[V1FatigueResult]) -> None:
+        """v1 fatigue results a flaw received in a .flaw carries (M8 slice 10); one already kept is left as it is."""
+        with self.db.transaction() as conn:
+            conn.executemany(
+                'INSERT OR IGNORE INTO v1_fatigue_results (id, flaw_id, made_at, v1_inputs_json, inputs_json, '
+                'histogram_json, results_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [(r.id, r.flaw_id, r.made_at.isoformat() if r.made_at else None, to_json(r.v1_inputs),
+                  r.inputs.model_dump_json() if r.inputs else None, r.histogram.model_dump_json(), to_json(r.results))
+                 for r in results])
+
     def scan_ids(self) -> List[str]:
         """Every imported scan, in batch order where it has one."""
         with self.db.read() as conn:

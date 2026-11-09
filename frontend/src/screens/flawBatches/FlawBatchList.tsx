@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/use-api";
 
 import { FlawBatchForm } from "./FlawBatchDialogs";
+import { OpenPackage } from "../flaws/FlawList";
 import { ImportJointList } from "./ImportJointList";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -30,6 +31,7 @@ export function FlawBatchList() {
           <Button variant="ghost" size="icon" title="Reload" onClick={batches.reload}>
             <RefreshCw />
           </Button>
+          <OpenPackage />
           <Button variant="outline" onClick={() => setImporting(true)} title="Make a flaw batch from a joint list in the MATLAB layout">
             <FileSpreadsheet />
             Import joint list…

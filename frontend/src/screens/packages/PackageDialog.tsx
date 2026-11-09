@@ -5,18 +5,20 @@
 // changed on both sides (this machine's kept unless the package's are ticked),
 // and what happens to the batch. Nothing is imported until the button is
 // pressed; then the import runs in the background and the dialog says what it did.
+// A .flaw is sent and checked the same way, then shown by FlawImportDialog.
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 
 import {
   ApiFailure, fetchImport, fetchReceived, receivePackage, startImport,
-  type ImportOrder, type ImportRun, type PackagePreview,
+  type FlawPackagePreview, type ImportOrder, type ImportRun, type PackagePreview,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { PackageToOpen } from "@/lib/openPackage";
 
+import { FlawImportDialog } from "./FlawImport";
 import { addsText, batchChoices, differenceText, importedText, originText, presetText, readingsCounts, scans } from "./packageText";
 
 type State =
@@ -24,6 +26,7 @@ type State =
   | { state: "checking"; progress?: number | null; stage?: string | null }
   | { state: "failed"; why: string }
   | { state: "ready"; receivedId: string; preview: PackagePreview }
+  | { state: "flaw"; receivedId: string; flawPreview: FlawPackagePreview }   // a .flaw: FlawImportDialog takes it from here
   | { state: "starting"; receivedId: string; preview: PackagePreview }   // the import compares the package again first
   | { state: "importing"; receivedId: string; preview: PackagePreview; run: ImportRun }
   | { state: "done"; preview: PackagePreview; run: ImportRun; text: string };
@@ -53,7 +56,8 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
           received = await fetchReceived(received.id);
         }
         if (!live) return;
-        if (received.state === "failed" || !received.preview) setState({ state: "failed", why: received.error ?? "the package couldn't be opened" });
+        if (received.state === "ready" && received.kind === "flaw" && received.flaw_preview) setState({ state: "flaw", receivedId: received.id, flawPreview: received.flaw_preview });
+        else if (received.state === "failed" || !received.preview) setState({ state: "failed", why: received.error ?? "the package couldn't be opened" });
         else {
           setInputs(new Set(received.preview.scans.filter((s) => s.inputs.length).map((s) => s.scan_id)));
           setState({ state: "ready", receivedId: received.id, preview: received.preview });
@@ -89,6 +93,8 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
       setState({ state: "failed", why: why(e) });
     }
   }
+
+  if (state.state === "flaw") return <FlawImportDialog receivedId={state.receivedId} preview={state.flawPreview} onClose={onClose} onImported={onImported} />;
 
   const preview = "preview" in state ? state.preview : null;
   const here = preview?.scans_here ?? 0;

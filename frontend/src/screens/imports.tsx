@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { openPackage, splitPackages } from "@/lib/openPackage";
 import { cn } from "@/lib/utils";
 
-export const ACCEPT = ".csv,.xlsx,.xls,.corr";   // .corr: a package, opened in its own dialog
+export const ACCEPT = ".csv,.xlsx,.xls,.corr,.flaw";   // .corr, .flaw: a package, opened in its own dialog
 
 export type Upload = { name: string } & (
   | { state: "waiting" | "importing" }

@@ -241,10 +241,18 @@ def package_header(z: zipfile.ZipFile, label: str, kind: PackageKind) -> Dict[st
     found = raw.get('kind')
     if found not in KIND_NAMES:
         raise PackageTooNew(f'{label} is a kind of package this Tower does not know ({found}); update Tower to open it')
-    if found != kind:   # the import dialog opens .corr only until the fatigue screens are built
-        raise UnreadablePackage(f'{label} is {KIND_NAMES[found]} ({EXTENSIONS[found]}), not {KIND_NAMES[kind]}'
-                                + ("; this Tower cannot open fatigue packages yet" if found == 'flaw' else ''))
+    if found != kind:   # opening a package reads its kind first (package_kind), so this is a reader's mistake
+        raise UnreadablePackage(f'{label} is {KIND_NAMES[found]} ({EXTENSIONS[found]}), not {KIND_NAMES[kind]}')
     return raw
+
+
+def package_kind(path: Path) -> Optional[str]:
+    """What a v2 package says it carries ('corr', 'flaw'), before checking it; None when it doesn't say."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return json.loads(z.read(MANIFEST)).get('kind')
+    except Exception:   # not a package at all, or v1's: reading it says why
+        return None
 
 
 def _json(z: zipfile.ZipFile, member: str, label: str):

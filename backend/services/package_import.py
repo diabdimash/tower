@@ -8,6 +8,10 @@ would do here and keeps that preview beside it. Nothing is imported by
 opening: the import (copies, or a merge) is asked for separately and works
 the preview out again, as this machine may have changed meanwhile.
 
+A .flaw is received the same way, kept under the same name whatever its
+kind; the job finds what the package carries and hands a .flaw to
+services/flaw_package_import.py (M8 slice 10), whose preview it keeps.
+
 Received packages are there to be imported, not kept: they go after a day.
 """
 
@@ -23,9 +27,9 @@ from backend.domain.package import PackagedScan
 from backend.domain.package_import import ImportFailure, ImportOrder, ImportRun
 from backend.domain.scan import ReadingsVersion
 from backend.domain.v1_import import V1Scan
-from backend.domain.package_preview import (BatchPreview, BatchRef, InputDifference, PackagePreview, PresetPreview,
-                                            ReadingsRelation, ReceivedPackage, ScanPreview)
-from backend.services.packages import OpenedPackage, Report, read_manifest, read_package, read_scan
+from backend.domain.package_preview import (BatchPreview, BatchRef, FlawPackagePreview, InputDifference, PackagePreview,
+                                            PresetPreview, ReadingsRelation, ReceivedPackage, ScanPreview)
+from backend.services.packages import OpenedPackage, Report, package_kind, read_manifest, read_package, read_scan
 from backend.services.v1_packages import convert_v1_package, v1_format
 from backend.store.batches import BatchNotFound
 from backend.store.jobs import JobNotFound
@@ -51,6 +55,7 @@ class PackageImportService:
         self.v1_imports = v1_imports
         self.jobs = jobs
         self.folder = Path(folder)
+        self.flaws = None   # the FlawPackageImportService, for a .flaw (set when the backend is assembled)
 
     # ---- receiving ----
 
@@ -64,7 +69,10 @@ class PackageImportService:
         return self.status(job.id)
 
     def path(self, received_id: str) -> Path:
-        return self.folder / f'{received_id}.corr'
+        return self.folder / f'{received_id}.corr'   # a .flaw too: what it carries is read from its manifest
+
+    def flaw_preview_path(self, received_id: str) -> Path:
+        return self.folder / f'{received_id}.flaw-preview.json'
 
     def _preview_path(self, received_id: str) -> Path:
         return self.folder / f'{received_id}.preview.json'
@@ -76,6 +84,9 @@ class PackageImportService:
         item = self.jobs.items(received_id)[0]
         base = dict(id=received_id, filename=job.name or 'package.corr')
         if item.state == 'done':
+            if self.flaw_preview_path(received_id).exists():
+                return ReceivedPackage(**base, state='ready', kind='flaw', flaw_preview=FlawPackagePreview.model_validate_json(
+                    self.flaw_preview_path(received_id).read_text(encoding='utf-8')))
             preview = PackagePreview.model_validate_json(self._preview_path(received_id).read_text(encoding='utf-8'))
             return ReceivedPackage(**base, state='ready', preview=preview)
         if item.state == 'pending' and job.state != 'cancelled':
@@ -101,6 +112,8 @@ class PackageImportService:
         """Check the package and keep what importing it would do here. Safe to run twice."""
         job = self.jobs.get(received_id)
         path = self.path(received_id)
+        if package_kind(path) == 'flaw':
+            return self.flaws.open(received_id, report)
         if v1_format(path) is not None:   # v1's: read by the v1 import's rules into a v2 package, then as any other
             report(0.0, "Reading v1's package")
             converted = path.with_name(f'{path.stem}.v2.tmp')
@@ -126,6 +139,8 @@ class PackageImportService:
         if received.state != 'ready':
             raise PackageNotReady(f'{received.filename} is still being checked' if received.state == 'working'
                                   else f'{received.filename} could not be opened: {received.error}')
+        if received.kind != 'corr':
+            raise PackageNotReady(f'{received.filename} is a fatigue package: import it as flaws')
         path = self.path(received_id)
         manifest = read_manifest(path)
         came_from = Path(received.filename).stem

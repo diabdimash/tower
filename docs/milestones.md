@@ -363,7 +363,35 @@ Slices, in order, each verifiable on its own:
      - Inputs: each flaw's inputs now, with units;
      - Histograms: the histogram each answer was made with, and whether the flaw still has it;
      - Histogram bins: each histogram's stress ranges and cycles, once each.
-10. **`.flaw` share and open.** Share from the flaw list, a flaw batch and a flaw's screen; open through Import files, drop and the desktop command line; merge or copies by M7's rules, with the histogram in the place readings take for scans.
+10. **`.flaw` share and open** (done). Share from the flaw list, a flaw batch and a flaw's screen; open through Import files, drop and the desktop command line; merge or copies by M7's rules, with the histogram in the place readings take for scans.
+
+    Done as: `services/flaw_share.py` (job `share_flaws`, `POST /api/packages/flaws`) and `services/flaw_package_import.py` (job `import_flaw_package`, `POST /api/packages/received/{id}/import-flaws`). A package sent here is received as before; the `open_package` job reads its kind and hands a `.flaw` on, so one route, drop and command line take both kinds.
+    - **Share:**
+      - Share… on the flaw batch screen (the batch, and its selection bar);
+      - the flaw list, which gains row selection as the scan list has;
+      - an icon on a flaw's screen, saving what's typed first.
+
+      The dialog is corrosion's, worded for flaws. Names follow the `.corr`'s: "<flaw batch> <date>.flaw", "<flaw batch> (n flaws)", "n flaws", "<flaw>".
+    - **Open:**
+      - Open package… on the flaw list and flaw batch list;
+      - Import files on the scan screens, and dropping anywhere, now take `.flaw` too;
+      - the desktop command line.
+
+      The dialog says which flaws are new or here already. For a merge it shows:
+      - stress histograms that differ (depth, zone, source on each side), the package's ticked;
+      - flaws with no histogram here, which take the package's;
+      - inputs that differ, by label and unit, ticked;
+      - answers and v1 results to add;
+      - the three flaw batch choices, and flaws staying in other flaw batches;
+      - fatigue presets, a taken name becoming "<name> (from <package>)".
+
+      Each received answer brings its histogram's bins and its origin, shown on its results.
+    - **Checked:**
+      - API tests between two data folders: a round trip; changes on both sides merged back as ticked; copies; the batch choices; refusals.
+      - In the app: the 5-flaw Test Batch imported from v1, shared through the dialog (14 KB) and dropped back on its own window (all here, nothing to change); opened in an empty folder through the command-line path, and merged there with every state, answer and v1 result as at home; one input changed and one flaw assessed there, shared back and merged (the input taken as ticked, the answer added and up to date).
+    - **Fixed on the way:**
+      - "the 1 scan only here go last" in the `.corr` dialog;
+      - on the flaw list, the remaining life wrapping onto two lines beside a state.
 11. **Review.**
     - All 19 of v1's fatigue sessions assessed in both apps: headline results, and each chart's series point by point.
     - Each of the 4 batches run in both, timed, and exported, the workbooks compared cell by cell.

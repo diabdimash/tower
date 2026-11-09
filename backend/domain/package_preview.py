@@ -11,7 +11,8 @@ from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from backend.domain.package import History, Origin
+from backend.domain.flaw import StressHistogram
+from backend.domain.package import History, Origin, PackageKind
 
 # How a scan's current readings here stand against the package's:
 #   same          the same readings
@@ -91,6 +92,53 @@ class PackagePreview(BaseModel):
     v1_format: Optional[int] = None    # a v1 package
 
 
+# ---- a .flaw (M8 slice 10): the same, with a flaw's stress histogram where a scan has readings ----
+
+class FlawPreview(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    flaw_id: str
+    name: str                          # as the package names it
+    here: bool                         # this machine has a flaw with its id
+    name_here: Optional[str] = None
+    here_batch: Optional[BatchRef] = None   # the flaw batch it is in here, if any
+    histogram_package: Optional[StressHistogram] = None   # the one it is assessed against in the package
+    histogram_here: Optional[StressHistogram] = None
+    histogram_differs: bool = False    # here, both have one, with other bins (a merge asks; the package's ticked)
+    assessments_to_add: int
+    v1_results_to_add: int
+    inputs_in_package: bool
+    inputs_here: bool
+    inputs: List[InputDifference] = []   # here, with inputs on both sides: the values that differ
+
+
+class FlawBatchPreview(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    name: str                          # as the package names it
+    here: bool
+    here_name: Optional[str] = None
+    flaws: int                         # in the package
+    missing_here: int = 0              # the package's flaws not in the flaw batch here
+    only_here: int = 0                 # flaws in the flaw batch here that the package lacks
+    order_differs: bool = False
+
+
+class FlawPackagePreview(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    filename: str
+    size_bytes: int
+    origin: Origin
+    history: History
+    flaws: List[FlawPreview]
+    batch: Optional[FlawBatchPreview] = None
+    presets: List[PresetPreview] = []  # fatigue presets
+    new_flaws: int
+    flaws_here: int
+
+
 class ReceivedPackage(BaseModel):
     """A package sent to this machine: being checked, checked with its preview, or refused and why."""
     model_config = ConfigDict(frozen=True)
@@ -101,4 +149,6 @@ class ReceivedPackage(BaseModel):
     progress: Optional[float] = None
     stage: Optional[str] = None
     error: Optional[str] = None
-    preview: Optional[PackagePreview] = None
+    kind: PackageKind = 'corr'         # known once ready: which preview it has
+    preview: Optional[PackagePreview] = None             # a .corr
+    flaw_preview: Optional[FlawPackagePreview] = None    # a .flaw

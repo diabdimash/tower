@@ -10,8 +10,8 @@ histogram's), inputs, the fatigue preset it was filled from, its assessments (`c
 every one) and v1 results, and the bins of every histogram those refer to,
 once per content. Reading one checks the header, every record, and every
 histogram's bins against their fingerprint, so a damaged package is refused
-before anything uses it. Sharing and opening one from the screens are slices
-of the fatigue screens milestone.
+before anything uses it. Sharing one is services/flaw_share.py, opening one
+services/flaw_package_import.py (M8 slice 10).
 """
 
 import io
@@ -111,6 +111,18 @@ class OpenedFlawPackage:
     def histogram(self, fingerprint: str) -> HistogramData:
         with zipfile.ZipFile(self.path) as z:
             return _bins(z.read(histogram_member(fingerprint)))
+
+
+def read_flaw_manifest(path: Path) -> FlawManifest:
+    """A .flaw's manifest, for one opened and checked before (read_flaw_package)."""
+    with zipfile.ZipFile(path) as z:
+        return FlawManifest.model_validate(_json(z, MANIFEST, Path(path).name))
+
+
+def read_packaged_flaw(path: Path, flaw_id: str) -> PackagedFlaw:
+    """One flaw's record from a .flaw opened and checked before."""
+    with zipfile.ZipFile(path) as z:
+        return PackagedFlaw.model_validate(_json(z, flaw_file(flaw_id), Path(path).name))
 
 
 def read_flaw_package(path: Path, report: Report = lambda fraction, stage: None, check_histograms: bool = True,

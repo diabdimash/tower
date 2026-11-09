@@ -16,13 +16,24 @@ class FatiguePresetStore:
     def __init__(self, db: Database):
         self.db = db
 
-    def add(self, preset: FatiguePreset, v1_id: Optional[str] = None) -> FatiguePreset:
-        """Store a new preset; one imported from v1 before (same v1 id) is left as it is."""
+    def add(self, preset: FatiguePreset, v1_id: Optional[str] = None, came_from: Optional[str] = None) -> FatiguePreset:
+        """
+        Store a new preset; one imported from v1 before (same v1 id) is left as it is.
+        One received in a package (came_from: the package) whose name another
+        preset here has is kept as "<name> (from <came_from>)", as PresetStore does.
+        """
         with self.db.transaction() as conn:
+            name = preset.name
+            if came_from is not None and conn.execute('SELECT 1 FROM fatigue_presets WHERE id = ?',
+                                                      (preset.id,)).fetchone() is None:
+                taken, n = {r['name'] for r in conn.execute('SELECT name FROM fatigue_presets')}, 1
+                while name in taken:
+                    name = f'{preset.name} (from {came_from}{f", {n}" if n > 1 else ""})'
+                    n += 1
             conn.execute(
                 'INSERT OR IGNORE INTO fatigue_presets (id, name, description, inputs_json, water_depth_ft, '
                 'created_at, v1_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                (preset.id, preset.name, preset.description, json.dumps(preset.inputs), preset.water_depth_ft,
+                (preset.id, name, preset.description, json.dumps(preset.inputs), preset.water_depth_ft,
                  preset.created_at.isoformat(), v1_id))
         return self.get(preset.id)
 

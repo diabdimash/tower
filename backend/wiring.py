@@ -32,7 +32,9 @@ from backend.services.compress import CompressService
 from backend.services.packages import PackageService
 from backend.services.share import SHARE_JOB, ShareService
 from backend.services.package_import import PackageImportService
-from backend.domain.package import CORR_EXTENSION
+from backend.services.flaw_package_import import FlawPackageImportService
+from backend.services.flaw_share import FLAW_SHARE_JOB, FlawShareService
+from backend.domain.package import CORR_EXTENSION, FLAW_EXTENSION
 from backend.services.export_jobs import ExportJobs
 from backend.services.readings_export import EXPORT_JOB, ReadingsExportService
 from backend.services.scan_import import ScanImportService
@@ -123,6 +125,8 @@ class Backend:
     flaw_packages: FlawPackageService = field(init=False)   # .flaw packages: the format (M7 slice 8)
     share: ShareService = field(init=False)
     package_import: PackageImportService = field(init=False)   # opening packages sent here
+    flaw_share: FlawShareService = field(init=False)   # .flaw packages (M8 slice 10)
+    flaw_package_import: FlawPackageImportService = field(init=False)   # opening a .flaw sent here
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
@@ -156,7 +160,7 @@ class Backend:
         self.single_runs.assessing_in_batch = self.batch_runs.assessing_in   # a batch run still to do the scan
         object.__setattr__(self, 'exports', ExportJobs(self.jobs, self.data_root / 'exports',
                                                        {EXPORT_JOB: '.xlsx', BATCH_EXPORT_JOB: '.xlsx', SHARE_JOB: CORR_EXTENSION,
-                                                        FLAW_BATCH_EXPORT_JOB: '.xlsx'}))
+                                                        FLAW_BATCH_EXPORT_JOB: '.xlsx', FLAW_SHARE_JOB: FLAW_EXTENSION}))
         object.__setattr__(self, 'readings_export', ReadingsExportService(self.scans, self.jobs, self.exports))
         object.__setattr__(self, 'compress', CompressService(self.scans, self.jobs))
         object.__setattr__(self, 'batch_export', BatchExportService(
@@ -170,6 +174,12 @@ class Backend:
                                                        self.exports))
         object.__setattr__(self, 'package_import', PackageImportService(
             self.scans, self.assessments.store, self.batches, self.presets, imports, self.jobs, self.data_root / 'received'))
+        object.__setattr__(self, 'flaw_share', FlawShareService(self.flaws, self.flaw_batches, self.flaw_packages,
+                                                                self.jobs, self.exports))
+        object.__setattr__(self, 'flaw_package_import', FlawPackageImportService(
+            self.package_import, self.flaws, self.fatigue.store, self.flaw_batches, self.fatigue_presets, imports,
+            self.jobs))
+        self.package_import.flaws = self.flaw_package_import
         object.__setattr__(self, 'v1_import', V1ImportService(
             self.data_root, self.scans, self.batches, self.presets, imports, self.jobs,
             self.flaws, self.flaw_batches, self.fatigue_presets, self.histogram_sources))

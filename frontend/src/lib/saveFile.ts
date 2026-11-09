@@ -19,6 +19,7 @@ export const XLSX: FileKind = {
 };
 
 export const CORR: FileKind = { description: "Tower package", mime: "application/zip", extension: ".corr" };
+export const FLAW: FileKind = { description: "Tower fatigue package", mime: "application/zip", extension: ".flaw" };
 
 const windowPicker = (): Picker | undefined =>
   (globalThis as { showSaveFilePicker?: Picker }).showSaveFilePicker?.bind(globalThis);

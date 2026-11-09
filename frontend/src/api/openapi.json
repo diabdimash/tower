@@ -1405,7 +1405,7 @@
       "Body_receive": {
         "properties": {
           "file": {
-            "description": "A .corr package",
+            "description": "A .corr or .flaw package",
             "format": "binary",
             "title": "File",
             "type": "string"
@@ -2934,6 +2934,60 @@
         "title": "FlawBatchDraft",
         "type": "object"
       },
+      "FlawBatchPreview": {
+        "properties": {
+          "flaws": {
+            "title": "Flaws",
+            "type": "integer"
+          },
+          "here": {
+            "title": "Here",
+            "type": "boolean"
+          },
+          "here_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Here Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "missing_here": {
+            "default": 0,
+            "title": "Missing Here",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "only_here": {
+            "default": 0,
+            "title": "Only Here",
+            "type": "integer"
+          },
+          "order_differs": {
+            "default": false,
+            "title": "Order Differs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "here",
+          "flaws"
+        ],
+        "title": "FlawBatchPreview",
+        "type": "object"
+      },
       "FlawBatchRun": {
         "properties": {
           "batch_id": {
@@ -3326,6 +3380,159 @@
         "title": "FlawIds",
         "type": "object"
       },
+      "FlawImportFailure": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flaw_id",
+          "name",
+          "error"
+        ],
+        "title": "FlawImportFailure",
+        "type": "object"
+      },
+      "FlawImportOrder": {
+        "additionalProperties": false,
+        "description": "A .flaw's import (M8 slice 10), as ImportOrder: copies, or a merge into the\nflaws here by their ids, only adding what's missing but where chosen.",
+        "properties": {
+          "batch": {
+            "default": "keep_order",
+            "enum": [
+              "keep_order",
+              "package_order",
+              "as_package"
+            ],
+            "title": "Batch",
+            "type": "string"
+          },
+          "histograms_from_package": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Histograms From Package"
+          },
+          "inputs_from_package": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs From Package"
+          },
+          "mode": {
+            "enum": [
+              "copy",
+              "merge"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "FlawImportOrder",
+        "type": "object"
+      },
+      "FlawImportRun": {
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlawImportFailure"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "flaw_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Flaw Ids",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "copy",
+              "merge"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "received_id": {
+            "title": "Received Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "working",
+              "finished"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "received_id",
+          "mode",
+          "state",
+          "total",
+          "done"
+        ],
+        "title": "FlawImportRun",
+        "type": "object"
+      },
       "FlawInputs": {
         "additionalProperties": false,
         "properties": {
@@ -3688,6 +3895,170 @@
         "title": "FlawInputsChange",
         "type": "object"
       },
+      "FlawPackagePreview": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlawBatchPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "flaws": {
+            "items": {
+              "$ref": "#/components/schemas/FlawPreview"
+            },
+            "title": "Flaws",
+            "type": "array"
+          },
+          "flaws_here": {
+            "title": "Flaws Here",
+            "type": "integer"
+          },
+          "history": {
+            "enum": [
+              "current",
+              "full"
+            ],
+            "title": "History",
+            "type": "string"
+          },
+          "new_flaws": {
+            "title": "New Flaws",
+            "type": "integer"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "presets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PresetPreview"
+            },
+            "title": "Presets",
+            "type": "array"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "size_bytes",
+          "origin",
+          "history",
+          "flaws",
+          "new_flaws",
+          "flaws_here"
+        ],
+        "title": "FlawPackagePreview",
+        "type": "object"
+      },
+      "FlawPreview": {
+        "properties": {
+          "assessments_to_add": {
+            "title": "Assessments To Add",
+            "type": "integer"
+          },
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "here": {
+            "title": "Here",
+            "type": "boolean"
+          },
+          "here_batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "histogram_differs": {
+            "default": false,
+            "title": "Histogram Differs",
+            "type": "boolean"
+          },
+          "histogram_here": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StressHistogram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "histogram_package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StressHistogram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InputDifference"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "inputs_here": {
+            "title": "Inputs Here",
+            "type": "boolean"
+          },
+          "inputs_in_package": {
+            "title": "Inputs In Package",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_here": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Here"
+          },
+          "v1_results_to_add": {
+            "title": "V1 Results To Add",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flaw_id",
+          "name",
+          "here",
+          "assessments_to_add",
+          "v1_results_to_add",
+          "inputs_in_package",
+          "inputs_here"
+        ],
+        "title": "FlawPreview",
+        "type": "object"
+      },
       "FlawProgress": {
         "properties": {
           "flaw_id": {
@@ -3875,6 +4246,49 @@
           "error"
         ],
         "title": "FlawRunFailure",
+        "type": "object"
+      },
+      "FlawShareOrder": {
+        "additionalProperties": false,
+        "description": "What to share as a .flaw (M8 slice 10): a whole flaw batch, or flaws (a selection, or one flaw from its screen).",
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "flaw_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flaw Ids"
+          },
+          "history": {
+            "default": "current",
+            "enum": [
+              "current",
+              "full"
+            ],
+            "title": "History",
+            "type": "string"
+          }
+        },
+        "title": "FlawShareOrder",
         "type": "object"
       },
       "FlawSheet": {
@@ -5513,8 +5927,27 @@
             "title": "Filename",
             "type": "string"
           },
+          "flaw_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlawPackagePreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "corr",
+            "enum": [
+              "corr",
+              "flaw"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "preview": {
@@ -11980,6 +12413,130 @@
         ]
       }
     },
+    "/api/packages/flaw-imports/{job_id}": {
+      "get": {
+        "operationId": "get_flaw_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawImportRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Flaw Import",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/flaws": {
+      "post": {
+        "description": "Write a flaw batch, or flaws, as a .flaw package in the background; follow\nit at /api/exports/{job_id}, and fetch it from /file once ready. Flaws all\nin one flaw batch travel with it, in its order.",
+        "operationId": "share_flaws",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawShareOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Share Flaws",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
     "/api/packages/imports/{job_id}": {
       "get": {
         "operationId": "get_import",
@@ -12044,7 +12601,7 @@
     },
     "/api/packages/received": {
       "post": {
-        "description": "Open a package sent to this machine: it is saved, then checked in the\nbackground and compared with this machine; follow it at\n/api/packages/received/{id} for the preview. Nothing is imported.",
+        "description": "Open a package sent to this machine, either kind: it is saved, then\nchecked in the background and compared with this machine; follow it at\n/api/packages/received/{id} for the preview (`kind` says which). Nothing is imported.",
         "operationId": "receive",
         "requestBody": {
           "content": {
@@ -12235,6 +12792,79 @@
           }
         },
         "summary": "Import Package",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/received/{received_id}/import-flaws": {
+      "post": {
+        "description": "Import a checked .flaw, as copies or merged into the flaws here, in the background; follow it at /api/packages/flaw-imports/{job_id}.",
+        "operationId": "import_flaw_package",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "received_id",
+            "required": true,
+            "schema": {
+              "title": "Received Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawImportOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawImportRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Import Flaw Package",
         "tags": [
           "packages"
         ]

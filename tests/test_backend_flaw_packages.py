@@ -211,8 +211,7 @@ def test_each_kind_refuses_the_other_and_a_newer_format(backend, tmp_path):
     scan = backend.scans.add('joint', synthetic_grid(rows=60, cols=30))
     corr_path = backend.packages.write(tmp_path / 'joint.corr', [scan], None)
 
-    with pytest.raises(UnreadablePackage, match=r'brava.flaw is a fatigue package \(.flaw\), not a corrosion package; '
-                                                'this Tower cannot open fatigue packages yet'):
+    with pytest.raises(UnreadablePackage, match=r'brava.flaw is a fatigue package \(.flaw\), not a corrosion package$'):
         read_package(flaw_path)
     with pytest.raises(UnreadablePackage, match=r'joint.corr is a corrosion package \(.corr\), not a fatigue package'):
         read_flaw_package(corr_path)

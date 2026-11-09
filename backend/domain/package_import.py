@@ -47,3 +47,40 @@ class ImportRun(BaseModel):
     failures: List[ImportFailure] = []
     batch_id: Optional[str] = None   # the batch the scans went into here
     scan_ids: List[str] = []         # the scans made here so far, in the package's order
+
+
+class FlawImportOrder(BaseModel):
+    """
+    A .flaw's import (M8 slice 10), as ImportOrder: copies, or a merge into the
+    flaws here by their ids, only adding what's missing but where chosen.
+    """
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mode: Literal['copy', 'merge']
+    # merge: the flaws (package ids) whose inputs become the package's where they differ; None: every one
+    inputs_from_package: Optional[List[str]] = None
+    # merge: the flaws whose stress histogram becomes the package's where they differ; None: every one
+    histograms_from_package: Optional[List[str]] = None
+    batch: BatchChoice = 'keep_order'
+
+
+class FlawImportFailure(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    flaw_id: str               # as the package names it
+    name: str
+    error: str
+
+
+class FlawImportRun(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    job_id: str
+    received_id: str
+    mode: Literal['copy', 'merge']
+    state: Literal['working', 'finished']
+    total: int
+    done: int
+    failures: List[FlawImportFailure] = []
+    batch_id: Optional[str] = None   # the flaw batch the flaws went into here
+    flaw_ids: List[str] = []         # the flaws made here so far, in the package's order
