@@ -197,3 +197,98 @@ Slices, in order, each verifiable on its own:
    - A side-by-side checklist in `docs/reviews/`.
 
    Done as: `docs/reviews/m7-sharing-review.md`. The 340-scan batch (87 million readings): Current 213 MB in 16 s, Full 218 MB in 17 s; Full merged into a fresh folder equal in every version (154.6 million readings), assessment and window row; Current as copies equal in every reading and newest assessment; a colleague's 3 edits, 20 compressions, 5 assessments and 2 input changes merged back as chosen (both-changed, newer-here and an unticked input kept), all 345 of its assessments arrived with their origin, and merging again changed nothing. Each of the 12 v1 packages: the same readings (4.86 million), inputs and v1 result as v1's own import for all 28 scans, BVS-024-KL recognised across three packages. v1's 340-scan package would be about 7.1 GB, 98% window tables. Every v2 job spends about 2 s starting its workers, so a small package takes about 4 s to open and import against v1's 0.1-1.3 s. Fixed: a scan whose current readings were missing would have been left out of a package silently; the share now fails, naming it.
+
+## M8 — Fatigue screens
+
+Fatigue in React, from the flaw list to a flaw batch's workbook: make flaws by hand or from a joint list, set their inputs and choose their stress histogram, assess them through the job runner, read the answer and its charts, run and export flaw batches, and share them as `.flaw` packages. The backend for most of it exists since M3 (flaws, captured histograms, fatigue assessments, flaw batches, fatigue presets, v1's fatigue import); M8 gives it an API and screens. With M8, v2 can replace v1 for fatigue; the 3D viewer follows.
+
+Decided:
+- **Flaws come in two ways:**
+  - one by hand, from the flaw list;
+  - a flaw batch from a joint list (the MATLAB original's sheet: Joint #, Weld ID, a, 2c, p, Type, Zone), one flaw per row. The import asks for a fatigue preset (or v2's defaults) and a histogram source and water depth; each flaw takes its zone from its row. Rows that can't be read are listed, with why, before anything is made.
+- **A flaw keeps its fatigue preset link**, as a scan does: which preset its inputs were last filled from, and which values differ from it now. Editing a preset never changes a flaw. Applying a preset that holds a water depth chooses the histogram at that depth. The link travels in a `.flaw`.
+- **Histogram sources are named and kept per machine.** A folder is added once (Browse) under a name. Choosing a histogram picks a source, then a depth from those its files offer, then the zone. The flaw records the source's name and folder, and keeps the bins.
+- **A changed source is reported, never applied on its own.** When a flaw or flaw batch opens and its source is reachable, v2 reads it again and marks flaws whose source now gives other bins, offering "Use the source's current histogram". An unreachable source is only said to be unreachable.
+- **Results:**
+  - the headline (remaining life, failure mode, final crack);
+  - four charts: crack growth (a and 2c by year), the FAD with the crack's path, ΔK by year, and the stress histogram;
+  - beside the crack inputs, a sketch of the crack drawn to scale in the wall, so a wrong a, 2c, p or location shows before anything runs.
+
+  v1's year-by-year geometry animation and its calculation flowchart are left out: they explain an answer without changing it, and they are its largest views (about 15,000 lines). Either can be a later milestone.
+- **Flaw batches work like corrosion batches:**
+  - a table of flaws with their state and answer;
+  - select some and set inputs together or apply a preset, previewing what changes;
+  - open a flaw for its full inputs.
+
+  There are no hidden batch defaults. A flaw is in at most one flaw batch; one in none is assessed on its own.
+- **Export** writes v1's workbook first, then v2's additions, by a job, to where the engineer chooses:
+  - v1's Output sheet exactly in the MATLAB layout, so existing spreadsheets keep working, and its Summary;
+  - v2's sheets: each flaw's state, its inputs, and the histogram each flaw used.
+- **The sidebar has two groups:**
+  - "Corrosion": Scans, Batches, Presets;
+  - "Fatigue": Flaws, Flaw batches, Fatigue presets.
+- **As corrosion does:**
+  - how inputs are saved;
+  - the presets screen;
+  - batch runs (progress, cancel, one at a time);
+  - stale answers (inputs, histogram or engine changed);
+  - v1 results shown beside v2's answer on imported flaws.
+- **Fields that don't apply follow v1's rules** (`app/screens/fatigue/shared/ui_rules.py`), each shown as not applying and why:
+  - embedment only for embedded cracks;
+  - cathodic protection only in seawater;
+  - the pipe-pipe or pipe-flange material by weld type.
+- **`.flaw` packages** share and open as `docs/package-format.md` sets out, through the same dialog as `.corr`.
+
+Reviewed against v1's fatigue screens, whose flaws are not carried over:
+- anything unrecognised in an input was run as a default (e.g. an unknown environment as MARINE);
+- the design yield field changed meaning, so old sessions would now run at another Pm0 (ADR 0004);
+- a made-up histogram was used when none could be read (M2 fix 3);
+- batch defaults applied out of sight;
+- fatigue could not be shared.
+
+Slices, in order, each verifiable on its own:
+
+1. **What the screens need underneath.**
+   - Store, with migrations:
+     - a flaw's preset link;
+     - at most one flaw batch per flaw (any flaw in two keeps its first, noted);
+     - named histogram sources;
+     - origin on fatigue assessments.
+   - The depths a source offers.
+   - Checking a flaw's captured histogram against its source.
+   - v1's field rules as a backend function, tested against v1's `compute_ui_state`.
+   - Backend tests only.
+2. **The fatigue API.** Routes for:
+   - flaws (list, new, rename, delete), their inputs and preset;
+   - histogram sources and choosing a flaw's histogram;
+   - assessing (the `assess_fatigue` job);
+   - assessments and growth history;
+   - fatigue presets;
+   - flaw batches and moving flaws.
+
+   In the contract, with API tests.
+3. **The sidebar groups and the flaw list.** Flaws with their state, answer, batch and preset; new flaw; search, sort and filter as on the scan list; flaws imported from v1 listed with their v1 result.
+4. **The flaw screen: inputs and histogram.**
+   - The input panels, with v1's field rules.
+   - The crack sketch.
+   - Applying a preset, and the values that differ from it.
+   - Choosing a histogram from a named source.
+   - The changed-source notice.
+5. **Assess and results.**
+   - Assess by a job, with progress.
+   - The headline and the four charts, and whether the answer is up to date and why not.
+   - v1's result beside v2's on imported flaws.
+6. **Fatigue presets.** The presets screen for fatigue: list, new, edit, delete, save from a flaw, and the flaws filled from each.
+7. **Flaw batches.**
+   - The list and the batch screen: table, state and answers, select and set inputs or apply a preset, move flaws in and out.
+   - Batch runs with progress and cancel.
+   - The changed-source notice for the batch.
+8. **Joint lists.** Import a joint list as a flaw batch: the dialog (file, preset, source and depth), the rows that can't be read, then the batch. Tested on joint lists in the MATLAB layout, and against v1's `JointLoader` on the same files.
+9. **Export.** v1's Output and Summary sheets, then v2's, by a job, Save As first.
+10. **`.flaw` share and open.** Share from the flaw list, a flaw batch and a flaw's screen; open through Import files, drop and the desktop command line; merge or copies by M7's rules, with the histogram in the place readings take for scans.
+11. **Review.**
+    - All 19 of v1's fatigue sessions assessed in both apps: headline results, and each chart's series point by point.
+    - Each of the 4 batches run in both, timed, and exported, the workbooks compared cell by cell.
+    - A joint list imported by both.
+    - A `.flaw` round trip between two data folders.
+    - A side-by-side checklist in `docs/reviews/`.

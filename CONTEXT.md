@@ -34,6 +34,10 @@ _Avoid_: clean reading, filtered value
 The stress ranges and cycle counts a flaw is assessed against in a fatigue assessment, chosen by source, water depth and zone and kept with the flaw: changing the source's files changes nothing until the histogram is refreshed.
 _Avoid_: histogram file, load data
 
+**Histogram source**:
+A folder of VIV and wave-motion stress histograms for one riser, by water depth and zone, added once on a machine under a name. A flaw's histogram is chosen from one: its name and folder are recorded with the flaw, which keeps the bins, so a flaw assessed elsewhere needs no source. When a source now gives other bins than a flaw holds, v2 says so; the flaw changes only when the engineer takes them.
+_Avoid_: histogram path, load folder
+
 **Flaw**:
 One crack at one weld of a joint (its depth, length, location and histogram zone), with the pipe, material and load inputs it is assessed with for fatigue. A joint can have several flaws.
 _Avoid_: fatigue session, joint (that is the physical pipe), fatigue case
@@ -101,7 +105,7 @@ The yield stress a flaw's static design stress comes from: Pm0 = 0.8 x the desig
 _Avoid_: primary membrane (v1's name for it), Pm0 (that is 0.8 x it)
 
 **Flaw batch**:
-A named, ordered set of flaws assessed together for fatigue, each with its own inputs. Never holds scans: corrosion and fatigue batches are separate things.
+A named, ordered set of flaws assessed together for fatigue, each with its own inputs. A flaw is in at most one flaw batch; one in none is assessed on its own. Never holds scans: corrosion and fatigue batches are separate things.
 _Avoid_: fatigue batch session
 
 **Compress**:
@@ -120,8 +124,12 @@ _Avoid_: template, config
 The corrosion rate a scan's readings imply: the nominal wall thickness less the thinnest valid reading, over the years in service, never below the pipe type's floor rate. Worked out on request and used only when the engineer takes it.
 _Avoid_: calculated rate, measured rate
 
+**Joint list**:
+An Excel sheet of flaws to assess, one row each: the joint, its weld, the crack (a, 2c, p, location) and the histogram zone, in the MATLAB original's layout. Imported as a flaw batch, every flaw taking its other inputs from one fatigue preset and its histogram from one source and water depth.
+_Avoid_: joint file, input sheet
+
 **Fatigue preset**:
-Named values for some of a flaw's inputs — typically a riser's pipe, material and environment — applied over a flaw's inputs. Separate from corrosion presets, whose inputs differ.
+Named values for some of a flaw's inputs — typically a riser's pipe, material and environment, and perhaps a water depth — applied over a flaw's inputs. Separate from corrosion presets, whose inputs differ. A flaw's inputs keep which fatigue preset they were last filled from, and which of its values differ from it now: editing a preset never changes a flaw.
 _Avoid_: fatigue template
 
 ### Sharing
