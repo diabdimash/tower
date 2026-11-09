@@ -2,8 +2,9 @@
 // a status bar saying which engine and data folder this window is working on.
 // Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
 // the batches (/batches) and one batch (/batches/<id>), and the presets (/presets);
-// Ctrl+K finds any scan or screen from anywhere.
-import { Activity, BookMarked, FolderOpen, Layers, ScanLine, Search } from "lucide-react";
+// for fatigue, the flaw list (/flaws) and one flaw (/flaws/<id>). The sidebar
+// groups them as Corrosion and Fatigue. Ctrl+K finds any scan or screen from anywhere.
+import { BookMarked, BookOpen, FolderOpen, Layers, ScanLine, Search, Spline, Waypoints } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Route, Switch, useLocation, useSearch } from "wouter";
 
@@ -12,6 +13,8 @@ import { CommandPalette, openPalette } from "@/components/CommandPalette";
 import { leaveTo } from "@/lib/leaving";
 import { isPackage, onOpenPackage, openPackage, type PackageToOpen } from "@/lib/openPackage";
 import { BatchList } from "@/screens/batches/BatchList";
+import { FlawList } from "@/screens/flaws/FlawList";
+import { FlawScreen } from "@/screens/flaws/FlawScreen";
 import { PackageDialog } from "@/screens/packages/PackageDialog";
 import { PresetsScreen } from "@/screens/presets/PresetsScreen";
 import { ScanList } from "@/screens/ScanList";
@@ -96,31 +99,44 @@ export function App() {
             <span>Go to…</span>
             <kbd className="ml-auto text-[11px]">Ctrl K</kbd>
           </button>
-          <NavItem
-            icon={<ScanLine />}
-            label="Scans"
-            active={(location === "/" || location.startsWith("/scans")) && !inBatch}
-            onClick={() => void leaveTo(navigate, "/")}
-          />
-          <NavItem
-            icon={<Layers />}
-            label="Batches"
-            active={inBatch}
-            onClick={() => void leaveTo(navigate, "/batches")}
-          />
-          <NavItem
-            icon={<BookMarked />}
-            label="Presets"
-            active={location.startsWith("/presets")}
-            onClick={() => void leaveTo(navigate, "/presets")}
-          />
-          <NavItem icon={<Activity />} label="Fatigue" soon />
+          <NavGroup label="Corrosion">
+            <NavItem
+              icon={<ScanLine />}
+              label="Scans"
+              active={(location === "/" || location.startsWith("/scans")) && !inBatch}
+              onClick={() => void leaveTo(navigate, "/")}
+            />
+            <NavItem
+              icon={<Layers />}
+              label="Batches"
+              active={inBatch}
+              onClick={() => void leaveTo(navigate, "/batches")}
+            />
+            <NavItem
+              icon={<BookMarked />}
+              label="Presets"
+              active={location.startsWith("/presets")}
+              onClick={() => void leaveTo(navigate, "/presets")}
+            />
+          </NavGroup>
+          <NavGroup label="Fatigue">
+            <NavItem
+              icon={<Spline />}
+              label="Flaws"
+              active={location.startsWith("/flaws")}
+              onClick={() => void leaveTo(navigate, "/flaws")}
+            />
+            <NavItem icon={<Waypoints />} label="Flaw batches" soon />
+            <NavItem icon={<BookOpen />} label="Fatigue presets" soon />
+          </NavGroup>
         </nav>
         <main className="min-w-0 flex-1 overflow-auto">
           <Switch key={imported}>
             <Route path="/" component={ScanList} />
             <Route path="/batches" component={BatchList} />
             <Route path="/presets" component={PresetsScreen} />
+            <Route path="/flaws" component={FlawList} />
+            <Route path="/flaws/:id">{(params) => <FlawScreen key={params.id} flawId={params.id} />}</Route>
             <Route path="/batches/:id">
               {(params) => (
                 <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
@@ -164,6 +180,15 @@ export function App() {
         )}
         {health.state === "failed" && <span className="text-destructive">Backend not reachable</span>}
       </footer>
+    </div>
+  );
+}
+
+function NavGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="mb-2 flex flex-col gap-0.5">
+      <div className="px-2 pt-1 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</div>
+      {children}
     </div>
   );
 }

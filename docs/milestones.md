@@ -282,7 +282,12 @@ Slices, in order, each verifiable on its own:
    - **Assessing:** a `fatigue_run` job assesses the inputs and histogram shown when it was asked for (refused, 409, when they have changed since, as corrosion's single runs); one going is joined, not doubled.
    - **Answers:** each with what changed when it no longer describes the flaw (inputs by name, histogram, engine), and its growth history rebuilt.
    - **The rest:** histogram bins by fingerprint, flaw batches (move, remove, order, delete with or without their flaws), fatigue presets with how many flaws each filled and how many differ now, and sources with their depths.
-3. **The sidebar groups and the flaw list.** Flaws with their state, answer, batch and preset; new flaw; search, sort and filter as on the scan list; flaws imported from v1 listed with their v1 result.
+3. **The sidebar groups and the flaw list** (done). Flaws with their state, answer, batch and preset; new flaw; search, sort and filter as on the scan list; flaws imported from v1 listed with their v1 result.
+
+   Done as: the sidebar's Corrosion and Fatigue groups (Flaw batches and Fatigue presets marked "soon" until their slices), and `/flaws` (`screens/flaws/FlawList.tsx`, its logic in `listState.ts`).
+   - **Rows:** name, flaw batch, histogram (depth, zone, source), the newest answer's remaining life and failure mode with the state when not up to date (why in its tooltip), and v1's remaining life when any flaw came from v1. Weld and location show from 1280 px, the preset from 1536 px.
+   - **Finding:** typed words over name, flaw batch, preset and source; a flaw batch filter (or those in none); a state filter counting what each state would show; a sort by any column, empty values last, else newest first. All kept in the address.
+   - **New flaw:** a name and a flaw batch (the filtered one to start with); it opens on its screen, which for now shows its batch, preset, weld and histogram until slice 4. Ctrl+K offers Flaws.
 4. **The flaw screen: inputs and histogram.**
    - The input panels, with v1's field rules.
    - The crack sketch.

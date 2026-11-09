@@ -445,3 +445,26 @@ export function updatePreset(presetId: string, draft: PresetDraft) {
 export function deletePreset(presetId: string) {
   return data(api.DELETE("/api/presets/{preset_id}", { params: { path: { preset_id: presetId } } }));
 }
+
+// ---------------------------------------------------------------- flaws (M8)
+export type FlawRow = Schemas["FlawRow"];
+export type FlawState = Schemas["FlawRow"]["state"];
+export type FlawSheet = Schemas["FlawSheet"];
+export type FlawBatch = Schemas["FlawBatch"];
+
+export function fetchFlaws() {
+  return data(api.GET("/api/flaws"));
+}
+
+export function fetchFlaw(flawId: string) {
+  return data(api.GET("/api/flaws/{flaw_id}", { params: { path: { flaw_id: flawId } } }));
+}
+
+/** A new flaw with no inputs or histogram yet, last in the flaw batch when one is given. */
+export function createFlaw(name: string, batchId: string | null) {
+  return data(api.POST("/api/flaws", { body: { name, batch_id: batchId } }));
+}
+
+export function fetchFlawBatches() {
+  return data(api.GET("/api/flaw-batches"));
+}
