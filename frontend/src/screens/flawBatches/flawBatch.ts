@@ -131,6 +131,11 @@ export function outcomeText(o: FlawBulkOutcome, of: number, done = false): strin
   return parts.join("; ") + "." + (o.notes.length ? ` ${o.notes.join(". ")}.` : "");
 }
 
+// ---------------------------------------------------------------- joint lists
+
+/** A flaw batch named after its joint list: "Riser A joints.xlsx" -> "Riser A joints". */
+export const batchNameOf = (fileName: string) => fileName.replace(/\.[^.]+$/, "").trim() || "Joint list";
+
 // ---------------------------------------------------------------- sources
 
 /** What the batch's source check found: the flaws whose source now differs, and those it couldn't read. */

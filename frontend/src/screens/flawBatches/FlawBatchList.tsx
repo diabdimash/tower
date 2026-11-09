@@ -1,6 +1,6 @@
 // Every flaw batch in this data folder, newest first, and making a new one.
 // A row opens the flaw batch.
-import { Plus, RefreshCw, Waypoints } from "lucide-react";
+import { FileSpreadsheet, Plus, RefreshCw, Waypoints } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/use-api";
 
 import { FlawBatchForm } from "./FlawBatchDialogs";
+import { ImportJointList } from "./ImportJointList";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const countFormat = new Intl.NumberFormat();
@@ -17,6 +18,7 @@ export function FlawBatchList() {
   const batches = useApi(fetchFlawBatches);
   const [, navigate] = useLocation();
   const [making, setMaking] = useState(false);
+  const [importing, setImporting] = useState(false);
   const all = batches.state === "ready" ? [...batches.value].sort((a, b) => b.created_at.localeCompare(a.created_at)) : [];
 
   return (
@@ -27,6 +29,10 @@ export function FlawBatchList() {
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" title="Reload" onClick={batches.reload}>
             <RefreshCw />
+          </Button>
+          <Button variant="outline" onClick={() => setImporting(true)} title="Make a flaw batch from a joint list in the MATLAB layout">
+            <FileSpreadsheet />
+            Import joint list…
           </Button>
           <Button onClick={() => setMaking(true)}>
             <Plus />
@@ -42,7 +48,9 @@ export function FlawBatchList() {
           <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
             <Waypoints className="size-6 text-muted-foreground" />
             <p className="font-medium">No flaw batches yet</p>
-            <p className="max-w-sm text-muted-foreground">A flaw batch is a set of flaws assessed together. Make one, then add flaws to it from the flaw list.</p>
+            <p className="max-w-sm text-muted-foreground">
+              A flaw batch is a set of flaws assessed together. Import a joint list as one, or make one and add flaws to it from the flaw list.
+            </p>
             <Button variant="outline" className="mt-2" onClick={() => setMaking(true)}>
               <Plus />
               New flaw batch
@@ -87,6 +95,7 @@ export function FlawBatchList() {
         ))}
 
       {making && <FlawBatchForm onClose={() => setMaking(false)} onSaved={(b) => navigate(`/flaw-batches/${b.id}`)} />}
+      {importing && <ImportJointList onClose={() => setImporting(false)} onImported={(b) => navigate(`/flaw-batches/${b.id}`)} />}
     </div>
   );
 }

@@ -336,7 +336,20 @@ Slices, in order, each verifiable on its own:
    - **Inputs for many flaws** (`services/flaw_bulk_inputs.py`, `api/routes/flaw_inputs.py`): their sheet (shared values, how many values the others have), a preview, and a change saved on every flaw or none, a refusal naming the flaws. A fatigue preset fills what it holds and becomes their preset; its water depth chooses each flaw's histogram at that depth from the flaw's own source and zone, and says where it couldn't.
    - **Sources:** when the flaw batch opens, every flaw's source is read again, each file once however many flaws share it. Flaws whose source now gives other bins are named, and marked in the table, with "Use the sources' current histograms"; unreachable sources are only said.
    - **The screen:** the flaws in the batch's order with their histogram, answer, state and v1's answer; what Assess will take, said before it starts; select to set inputs, assess or take out; add flaws from the flaw list (moving them out of any other flaw batch) or make one here; rename; delete with or without its flaws.
-8. **Joint lists.** Import a joint list as a flaw batch: the dialog (file, preset, source and depth), the rows that can't be read, then the batch. Tested on joint lists in the MATLAB layout, and against v1's `JointLoader` on the same files.
+8. **Joint lists** (done). Import a joint list as a flaw batch: the dialog (file, preset, source and depth), the rows that can't be read, then the batch. Tested on joint lists in the MATLAB layout, and against v1's `JointLoader` on the same files.
+
+   Done as: "Import joint list…" on the flaw batch list, over `store/joint_list.py` (reading), `services/joint_lists.py` (preview and import) and `POST /api/joint-lists/preview` and `/import`.
+   - **Reading:** as v1's `JointLoader` (and MATLAB's `loadJointList.m`): sheet "input" (any case, else the first), rows from 6, columns A to G, a row with no joint id skipped.
+     - Where v1 took a default, v2 refuses the row instead: a p that isn't a number (v1: 0), and an embedded crack without p above 0 (v1 assessed it at p = 0).
+     - A column of numbers alone (joint ids, zones) is read as whole numbers; v1 named such flaws "7.0" and refused zone "3.0".
+   - **Before anything is made**, every row that can't be a flaw is listed with why:
+     - the joint list's own refusals;
+     - the flaw rules over the preset's inputs (a crack deeper than the preset's wall);
+     - zones the source has no histogram for at that depth.
+
+     Joint ids used twice are noted, not refused. A depth the source doesn't offer is refused, naming those it does.
+   - **Import** makes the flaw batch of the readable rows in the file's order. Each flaw takes its crack from its row and every other input from the preset (linked), or v2's defaults. Each zone's histogram is read once before anything is made.
+   - **Against v1:** on the 35 MATLAB-layout workbooks on this machine (client files, read in place and kept out of the repo), v2 and v1 read 2,232 rows identically, in order. The only difference: 3 embedded cracks with p = 0, which v1 took and v2 refuses. `tests/test_backend_joint_list.py` holds the same comparison on made-up workbooks.
 9. **Export.** v1's Output and Summary sheets, then v2's, by a job, Save As first.
 10. **`.flaw` share and open.** Share from the flaw list, a flaw batch and a flaw's screen; open through Import files, drop and the desktop command line; merge or copies by M7's rules, with the histogram in the place readings take for scans.
 11. **Review.**

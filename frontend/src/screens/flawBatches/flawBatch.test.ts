@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { FlawBatchRun, FlawBulkSheet, FlawSourceCheck } from "../../api/client.ts";
-import { mixedNote, outcomeText, planText, runFraction, runText, shown, sourceSummary, toValues, typedKeys, withPreset } from "./flawBatch.ts";
+import { batchNameOf, mixedNote, outcomeText, planText, runFraction, runText, shown, sourceSummary, toValues, typedKeys, withPreset } from "./flawBatch.ts";
 
 test("what Assess will take, from the rows' states", () => {
   const plan = planText([{ state: "never" }, { state: "never" }, { state: "stale" }, { state: "up_to_date" }, { state: "not_ready" }]);
@@ -48,6 +48,12 @@ test("a change's outcome in a sentence", () => {
   const o = { changed: ["a", "b"], unchanged: [], now_stale: ["a"], preset: null, depth_moves: ["a"], notes: ["J-3 has no histogram yet, so none was chosen at 6000 ft"] };
   assert.equal(outcomeText(o, 3), "Changes the inputs of 2 flaws; 1 answer would go stale; 1 histogram would be chosen again at the preset's depth. J-3 has no histogram yet, so none was chosen at 6000 ft.");
   assert.equal(outcomeText({ ...o, changed: [], now_stale: [], depth_moves: [], notes: [] }, 3), "No flaw would change: they all have these values already.");
+});
+
+test("a joint list's flaw batch is named after its file", () => {
+  assert.equal(batchNameOf("Riser A joints.xlsx"), "Riser A joints");
+  assert.equal(batchNameOf("Maersk BS7910 Assessment - 1in.xls"), "Maersk BS7910 Assessment - 1in");
+  assert.equal(batchNameOf(".xlsx"), "Joint list");
 });
 
 test("what the sources' check found", () => {

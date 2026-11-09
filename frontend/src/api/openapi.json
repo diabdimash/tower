@@ -1307,6 +1307,49 @@
         "title": "Body_import_into_batch",
         "type": "object"
       },
+      "Body_import_joint_list": {
+        "properties": {
+          "batch_name": {
+            "maxLength": 200,
+            "title": "Batch Name",
+            "type": "string"
+          },
+          "file": {
+            "description": "A joint list: .xlsx or .xls, sheet \"input\"",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "water_depth_ft": {
+            "exclusiveMinimum": 0.0,
+            "title": "Water Depth Ft",
+            "type": "number"
+          }
+        },
+        "required": [
+          "file",
+          "source_id",
+          "water_depth_ft",
+          "batch_name"
+        ],
+        "title": "Body_import_joint_list",
+        "type": "object"
+      },
       "Body_import_scan": {
         "properties": {
           "file": {
@@ -1320,6 +1363,43 @@
           "file"
         ],
         "title": "Body_import_scan",
+        "type": "object"
+      },
+      "Body_preview_joint_list": {
+        "properties": {
+          "file": {
+            "description": "A joint list: .xlsx or .xls, sheet \"input\"",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "water_depth_ft": {
+            "exclusiveMinimum": 0.0,
+            "title": "Water Depth Ft",
+            "type": "number"
+          }
+        },
+        "required": [
+          "file",
+          "source_id",
+          "water_depth_ft"
+        ],
+        "title": "Body_preview_joint_list",
         "type": "object"
       },
       "Body_receive": {
@@ -4471,6 +4551,118 @@
         "title": "InputsChange",
         "type": "object"
       },
+      "JointListImported": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/FlawBatch"
+          },
+          "flaws": {
+            "title": "Flaws",
+            "type": "integer"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/RefusedRow"
+            },
+            "title": "Refused",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch",
+          "flaws",
+          "refused"
+        ],
+        "title": "JointListImported",
+        "type": "object"
+      },
+      "JointListPreview": {
+        "description": "What importing the joint list would make, before anything is: its flaws, the rows refused and why.",
+        "properties": {
+          "flaws": {
+            "items": {
+              "$ref": "#/components/schemas/JointRow"
+            },
+            "title": "Flaws",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/RefusedRow"
+            },
+            "title": "Refused",
+            "type": "array"
+          },
+          "sheet": {
+            "title": "Sheet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sheet",
+          "flaws",
+          "refused",
+          "notes"
+        ],
+        "title": "JointListPreview",
+        "type": "object"
+      },
+      "JointRow": {
+        "description": "One flaw a joint list gives.",
+        "properties": {
+          "crack_location": {
+            "title": "Crack Location",
+            "type": "string"
+          },
+          "embedment_p_mm": {
+            "title": "Embedment P Mm",
+            "type": "number"
+          },
+          "initial_2c_mm": {
+            "title": "Initial 2C Mm",
+            "type": "number"
+          },
+          "initial_a_mm": {
+            "title": "Initial A Mm",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "weld_type": {
+            "title": "Weld Type",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "weld_type",
+          "crack_location",
+          "initial_a_mm",
+          "initial_2c_mm",
+          "embedment_p_mm",
+          "zone"
+        ],
+        "title": "JointRow",
+        "type": "object"
+      },
       "Lowest": {
         "properties": {
           "level": {
@@ -5373,6 +5565,37 @@
           "state"
         ],
         "title": "ReceivedPackage",
+        "type": "object"
+      },
+      "RefusedRow": {
+        "description": "A row that can't be a flaw, and why.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "why"
+        ],
+        "title": "RefusedRow",
         "type": "object"
       },
       "RemainingLifeLimits": {
@@ -11505,6 +11728,130 @@
         "summary": "Get Histogram Bins",
         "tags": [
           "flaws"
+        ]
+      }
+    },
+    "/api/joint-lists/import": {
+      "post": {
+        "description": "A new flaw batch of the joint list's readable rows, one flaw each, in its order; refused rows are left out.",
+        "operationId": "import_joint_list",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_joint_list"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JointListImported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Import Joint List",
+        "tags": [
+          "joint lists"
+        ]
+      }
+    },
+    "/api/joint-lists/preview": {
+      "post": {
+        "description": "The flaws importing the joint list would make, with the preset's inputs\n(v2's defaults without one) and the source's histograms at this depth,\nand every row refused with why. Nothing is made. 422 for a file that\nisn't a joint list, or a depth the source has no histograms at.",
+        "operationId": "preview_joint_list",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_joint_list"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JointListPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Preview Joint List",
+        "tags": [
+          "joint lists"
         ]
       }
     },

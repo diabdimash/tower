@@ -674,3 +674,38 @@ export function checkFlawSources(flawIds: string[]) {
 export function takeSourceHistograms(flawIds: string[]) {
   return data(api.POST("/api/flaw-inputs/histograms/from-source", { body: { flaw_ids: flawIds } }));
 }
+
+// ---------------------------------------------------------------- joint lists (M8 slice 8)
+export type JointListPreview = Schemas["JointListPreview"];
+export type JointListImported = Schemas["JointListImported"];
+export type JointListAsk = { file: File; sourceId: string; waterDepthFt: number; presetId: string | null };
+
+function jointListForm({ file, sourceId, waterDepthFt, presetId }: JointListAsk, batchName?: string): FormData {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  form.append("source_id", sourceId);
+  form.append("water_depth_ft", String(waterDepthFt));
+  if (presetId) form.append("preset_id", presetId);
+  if (batchName !== undefined) form.append("batch_name", batchName);
+  return form;
+}
+
+/** What importing the joint list would make, and the rows refused with why; nothing is made. */
+export function previewJointList(ask: JointListAsk) {
+  return data(
+    api.POST("/api/joint-lists/preview", {
+      body: { file: "", source_id: ask.sourceId, water_depth_ft: ask.waterDepthFt },
+      bodySerializer: () => jointListForm(ask),
+    }),
+  );
+}
+
+/** A new flaw batch of the joint list's readable rows. */
+export function importJointList(ask: JointListAsk, batchName: string) {
+  return data(
+    api.POST("/api/joint-lists/import", {
+      body: { file: "", source_id: ask.sourceId, water_depth_ft: ask.waterDepthFt, batch_name: batchName },
+      bodySerializer: () => jointListForm(ask, batchName),
+    }),
+  );
+}

@@ -23,6 +23,7 @@ from backend.services.flaw_packages import FlawPackageService
 from backend.services.flaw_batch_runs import FlawBatchRunService
 from backend.services.flaw_bulk_inputs import FlawBulkInputsService
 from backend.services.flaws import FlawService
+from backend.services.joint_lists import JointListService
 from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
 from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
@@ -128,6 +129,7 @@ class Backend:
     flaw_service: FlawService = field(init=False)   # the fatigue screens' flaws, batches, presets and sources
     flaw_batch_runs: FlawBatchRunService = field(init=False)   # assessing a flaw batch's flaws (M8 slice 7)
     flaw_bulk_inputs: FlawBulkInputsService = field(init=False)   # many flaws' inputs at once, and their sources
+    joint_lists: JointListService = field(init=False)   # a joint list imported as a flaw batch (M8 slice 8)
 
     @property
     def engine_version(self) -> str:
@@ -179,6 +181,8 @@ class Backend:
             self.flaw_batches, self.flaws, self.jobs, self.flaw_service.rows, self.fatigue_runs.busy))
         self.fatigue_runs.assessing_in_batch = self.flaw_batch_runs.assessing   # a flaw batch run still to do the flaw
         object.__setattr__(self, 'flaw_bulk_inputs', FlawBulkInputsService(self.flaws, self.fatigue_presets, self.fatigue))
+        object.__setattr__(self, 'joint_lists', JointListService(self.flaws, self.flaw_batches, self.fatigue_presets,
+                                                                 self.fatigue))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:
