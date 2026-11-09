@@ -326,10 +326,16 @@ Slices, in order, each verifiable on its own:
    - **List:** each preset with whether it came from v1, how many inputs it holds, its water depth, and how many flaws were last filled from it and how many of those differ now. That count opens the flaw list on those flaws (a new `preset` filter in its address, shown as a removable chip).
    - **New and edit:** a name, a description, an optional water depth, and each input with a tick for whether the preset holds it (typing a value holds it); choices send their own type. Editing changes no flaw; deleting says how many flaws keep their inputs and no longer name it.
    - **Save as preset…** on a flaw's inputs (saved first): holds every input but the crack itself (weld type, location, a, 2c, p), as v1's Standard preset does, 40 of 45. The flaw's histogram depth is offered as a hint, not held.
-7. **Flaw batches.**
+7. **Flaw batches** (done).
    - The list and the batch screen: table, state and answers, select and set inputs or apply a preset, move flaws in and out.
    - Batch runs with progress and cancel.
    - The changed-source notice for the batch.
+
+   Done as: `/flaw-batches` and `/flaw-batches/<id>` (`screens/flawBatches/`), in the sidebar and Ctrl+K; the flaw list's flaw batch names open them.
+   - **Runs** (`services/flaw_batch_runs.py`, job `flaw_batch_run`, routes in `api/routes/flaw_batch_runs.py`): as corrosion's batch runs. Assess takes the flaws never assessed, stale or by an older engine (or those selected), each with its inputs and histogram pinned when asked; flaws without inputs or a histogram, or being assessed on their own, are listed, not taken. One flaw batch run goes at a time, asking again joins it, and cancel stops the rest. A flaw a run still has to do can't be assessed alone or deleted meanwhile. A finished run names each flaw it couldn't assess and why.
+   - **Inputs for many flaws** (`services/flaw_bulk_inputs.py`, `api/routes/flaw_inputs.py`): their sheet (shared values, how many values the others have), a preview, and a change saved on every flaw or none, a refusal naming the flaws. A fatigue preset fills what it holds and becomes their preset; its water depth chooses each flaw's histogram at that depth from the flaw's own source and zone, and says where it couldn't.
+   - **Sources:** when the flaw batch opens, every flaw's source is read again, each file once however many flaws share it. Flaws whose source now gives other bins are named, and marked in the table, with "Use the sources' current histograms"; unreachable sources are only said.
+   - **The screen:** the flaws in the batch's order with their histogram, answer, state and v1's answer; what Assess will take, said before it starts; select to set inputs, assess or take out; add flaws from the flaw list (moving them out of any other flaw batch) or make one here; rename; delete with or without its flaws.
 8. **Joint lists.** Import a joint list as a flaw batch: the dialog (file, preset, source and depth), the rows that can't be read, then the batch. Tested on joint lists in the MATLAB layout, and against v1's `JointLoader` on the same files.
 9. **Export.** v1's Output and Summary sheets, then v2's, by a job, Save As first.
 10. **`.flaw` share and open.** Share from the flaw list, a flaw batch and a flaw's screen; open through Import files, drop and the desktop command line; merge or copies by M7's rules, with the histogram in the place readings take for scans.

@@ -2,7 +2,8 @@
 // a status bar saying which engine and data folder this window is working on.
 // Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
 // the batches (/batches) and one batch (/batches/<id>), and the presets (/presets);
-// for fatigue, the flaw list (/flaws), one flaw (/flaws/<id>) and the fatigue presets (/fatigue-presets). The sidebar
+// for fatigue, the flaw list (/flaws), one flaw (/flaws/<id>), the flaw batches (/flaw-batches) and one
+// flaw batch (/flaw-batches/<id>), and the fatigue presets (/fatigue-presets). The sidebar
 // groups them as Corrosion and Fatigue. Ctrl+K finds any scan or screen from anywhere.
 import { BookMarked, BookOpen, FolderOpen, Layers, ScanLine, Search, Spline, Waypoints } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -14,6 +15,8 @@ import { leaveTo } from "@/lib/leaving";
 import { isPackage, onOpenPackage, openPackage, type PackageToOpen } from "@/lib/openPackage";
 import { BatchList } from "@/screens/batches/BatchList";
 import { FatiguePresetsScreen } from "@/screens/fatiguePresets/FatiguePresetsScreen";
+import { FlawBatchList } from "@/screens/flawBatches/FlawBatchList";
+import { FlawBatchScreen } from "@/screens/flawBatches/FlawBatchScreen";
 import { FlawList } from "@/screens/flaws/FlawList";
 import { FlawScreen } from "@/screens/flaws/FlawScreen";
 import { PackageDialog } from "@/screens/packages/PackageDialog";
@@ -127,7 +130,12 @@ export function App() {
               active={location.startsWith("/flaws")}
               onClick={() => void leaveTo(navigate, "/flaws")}
             />
-            <NavItem icon={<Waypoints />} label="Flaw batches" soon />
+            <NavItem
+              icon={<Waypoints />}
+              label="Flaw batches"
+              active={location.startsWith("/flaw-batches")}
+              onClick={() => void leaveTo(navigate, "/flaw-batches")}
+            />
             <NavItem
               icon={<BookOpen />}
               label="Fatigue presets"
@@ -143,6 +151,8 @@ export function App() {
             <Route path="/presets" component={PresetsScreen} />
             <Route path="/flaws" component={FlawList} />
             <Route path="/fatigue-presets" component={FatiguePresetsScreen} />
+            <Route path="/flaw-batches" component={FlawBatchList} />
+            <Route path="/flaw-batches/:id">{(params) => <FlawBatchScreen key={params.id} batchId={params.id} />}</Route>
             <Route path="/flaws/:id">{(params) => <FlawScreen key={params.id} flawId={params.id} />}</Route>
             <Route path="/batches/:id">
               {(params) => (

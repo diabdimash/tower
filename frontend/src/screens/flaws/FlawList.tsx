@@ -197,7 +197,22 @@ function Table({ rows, list, anyV1, onSort }: TableProps) {
                 {row.name}
               </td>
               <td className="truncate px-3 py-1.5">
-                {row.batch ? <span title={`In ${row.batch.name}`}>{row.batch.name}</span> : <span className="text-muted-foreground">–</span>}
+                {row.batch ? (
+                  <a
+                    href={`/flaw-batches/${row.batch.id}`}
+                    title={`Open ${row.batch.name}`}
+                    className="hover:underline"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      navigate(`/flaw-batches/${row.batch!.id}`);
+                    }}
+                  >
+                    {row.batch.name}
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground">–</span>
+                )}
               </td>
               {wider && (
                 <td className="truncate px-3 py-1.5 text-muted-foreground" title={row.preset ? `Its inputs were last filled from ${row.preset.name}` : undefined}>

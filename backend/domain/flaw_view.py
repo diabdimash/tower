@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from backend.domain.fatigue_assessment import FatigueAssessment, FlawInputs
 from backend.domain.fatigue_preset import FatiguePreset
-from backend.domain.flaw import Flaw, StressHistogram
+from backend.domain.flaw import Flaw, SourceCheck, StressHistogram
 from backend.domain.flaw_fields import FieldRule
 from backend.domain.v1_import import V1HistogramChoice
 
@@ -296,3 +296,55 @@ class FatigueRun(BaseModel):
     seconds: float
     assessment_id: Optional[str]
     error: Optional[str]
+
+
+# ---------------------------------------------------------------- many flaws at once (M8 slice 7)
+
+class FlawChoice(BaseModel):
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    flaw_ids: List[str] = Field(min_length=1)
+
+
+class FlawBulkSheet(BaseModel):
+    """
+    The chosen flaws' inputs together: each input they agree on with its
+    value, each they differ on with how many values it has. A flaw without
+    inputs counts as v2's defaults, as its own screen shows them.
+    """
+    model_config = ConfigDict(frozen=True)
+
+    flaws: int
+    agreed: Dict[str, Any]
+    mixed: Dict[str, int]              # input -> how many different values
+    without_inputs: List[str]          # flaw ids
+    presets: Dict[str, int]            # fatigue preset name -> flaws filled from it ("" for none)
+
+
+class FlawBulkChange(BaseModel):
+    """Set these inputs on every flaw chosen: a fatigue preset's first, then the values typed. Nothing else changes."""
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    flaw_ids: List[str] = Field(min_length=1)
+    values: Dict[str, Any] = {}
+    preset_id: Optional[str] = None
+
+
+class FlawBulkOutcome(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    changed: List[str]                 # flaw ids whose inputs changed
+    unchanged: List[str]               # already had every value
+    now_stale: List[str]               # changed, and their newest answer, up to date before, is now stale
+    preset: Optional[NamedRef]
+    depth_moves: List[str]             # flaws whose histogram the preset's water depth re-chooses (or would)
+    notes: List[str]                   # what the preset's water depth couldn't do, flaw by flaw
+
+
+class FlawSourceCheck(BaseModel):
+    """One flaw's histogram checked against its source."""
+    model_config = ConfigDict(frozen=True)
+
+    flaw_id: str
+    name: str
+    check: SourceCheck

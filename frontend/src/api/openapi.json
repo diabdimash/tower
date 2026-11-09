@@ -2854,6 +2854,363 @@
         "title": "FlawBatchDraft",
         "type": "object"
       },
+      "FlawBatchRun": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "eta_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Seconds"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/FlawRunFailure"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "left_out": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Left Out",
+            "type": "object"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "queued_behind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued Behind"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Reasons",
+            "type": "object"
+          },
+          "running": {
+            "items": {
+              "$ref": "#/components/schemas/FlawProgress"
+            },
+            "title": "Running",
+            "type": "array"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stopping": {
+            "title": "Stopping",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "batch_id",
+          "state",
+          "stopping",
+          "chosen",
+          "reasons",
+          "left_out",
+          "total",
+          "done",
+          "failed",
+          "cancelled",
+          "pending",
+          "running",
+          "failures",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "seconds",
+          "eta_seconds",
+          "queued_behind"
+        ],
+        "title": "FlawBatchRun",
+        "type": "object"
+      },
+      "FlawBatchRunOrder": {
+        "additionalProperties": false,
+        "description": "Assess the flaws that need it, or exactly those named (Assess selected).",
+        "properties": {
+          "flaw_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flaw Ids"
+          }
+        },
+        "title": "FlawBatchRunOrder",
+        "type": "object"
+      },
+      "FlawBatchRunStart": {
+        "properties": {
+          "joined": {
+            "title": "Joined",
+            "type": "boolean"
+          },
+          "run": {
+            "$ref": "#/components/schemas/FlawBatchRun"
+          }
+        },
+        "required": [
+          "run",
+          "joined"
+        ],
+        "title": "FlawBatchRunStart",
+        "type": "object"
+      },
+      "FlawBulkChange": {
+        "additionalProperties": false,
+        "description": "Set these inputs on every flaw chosen: a fatigue preset's first, then the values typed. Nothing else changes.",
+        "properties": {
+          "flaw_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Flaw Ids",
+            "type": "array"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "values": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "flaw_ids"
+        ],
+        "title": "FlawBulkChange",
+        "type": "object"
+      },
+      "FlawBulkOutcome": {
+        "properties": {
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "depth_moves": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depth Moves",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "now_stale": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Now Stale",
+            "type": "array"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unchanged": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unchanged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "unchanged",
+          "now_stale",
+          "preset",
+          "depth_moves",
+          "notes"
+        ],
+        "title": "FlawBulkOutcome",
+        "type": "object"
+      },
+      "FlawBulkSheet": {
+        "description": "The chosen flaws' inputs together: each input they agree on with its\nvalue, each they differ on with how many values it has. A flaw without\ninputs counts as v2's defaults, as its own screen shows them.",
+        "properties": {
+          "agreed": {
+            "additionalProperties": true,
+            "title": "Agreed",
+            "type": "object"
+          },
+          "flaws": {
+            "title": "Flaws",
+            "type": "integer"
+          },
+          "mixed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Mixed",
+            "type": "object"
+          },
+          "presets": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Presets",
+            "type": "object"
+          },
+          "without_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Inputs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "flaws",
+          "agreed",
+          "mixed",
+          "without_inputs",
+          "presets"
+        ],
+        "title": "FlawBulkSheet",
+        "type": "object"
+      },
+      "FlawChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "flaw_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Flaw Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "flaw_ids"
+        ],
+        "title": "FlawChoice",
+        "type": "object"
+      },
       "FlawDraft": {
         "additionalProperties": false,
         "description": "A new flaw's name, or a flaw renamed.",
@@ -3251,6 +3608,48 @@
         "title": "FlawInputsChange",
         "type": "object"
       },
+      "FlawProgress": {
+        "properties": {
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraction"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "flaw_id",
+          "name",
+          "fraction",
+          "stage"
+        ],
+        "title": "FlawProgress",
+        "type": "object"
+      },
       "FlawRow": {
         "properties": {
           "answer": {
@@ -3374,6 +3773,30 @@
         "title": "FlawRow",
         "type": "object"
       },
+      "FlawRunFailure": {
+        "description": "A flaw the run couldn't assess, and why.",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flaw_id",
+          "name",
+          "error"
+        ],
+        "title": "FlawRunFailure",
+        "type": "object"
+      },
       "FlawSheet": {
         "description": "A flaw's inputs as its screen shows them (v2's defaults until set), with its preset, histogram and field rules.",
         "properties": {
@@ -3455,6 +3878,29 @@
           "fields"
         ],
         "title": "FlawSheet",
+        "type": "object"
+      },
+      "FlawSourceCheck": {
+        "description": "One flaw's histogram checked against its source.",
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/SourceCheck"
+          },
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flaw_id",
+          "name",
+          "check"
+        ],
+        "title": "FlawSourceCheck",
         "type": "object"
       },
       "FlawV1Answer": {
@@ -8442,6 +8888,131 @@
         ]
       }
     },
+    "/api/flaw-batch-runs/{job_id}": {
+      "get": {
+        "operationId": "get_flaw_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatchRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Flaw Batch Run",
+        "tags": [
+          "flaw batch runs"
+        ]
+      }
+    },
+    "/api/flaw-batch-runs/{job_id}/cancel": {
+      "post": {
+        "description": "Flaws not started aren't; a running one stops at its next report; finished ones keep their answers.",
+        "operationId": "cancel_flaw_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatchRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Cancel Flaw Batch Run",
+        "tags": [
+          "flaw batch runs"
+        ]
+      }
+    },
     "/api/flaw-batches": {
       "get": {
         "operationId": "list_flaw_batches",
@@ -9116,6 +9687,468 @@
         "summary": "Remove Flaws",
         "tags": [
           "flaw batches"
+        ]
+      }
+    },
+    "/api/flaw-batches/{batch_id}/runs": {
+      "post": {
+        "description": "Assess the flaw batch's flaws that need it (never assessed, stale, older\nengine), or exactly those named, each with the inputs and histogram it has\nnow; flaws without inputs or a histogram, or being assessed on their own,\nare listed rather than taken. A run of the flaw batch already going is\nreturned (joined) instead. Runs go one flaw batch at a time; others queue.\n409 when nothing can be assessed.",
+        "operationId": "start_flaw_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawBatchRunOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatchRunStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Start Flaw Batch Run",
+        "tags": [
+          "flaw batch runs"
+        ]
+      }
+    },
+    "/api/flaw-batches/{batch_id}/runs/latest": {
+      "get": {
+        "description": "The flaw batch's newest run, in whatever state; null if it has never had one.",
+        "operationId": "latest_flaw_batch_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FlawBatchRun"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Flaw Batch Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Latest Flaw Batch Run",
+        "tags": [
+          "flaw batch runs"
+        ]
+      }
+    },
+    "/api/flaw-inputs": {
+      "post": {
+        "description": "Set the values given (after a fatigue preset's, if one is named) on every\nflaw chosen, and nothing else, under the rules one flaw's inputs follow. A\nvalue refused for any flaw is 422 with the flaws named, and saves nothing.\nA preset's water depth then re-chooses each flaw's histogram at that depth;\nnotes say where it couldn't.",
+        "operationId": "flaw_bulk_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawBulkChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBulkOutcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Flaw Bulk Change",
+        "tags": [
+          "flaw inputs"
+        ]
+      }
+    },
+    "/api/flaw-inputs/histograms/from-source": {
+      "post": {
+        "description": "Take the bins each flaw's source gives now; returns the flaws whose histogram changed.",
+        "operationId": "use_source_histograms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Use Source Histograms",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Use Source Histograms",
+        "tags": [
+          "flaw inputs"
+        ]
+      }
+    },
+    "/api/flaw-inputs/preview": {
+      "post": {
+        "description": "What the change would do (flaws changed, answers made stale, histograms re-chosen), or 422; nothing saved.",
+        "operationId": "flaw_bulk_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawBulkChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBulkOutcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Flaw Bulk Preview",
+        "tags": [
+          "flaw inputs"
+        ]
+      }
+    },
+    "/api/flaw-inputs/sheet": {
+      "post": {
+        "description": "The chosen flaws' inputs together: those they agree on, and how many values each of the others has.",
+        "operationId": "flaw_bulk_sheet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBulkSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Flaw Bulk Sheet",
+        "tags": [
+          "flaw inputs"
+        ]
+      }
+    },
+    "/api/flaw-inputs/source-checks": {
+      "post": {
+        "description": "Each flaw's histogram against its source, read again now (each source file once); nothing changes.",
+        "operationId": "flaw_source_checks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlawSourceCheck"
+                  },
+                  "title": "Response Flaw Source Checks",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Flaw Source Checks",
+        "tags": [
+          "flaw inputs"
         ]
       }
     },

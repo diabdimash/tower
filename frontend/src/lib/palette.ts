@@ -48,6 +48,7 @@ export function entriesFor(scans: PaletteScan[], location: string, batches: Pale
   entries.push({ id: "batches", group: "Go to", title: "Batches", hint: "every batch", to: "/batches" });
   entries.push({ id: "presets", group: "Go to", title: "Presets", hint: "make and edit presets", to: "/presets" });
   entries.push({ id: "flaws", group: "Go to", title: "Flaws", hint: "fatigue · every flaw", to: "/flaws" });
+  entries.push({ id: "flaw-batches", group: "Go to", title: "Flaw batches", hint: "fatigue · every flaw batch", to: "/flaw-batches" });
   entries.push({ id: "fatigue-presets", group: "Go to", title: "Fatigue presets", hint: "fatigue · make and edit presets", to: "/fatigue-presets" });
   for (const batch of batches) {
     entries.push({

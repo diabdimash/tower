@@ -21,6 +21,7 @@ TASKS = {
     'batch_run': 'backend.jobs.batch_run',
     'assess_fatigue': 'backend.jobs.assess_fatigue',
     'fatigue_run': 'backend.jobs.fatigue_run',
+    'flaw_batch_run': 'backend.jobs.flaw_batch_run',
     'import_v1': 'backend.jobs.import_v1',
     'compare_v1': 'backend.jobs.compare_v1',
     'export_readings': 'backend.jobs.export_readings',

@@ -593,3 +593,84 @@ export function updateFatiguePreset(presetId: string, draft: FatiguePresetDraft)
 export function deleteFatiguePreset(presetId: string) {
   return data(api.DELETE("/api/fatigue-presets/{preset_id}", { params: { path: { preset_id: presetId } } }));
 }
+
+// ---------------------------------------------------------------- flaw batches (M8 slice 7)
+export type FlawBatchRun = Schemas["FlawBatchRun"];
+export type FlawBatchRunStart = Schemas["FlawBatchRunStart"];
+export type FlawBulkSheet = Schemas["FlawBulkSheet"];
+export type FlawBulkChange = Schemas["FlawBulkChange"];
+export type FlawBulkOutcome = Schemas["FlawBulkOutcome"];
+export type FlawSourceCheck = Schemas["FlawSourceCheck"];
+export type FlawBatchDeletion = Schemas["FlawBatchDeletion"];
+
+export function fetchFlawBatch(batchId: string) {
+  return data(api.GET("/api/flaw-batches/{batch_id}", { params: { path: { batch_id: batchId } } }));
+}
+
+export function createFlawBatch(name: string, description: string | null) {
+  return data(api.POST("/api/flaw-batches", { body: { name, description } }));
+}
+
+export function renameFlawBatch(batchId: string, name: string, description: string | null) {
+  return data(api.PUT("/api/flaw-batches/{batch_id}", { params: { path: { batch_id: batchId } }, body: { name, description } }));
+}
+
+/** The flaw batch's flaws in its order, each as the flaw list shows it. */
+export function fetchFlawBatchRows(batchId: string) {
+  return data(api.GET("/api/flaw-batches/{batch_id}/flaws", { params: { path: { batch_id: batchId } } }));
+}
+
+/** Move flaws into the flaw batch, last, out of any other. */
+export function moveFlaws(batchId: string, flawIds: string[]) {
+  return data(api.POST("/api/flaw-batches/{batch_id}/flaws", { params: { path: { batch_id: batchId } }, body: { flaw_ids: flawIds } }));
+}
+
+/** Take flaws out of the flaw batch; they stay, in none. */
+export function removeFlaws(batchId: string, flawIds: string[]) {
+  return data(api.POST("/api/flaw-batches/{batch_id}/flaws/remove", { params: { path: { batch_id: batchId } }, body: { flaw_ids: flawIds } }));
+}
+
+export function fetchFlawBatchDeletion(batchId: string) {
+  return data(api.GET("/api/flaw-batches/{batch_id}/deletion", { params: { path: { batch_id: batchId } } }));
+}
+
+export function deleteFlawBatch(batchId: string, withFlaws: boolean) {
+  return data(api.DELETE("/api/flaw-batches/{batch_id}", { params: { path: { batch_id: batchId }, query: { with_flaws: withFlaws } } }));
+}
+
+export function startFlawBatchRun(batchId: string, flawIds?: string[]) {
+  return data(api.POST("/api/flaw-batches/{batch_id}/runs", { params: { path: { batch_id: batchId } }, body: { flaw_ids: flawIds ?? null } }));
+}
+
+export function fetchLatestFlawBatchRun(batchId: string) {
+  return data(api.GET("/api/flaw-batches/{batch_id}/runs/latest", { params: { path: { batch_id: batchId } } }));
+}
+
+export function fetchFlawBatchRun(jobId: string) {
+  return data(api.GET("/api/flaw-batch-runs/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
+export function cancelFlawBatchRun(jobId: string) {
+  return data(api.POST("/api/flaw-batch-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
+}
+
+export function fetchFlawBulkSheet(flawIds: string[]) {
+  return data(api.POST("/api/flaw-inputs/sheet", { body: { flaw_ids: flawIds } }));
+}
+
+/** What the change would do, or a 422 naming what it refuses; nothing saved. */
+export function previewFlawBulkChange(change: FlawBulkChange) {
+  return data(api.POST("/api/flaw-inputs/preview", { body: change }));
+}
+
+export function applyFlawBulkChange(change: FlawBulkChange) {
+  return data(api.POST("/api/flaw-inputs", { body: change }));
+}
+
+export function checkFlawSources(flawIds: string[]) {
+  return data(api.POST("/api/flaw-inputs/source-checks", { body: { flaw_ids: flawIds } }));
+}
+
+export function takeSourceHistograms(flawIds: string[]) {
+  return data(api.POST("/api/flaw-inputs/histograms/from-source", { body: { flaw_ids: flawIds } }));
+}

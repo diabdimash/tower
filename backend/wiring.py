@@ -20,6 +20,8 @@ from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
 from backend.services.fatigue_runs import FatigueRunService
 from backend.services.flaw_packages import FlawPackageService
+from backend.services.flaw_batch_runs import FlawBatchRunService
+from backend.services.flaw_bulk_inputs import FlawBulkInputsService
 from backend.services.flaws import FlawService
 from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
@@ -124,6 +126,8 @@ class Backend:
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
     fatigue_runs: FatigueRunService = field(init=False)   # a flaw assessed from its screen (M8)
     flaw_service: FlawService = field(init=False)   # the fatigue screens' flaws, batches, presets and sources
+    flaw_batch_runs: FlawBatchRunService = field(init=False)   # assessing a flaw batch's flaws (M8 slice 7)
+    flaw_bulk_inputs: FlawBulkInputsService = field(init=False)   # many flaws' inputs at once, and their sources
 
     @property
     def engine_version(self) -> str:
@@ -168,8 +172,13 @@ class Backend:
             self.scans, self.assessments, imports, V1ComparisonStore(self.db), self.batches, self.jobs))
         object.__setattr__(self, 'v1_fatigue_comparison', V1FatigueComparisonService(self.flaws, self.fatigue, imports))
         object.__setattr__(self, 'fatigue_runs', FatigueRunService(self.flaws, self.jobs))
-        object.__setattr__(self, 'flaw_service', FlawService(self.flaws, self.fatigue, self.flaw_batches,
-                                                             self.fatigue_presets, imports, self.fatigue_runs.busy))
+        object.__setattr__(self, 'flaw_service', FlawService(
+            self.flaws, self.fatigue, self.flaw_batches, self.fatigue_presets, imports,
+            lambda flaw_id: self.fatigue_runs.busy(flaw_id) or self.flaw_batch_runs.assessing(flaw_id)))
+        object.__setattr__(self, 'flaw_batch_runs', FlawBatchRunService(
+            self.flaw_batches, self.flaws, self.jobs, self.flaw_service.rows, self.fatigue_runs.busy))
+        self.fatigue_runs.assessing_in_batch = self.flaw_batch_runs.assessing   # a flaw batch run still to do the flaw
+        object.__setattr__(self, 'flaw_bulk_inputs', FlawBulkInputsService(self.flaws, self.fatigue_presets, self.fatigue))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:

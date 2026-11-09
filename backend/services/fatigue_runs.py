@@ -8,7 +8,7 @@ flaw has at most one run going at a time.
 """
 
 from datetime import datetime, timezone
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 from backend.domain.fatigue_assessment import FlawInputs
 from backend.domain.flaw_view import FatigueAssessOrder, FatigueRun
@@ -26,6 +26,7 @@ class FatigueRunService:
     def __init__(self, flaws: FlawStore, jobs: JobRunner):
         self.flaws = flaws
         self.jobs = jobs
+        self.assessing_in_batch: Callable[[str], bool] = lambda flaw_id: False   # set by the wiring
 
     def start(self, flaw_id: str, order: FatigueAssessOrder) -> Tuple[FatigueRun, bool]:
         """
@@ -43,6 +44,9 @@ class FatigueRunService:
             raise ChangedSinceShown('the inputs have been changed elsewhere since they were shown')
         if flaw.histogram.fingerprint != order.histogram_fingerprint:
             raise ChangedSinceShown('the stress histogram has been changed elsewhere since it was shown')
+        if self.assessing_in_batch(flaw_id):
+            raise AlreadyBeingAssessed(f"{flaw.name} is still to be assessed by its flaw batch's run; "
+                                       'wait for it or cancel it first')
 
         pins = {'inputs': inputs.model_dump(mode='json'), 'histogram': flaw.histogram.model_dump(mode='json')}
         job, created = self.jobs.store.create_unless_pending(FATIGUE_RUN_JOB, flaw_id, name=flaw.name, params=pins)

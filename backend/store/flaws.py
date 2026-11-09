@@ -10,7 +10,7 @@ import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -80,6 +80,28 @@ class FlawStore:
             conn.execute('UPDATE flaws SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
                          (inputs.model_dump_json(), preset_id, flaw_id))
         return inputs, preset_id
+
+    def change_many_inputs(self, flaw_ids: Sequence[str],
+                           change: Callable[[str, Optional[FlawInputs], Optional[str]], Tuple[FlawInputs, Optional[str]]],
+                           verdict: Callable[[], None]) -> Dict[str, Tuple[FlawInputs, Optional[str]]]:
+        """
+        change_inputs for many flaws under one write lock: each flaw's inputs
+        and preset id as change makes them, then verdict(), which may raise to
+        leave every flaw as it was (as ScanStore.change_many_inputs).
+        """
+        out = {}
+        with self.db.transaction() as conn:
+            for flaw_id in flaw_ids:
+                row = conn.execute('SELECT inputs_json, inputs_preset_id FROM flaws WHERE id = ?', (flaw_id,)).fetchone()
+                if row is None:
+                    raise FlawNotFound(flaw_id)
+                current = FlawInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
+                inputs, preset_id = change(flaw_id, current, row['inputs_preset_id'])
+                conn.execute('UPDATE flaws SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
+                             (inputs.model_dump_json(), preset_id, flaw_id))
+                out[flaw_id] = (inputs, preset_id)
+            verdict()
+        return out
 
     def inputs_preset_id(self, flaw_id: str) -> Optional[str]:
         """The fatigue preset the flaw's inputs were last filled from, if any."""
