@@ -26,6 +26,7 @@ from backend.services.batches import NotInBatch, ScanBusy
 from backend.services.assessments import NoInputs as NoScanInputs
 from backend.services.fatigue import HistoryUnavailable, NoHistogram
 from backend.services.fatigue import NoInputs as NoFlawInputs
+from backend.services.flaws import FatiguePresetNameTaken, FlawBusy, HistogramNotFound, NotInThisFlawBatch
 from backend.services.compress import NotCompressible, NothingToCompress, ReadingsSavedSince
 from backend.services.readings_edit import ReadingsBusy, ReadingsReshaped, RejectedEdit
 from backend.services.readings_export import ExportNotFound, ExportNotReady, TooWideForExcel
@@ -48,12 +49,12 @@ logger = logging.getLogger(__name__)
 
 NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound,
-             ReadingsVersionNotFound, ExportNotFound, HistogramSourceNotFound)
-REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch)   # a file or value the backend can't use: 422, like rejected inputs
+             ReadingsVersionNotFound, ExportNotFound, HistogramSourceNotFound, HistogramNotFound)
+REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch, NotInThisFlawBatch)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (PackageNotReady, NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
              NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken,
-             HistogramSourceTaken,
+             HistogramSourceTaken, FlawBusy, FatiguePresetNameTaken,
              ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible)
 
 

@@ -2,7 +2,7 @@
 """Where imported scans came from in v1, and v1's results for them."""
 
 import json
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from backend.domain.fatigue_assessment import FlawInputs
 from backend.domain.v1_import import V1FatigueResult, V1Flaw, V1HistogramChoice, V1Result, V1Scan
@@ -68,6 +68,13 @@ class V1ImportStore:
             return None
         return V1Flaw(flaw_id=row['flaw_id'], v1_session_id=row['v1_session_id'], imported_at=row['imported_at'],
                       notes=json.loads(row['notes_json']))
+
+    def latest_fatigue_results(self) -> Dict[str, Dict[str, Any]]:
+        """Flaw id -> the results of the newest result v1 showed for it, for every imported flaw that has one."""
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT flaw_id, results_json FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY flaw_id '
+                                'ORDER BY made_at DESC, id) AS newest FROM v1_fatigue_results) WHERE newest = 1').fetchall()
+        return {r['flaw_id']: json.loads(r['results_json']) for r in rows}
 
     def fatigue_results(self, flaw_id: str) -> List[V1FatigueResult]:
         with self.db.read() as conn:

@@ -2199,6 +2199,1386 @@
         "title": "ExportStatus",
         "type": "object"
       },
+      "FatigueAssessOrder": {
+        "additionalProperties": false,
+        "description": "What the flaw's screen shows: the saved inputs and the histogram it asks to be assessed.",
+        "properties": {
+          "histogram_fingerprint": {
+            "title": "Histogram Fingerprint",
+            "type": "string"
+          },
+          "inputs_fingerprint": {
+            "title": "Inputs Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inputs_fingerprint",
+          "histogram_fingerprint"
+        ],
+        "title": "FatigueAssessOrder",
+        "type": "object"
+      },
+      "FatigueAssessment": {
+        "description": "One evaluation of one flaw with one set of inputs and one stress histogram by one engine version.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "engine_version": {
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "histogram": {
+            "$ref": "#/components/schemas/StressHistogram"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/FlawInputs"
+          },
+          "inputs_fingerprint": {
+            "title": "Inputs Fingerprint",
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Origin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "results": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Results",
+            "type": "object"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "flaw_id",
+          "created_at",
+          "engine_version",
+          "inputs_fingerprint",
+          "inputs",
+          "histogram",
+          "results",
+          "seconds"
+        ],
+        "title": "FatigueAssessment",
+        "type": "object"
+      },
+      "FatiguePreset": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "water_depth_ft": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Ft"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "inputs",
+          "created_at"
+        ],
+        "title": "FatiguePreset",
+        "type": "object"
+      },
+      "FatiguePresetChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset_id"
+        ],
+        "title": "FatiguePresetChoice",
+        "type": "object"
+      },
+      "FatiguePresetDeletion": {
+        "properties": {
+          "flaws_left": {
+            "title": "Flaws Left",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset_id",
+          "name",
+          "flaws_left"
+        ],
+        "title": "FatiguePresetDeletion",
+        "type": "object"
+      },
+      "FatiguePresetDraft": {
+        "additionalProperties": false,
+        "description": "A new fatigue preset, or one's new name, description, inputs and water depth.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "water_depth_ft": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Ft"
+          }
+        },
+        "required": [
+          "name",
+          "inputs"
+        ],
+        "title": "FatiguePresetDraft",
+        "type": "object"
+      },
+      "FatiguePresetUse": {
+        "description": "A fatigue preset with how many flaws were last filled from it, and how many of those differ from it now.",
+        "properties": {
+          "differ": {
+            "title": "Differ",
+            "type": "integer"
+          },
+          "flaws": {
+            "title": "Flaws",
+            "type": "integer"
+          },
+          "from_v1": {
+            "title": "From V1",
+            "type": "boolean"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/FatiguePreset"
+          }
+        },
+        "required": [
+          "preset",
+          "from_v1",
+          "flaws",
+          "differ"
+        ],
+        "title": "FatiguePresetUse",
+        "type": "object"
+      },
+      "FatigueResults": {
+        "description": "An assessment with its headline and whether it still describes the flaw.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/FlawAnswer"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/FatigueAssessment"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhatChangedForFlaw"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "up_to_date": {
+            "title": "Up To Date",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assessment",
+          "answer",
+          "up_to_date",
+          "changed"
+        ],
+        "title": "FatigueResults",
+        "type": "object"
+      },
+      "FatigueRun": {
+        "description": "One flaw being assessed from its screen, as a job, so the screen can follow, cancel, leave and come back.",
+        "properties": {
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraction"
+          },
+          "histogram_fingerprint": {
+            "title": "Histogram Fingerprint",
+            "type": "string"
+          },
+          "inputs_fingerprint": {
+            "title": "Inputs Fingerprint",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "state": {
+            "enum": [
+              "starting",
+              "running",
+              "done",
+              "failed",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stopping": {
+            "title": "Stopping",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id",
+          "flaw_id",
+          "state",
+          "stopping",
+          "fraction",
+          "stage",
+          "inputs_fingerprint",
+          "histogram_fingerprint",
+          "created_at",
+          "finished_at",
+          "seconds",
+          "assessment_id",
+          "error"
+        ],
+        "title": "FatigueRun",
+        "type": "object"
+      },
+      "FieldRule": {
+        "properties": {
+          "applies": {
+            "title": "Applies",
+            "type": "boolean"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "applies"
+        ],
+        "title": "FieldRule",
+        "type": "object"
+      },
+      "Flaw": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "histogram": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StressHistogram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at"
+        ],
+        "title": "Flaw",
+        "type": "object"
+      },
+      "FlawAnswer": {
+        "description": "An assessment's headline: what the flaw list and batch table show.",
+        "properties": {
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "engine_version": {
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "failure_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Mode"
+          },
+          "final_2c_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final 2C Mm"
+          },
+          "final_a_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final A Mm"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "created_at",
+          "engine_version",
+          "remaining_life_years",
+          "failure_mode",
+          "final_a_mm",
+          "final_2c_mm"
+        ],
+        "title": "FlawAnswer",
+        "type": "object"
+      },
+      "FlawBatch": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "n_flaws": {
+            "title": "N Flaws",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "n_flaws"
+        ],
+        "title": "FlawBatch",
+        "type": "object"
+      },
+      "FlawBatchDeletion": {
+        "properties": {
+          "assessments": {
+            "title": "Assessments",
+            "type": "integer"
+          },
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "flaws": {
+            "title": "Flaws",
+            "type": "integer"
+          },
+          "flaws_deleted": {
+            "default": false,
+            "title": "Flaws Deleted",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "name",
+          "flaws",
+          "assessments"
+        ],
+        "title": "FlawBatchDeletion",
+        "type": "object"
+      },
+      "FlawBatchDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FlawBatchDraft",
+        "type": "object"
+      },
+      "FlawDraft": {
+        "additionalProperties": false,
+        "description": "A new flaw's name, or a flaw renamed.",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FlawDraft",
+        "type": "object"
+      },
+      "FlawIds": {
+        "additionalProperties": false,
+        "description": "Flaws to move into a batch, take out of it, or its flaws in a new order.",
+        "properties": {
+          "flaw_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Flaw Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "flaw_ids"
+        ],
+        "title": "FlawIds",
+        "type": "object"
+      },
+      "FlawInputs": {
+        "additionalProperties": false,
+        "properties": {
+          "bs7910_version": {
+            "default": 2015,
+            "enum": [
+              2005,
+              2015
+            ],
+            "title": "Bs7910 Version",
+            "type": "integer"
+          },
+          "cathodic_protection": {
+            "default": "-850",
+            "enum": [
+              "FREE",
+              "-850",
+              "-1100"
+            ],
+            "title": "Cathodic Protection",
+            "type": "string"
+          },
+          "crack_location": {
+            "default": "EXT",
+            "enum": [
+              "EXT",
+              "INT",
+              "EMB",
+              "PLT",
+              "EPL"
+            ],
+            "title": "Crack Location",
+            "type": "string"
+          },
+          "design_yield_mpa": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Yield Mpa"
+          },
+          "embedment_p_mm": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Embedment P Mm",
+            "type": "number"
+          },
+          "environment": {
+            "default": "MARINE",
+            "enum": [
+              "AIR",
+              "MARINE"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "in_weld": {
+            "default": true,
+            "title": "In Weld",
+            "type": "boolean"
+          },
+          "initial_2c_mm": {
+            "default": 2.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Initial 2C Mm",
+            "type": "number"
+          },
+          "initial_a_mm": {
+            "default": 0.5,
+            "exclusiveMinimum": 0.0,
+            "title": "Initial A Mm",
+            "type": "number"
+          },
+          "km_misalignment": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km Misalignment"
+          },
+          "max_years": {
+            "default": 60,
+            "exclusiveMinimum": 0.0,
+            "title": "Max Years",
+            "type": "integer"
+          },
+          "n_blocks": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "N Blocks",
+            "type": "integer"
+          },
+          "n_increments": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "N Increments",
+            "type": "integer"
+          },
+          "outer_diameter_mm": {
+            "default": 546.1,
+            "exclusiveMinimum": 0.0,
+            "title": "Outer Diameter Mm",
+            "type": "number"
+          },
+          "paris_C1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paris C1"
+          },
+          "paris_C2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paris C2"
+          },
+          "paris_delta_K_th": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paris Delta K Th"
+          },
+          "paris_delta_K_trans": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paris Delta K Trans"
+          },
+          "paris_m1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paris M1"
+          },
+          "paris_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paris M2"
+          },
+          "pf_ctod_mm": {
+            "default": 0.254,
+            "exclusiveMinimum": 0.0,
+            "title": "Pf Ctod Mm",
+            "type": "number"
+          },
+          "pf_elastic_modulus_mpa": {
+            "default": 207000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Pf Elastic Modulus Mpa",
+            "type": "number"
+          },
+          "pf_poisson_ratio": {
+            "default": 0.3,
+            "exclusiveMaximum": 0.5,
+            "exclusiveMinimum": 0.0,
+            "title": "Pf Poisson Ratio",
+            "type": "number"
+          },
+          "pf_ultimate_mpa": {
+            "default": 691.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Pf Ultimate Mpa",
+            "type": "number"
+          },
+          "pf_yield_mpa": {
+            "default": 529.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Pf Yield Mpa",
+            "type": "number"
+          },
+          "pp_ctod_mm": {
+            "default": 0.254,
+            "exclusiveMinimum": 0.0,
+            "title": "Pp Ctod Mm",
+            "type": "number"
+          },
+          "pp_elastic_modulus_mpa": {
+            "default": 207000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Pp Elastic Modulus Mpa",
+            "type": "number"
+          },
+          "pp_poisson_ratio": {
+            "default": 0.3,
+            "exclusiveMaximum": 0.5,
+            "exclusiveMinimum": 0.0,
+            "title": "Pp Poisson Ratio",
+            "type": "number"
+          },
+          "pp_ultimate_mpa": {
+            "default": 625.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Pp Ultimate Mpa",
+            "type": "number"
+          },
+          "pp_yield_mpa": {
+            "default": 555.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Pp Yield Mpa",
+            "type": "number"
+          },
+          "primary_bending_mpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Bending Mpa"
+          },
+          "ref_bending_ratio": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Ref Bending Ratio",
+            "type": "number"
+          },
+          "ref_membrane_ratio_pf": {
+            "default": 0.67,
+            "minimum": 0.0,
+            "title": "Ref Membrane Ratio Pf",
+            "type": "number"
+          },
+          "ref_membrane_ratio_pp": {
+            "default": 0.8,
+            "minimum": 0.0,
+            "title": "Ref Membrane Ratio Pp",
+            "type": "number"
+          },
+          "scf_pf_ksr": {
+            "default": 1.1,
+            "exclusiveMinimum": 0.0,
+            "title": "Scf Pf Ksr",
+            "type": "number"
+          },
+          "scf_pf_ktb": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Scf Pf Ktb",
+            "type": "number"
+          },
+          "scf_pf_ktm": {
+            "default": 1.1,
+            "exclusiveMinimum": 0.0,
+            "title": "Scf Pf Ktm",
+            "type": "number"
+          },
+          "scf_pp_ksr": {
+            "default": 1.1,
+            "exclusiveMinimum": 0.0,
+            "title": "Scf Pp Ksr",
+            "type": "number"
+          },
+          "scf_pp_ktb": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Scf Pp Ktb",
+            "type": "number"
+          },
+          "scf_pp_ktm": {
+            "default": 1.1,
+            "exclusiveMinimum": 0.0,
+            "title": "Scf Pp Ktm",
+            "type": "number"
+          },
+          "wall_thickness_mm": {
+            "default": 25.4,
+            "exclusiveMinimum": 0.0,
+            "title": "Wall Thickness Mm",
+            "type": "number"
+          },
+          "weld_attachment_length_mm": {
+            "default": 10.0,
+            "minimum": 0.0,
+            "title": "Weld Attachment Length Mm",
+            "type": "number"
+          },
+          "weld_hi_low_mm": {
+            "default": 1.0,
+            "minimum": 0.0,
+            "title": "Weld Hi Low Mm",
+            "type": "number"
+          },
+          "weld_type": {
+            "default": "B",
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ],
+            "title": "Weld Type",
+            "type": "string"
+          },
+          "weld_wt_tolerance_percent": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Weld Wt Tolerance Percent",
+            "type": "number"
+          }
+        },
+        "title": "FlawInputs",
+        "type": "object"
+      },
+      "FlawInputsChange": {
+        "additionalProperties": false,
+        "description": "Some inputs' new values; the others stay as they are now, including ones changed elsewhere meanwhile.",
+        "properties": {
+          "values": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "FlawInputsChange",
+        "type": "object"
+      },
+      "FlawRow": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlawAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "crack_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crack Location"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "histogram": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StressHistogram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "not_ready",
+              "never",
+              "up_to_date",
+              "stale",
+              "older_engine"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "v1": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlawV1Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weld_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weld Type"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Why",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "batch",
+          "preset",
+          "weld_type",
+          "crack_location",
+          "histogram",
+          "state",
+          "why",
+          "answer",
+          "v1"
+        ],
+        "title": "FlawRow",
+        "type": "object"
+      },
+      "FlawSheet": {
+        "description": "A flaw's inputs as its screen shows them (v2's defaults until set), with its preset, histogram and field rules.",
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_from_preset": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed From Preset",
+            "type": "array"
+          },
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldRule"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "flaw": {
+            "$ref": "#/components/schemas/Flaw"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/FlawInputs"
+          },
+          "inputs_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs Fingerprint"
+          },
+          "is_set": {
+            "title": "Is Set",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "flaw",
+          "batch",
+          "inputs",
+          "is_set",
+          "inputs_fingerprint",
+          "preset",
+          "changed_from_preset",
+          "fields"
+        ],
+        "title": "FlawSheet",
+        "type": "object"
+      },
+      "FlawV1Result": {
+        "description": "What v1 showed for an imported flaw.",
+        "properties": {
+          "failure_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Mode"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          }
+        },
+        "required": [
+          "remaining_life_years",
+          "failure_mode"
+        ],
+        "title": "FlawV1Result",
+        "type": "object"
+      },
+      "GrowthHistory": {
+        "description": "The crack's growth year by year and its FAD path, rebuilt from the assessment (ADR 0003).",
+        "properties": {
+          "Kr": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Kr",
+            "type": "array"
+          },
+          "Kr_dyn": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Kr Dyn",
+            "type": "array"
+          },
+          "Lr": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Lr",
+            "type": "array"
+          },
+          "Lr_dyn": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Lr Dyn",
+            "type": "array"
+          },
+          "a_mm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "A Mm",
+            "type": "array"
+          },
+          "delta_K": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Delta K",
+            "type": "array"
+          },
+          "fad_curve_Kr": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Fad Curve Kr",
+            "type": "array"
+          },
+          "fad_curve_Lr": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Fad Curve Lr",
+            "type": "array"
+          },
+          "two_c_mm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Two C Mm",
+            "type": "array"
+          },
+          "years": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "a_mm",
+          "two_c_mm",
+          "Lr",
+          "Kr",
+          "Lr_dyn",
+          "Kr_dyn",
+          "delta_K",
+          "fad_curve_Lr",
+          "fad_curve_Kr"
+        ],
+        "title": "GrowthHistory",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "data_root": {
@@ -2225,6 +3605,99 @@
           "data_root"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "HistogramBins": {
+        "description": "A stored histogram's bins, for its chart.",
+        "properties": {
+          "cycle_counts": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Cycle Counts",
+            "type": "array"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "stress_ranges_mpa": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Stress Ranges Mpa",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "stress_ranges_mpa",
+          "cycle_counts"
+        ],
+        "title": "HistogramBins",
+        "type": "object"
+      },
+      "HistogramChoice": {
+        "additionalProperties": false,
+        "description": "A histogram source added here, a water depth it offers, and a zone.",
+        "properties": {
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "water_depth_ft": {
+            "exclusiveMinimum": 0.0,
+            "title": "Water Depth Ft",
+            "type": "number"
+          },
+          "zone": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E"
+            ],
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "water_depth_ft",
+          "zone"
+        ],
+        "title": "HistogramChoice",
+        "type": "object"
+      },
+      "HistogramSource": {
+        "description": "A histogram source folder added on this machine under a name (CONTEXT.md).",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "folder",
+          "added_at"
+        ],
+        "title": "HistogramSource",
         "type": "object"
       },
       "ImportFailure": {
@@ -2518,6 +3991,51 @@
           "state"
         ],
         "title": "Lowest",
+        "type": "object"
+      },
+      "NamedRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedRef",
+        "type": "object"
+      },
+      "NewFlaw": {
+        "additionalProperties": false,
+        "description": "A new flaw's name, and the flaw batch it goes last in, if any.",
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewFlaw",
         "type": "object"
       },
       "Origin": {
@@ -4009,6 +5527,168 @@
         "title": "SingleRun",
         "type": "object"
       },
+      "SourceCheck": {
+        "description": "Whether a flaw's histogram source still gives the bins the flaw holds.",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source_histogram": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StressHistogram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "same",
+              "differs",
+              "unreachable",
+              "no_histogram"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "SourceCheck",
+        "type": "object"
+      },
+      "SourceDepth": {
+        "properties": {
+          "water_depth_ft": {
+            "title": "Water Depth Ft",
+            "type": "number"
+          },
+          "zones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "water_depth_ft",
+          "zones"
+        ],
+        "title": "SourceDepth",
+        "type": "object"
+      },
+      "SourceDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Folder",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "folder"
+        ],
+        "title": "SourceDraft",
+        "type": "object"
+      },
+      "SourceRename": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SourceRename",
+        "type": "object"
+      },
+      "StressHistogram": {
+        "description": "Which stress histogram a flaw is assessed against, and where it was read from.",
+        "properties": {
+          "bins": {
+            "title": "Bins",
+            "type": "integer"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "cycles_per_year": {
+            "title": "Cycles Per Year",
+            "type": "number"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "water_depth_ft": {
+            "title": "Water Depth Ft",
+            "type": "number"
+          },
+          "zone": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E"
+            ],
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "source",
+          "water_depth_ft",
+          "zone",
+          "captured_at",
+          "bins",
+          "cycles_per_year"
+        ],
+        "title": "StressHistogram",
+        "type": "object"
+      },
       "WhatChanged": {
         "description": "Why a stale assessment no longer describes its scan.",
         "properties": {
@@ -4053,6 +5733,33 @@
           "inputs_cleared"
         ],
         "title": "WhatChanged",
+        "type": "object"
+      },
+      "WhatChangedForFlaw": {
+        "description": "Why an assessment no longer describes its flaw.",
+        "properties": {
+          "engine": {
+            "title": "Engine",
+            "type": "boolean"
+          },
+          "histogram": {
+            "title": "Histogram",
+            "type": "boolean"
+          },
+          "inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "inputs",
+          "histogram",
+          "engine"
+        ],
+        "title": "WhatChangedForFlaw",
         "type": "object"
       },
       "WindowReadings": {
@@ -6063,6 +7770,2100 @@
         ]
       }
     },
+    "/api/fatigue-assessments/{assessment_id}": {
+      "get": {
+        "description": "The assessment, its headline, and, when it no longer describes the flaw, what has changed.",
+        "operationId": "get_fatigue_assessment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatigueResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Fatigue Assessment",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/fatigue-assessments/{assessment_id}/growth": {
+      "get": {
+        "description": "The crack's growth year by year and its FAD path, rebuilt (ADR 0003); 409\nHistoryUnavailable when it no longer reproduces the stored results.",
+        "operationId": "get_growth_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrowthHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Growth History",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/fatigue-presets": {
+      "get": {
+        "operationId": "list_fatigue_presets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FatiguePreset"
+                  },
+                  "title": "Response List Fatigue Presets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Fatigue Presets",
+        "tags": [
+          "fatigue presets"
+        ]
+      },
+      "post": {
+        "description": "409 if another fatigue preset has the name; 422 for an input it can't hold.",
+        "operationId": "create_fatigue_preset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatiguePresetDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatiguePreset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Create Fatigue Preset",
+        "tags": [
+          "fatigue presets"
+        ]
+      }
+    },
+    "/api/fatigue-presets/overview": {
+      "get": {
+        "description": "Every fatigue preset with how many flaws were last filled from it and how many of those differ from it now.",
+        "operationId": "fatigue_presets_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FatiguePresetUse"
+                  },
+                  "title": "Response Fatigue Presets Overview",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Fatigue Presets Overview",
+        "tags": [
+          "fatigue presets"
+        ]
+      }
+    },
+    "/api/fatigue-presets/{preset_id}": {
+      "delete": {
+        "description": "Flaws filled from it keep their inputs, and no longer name it.",
+        "operationId": "delete_fatigue_preset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatiguePresetDeletion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Delete Fatigue Preset",
+        "tags": [
+          "fatigue presets"
+        ]
+      },
+      "put": {
+        "description": "Its name, description, inputs and water depth. Flaws filled from it keep theirs, and show where they now differ.",
+        "operationId": "update_fatigue_preset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatiguePresetDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatiguePreset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Update Fatigue Preset",
+        "tags": [
+          "fatigue presets"
+        ]
+      }
+    },
+    "/api/fatigue-runs/{job_id}": {
+      "get": {
+        "operationId": "get_fatigue_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatigueRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Fatigue Run",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/fatigue-runs/{job_id}/cancel": {
+      "post": {
+        "description": "Stop the run at its next report; nothing is stored. A run that has already stopped is left as it is.",
+        "operationId": "cancel_fatigue_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatigueRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Cancel Fatigue Run",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaw-batches": {
+      "get": {
+        "operationId": "list_flaw_batches",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlawBatch"
+                  },
+                  "title": "Response List Flaw Batches",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Flaw Batches",
+        "tags": [
+          "flaw batches"
+        ]
+      },
+      "post": {
+        "operationId": "create_flaw_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawBatchDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Create Flaw Batch",
+        "tags": [
+          "flaw batches"
+        ]
+      }
+    },
+    "/api/flaw-batches/{batch_id}": {
+      "delete": {
+        "description": "The batch; its flaws stay, in no batch, unless with_flaws (409 while one is being assessed).",
+        "operationId": "delete_flaw_batch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "with_flaws",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "With Flaws",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatchDeletion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Delete Flaw Batch",
+        "tags": [
+          "flaw batches"
+        ]
+      },
+      "get": {
+        "operationId": "get_flaw_batch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Flaw Batch",
+        "tags": [
+          "flaw batches"
+        ]
+      },
+      "put": {
+        "description": "Its name and description.",
+        "operationId": "rename_flaw_batch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawBatchDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Rename Flaw Batch",
+        "tags": [
+          "flaw batches"
+        ]
+      }
+    },
+    "/api/flaw-batches/{batch_id}/deletion": {
+      "get": {
+        "description": "What deleting it with its flaws would take: flaws and assessments.",
+        "operationId": "flaw_batch_deletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawBatchDeletion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Flaw Batch Deletion",
+        "tags": [
+          "flaw batches"
+        ]
+      }
+    },
+    "/api/flaw-batches/{batch_id}/flaws": {
+      "get": {
+        "description": "The batch's flaws in its order, each as the flaw list shows it.",
+        "operationId": "flaw_batch_rows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlawRow"
+                  },
+                  "title": "Response Flaw Batch Rows",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Flaw Batch Rows",
+        "tags": [
+          "flaw batches"
+        ]
+      },
+      "post": {
+        "description": "Move flaws into the batch, last and in the order given, out of any other batch. Returns its flaws.",
+        "operationId": "move_flaws",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlawRow"
+                  },
+                  "title": "Response Move Flaws",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Move Flaws",
+        "tags": [
+          "flaw batches"
+        ]
+      }
+    },
+    "/api/flaw-batches/{batch_id}/flaws/order": {
+      "put": {
+        "description": "Every flaw in the batch, once, in its new order (422 otherwise).",
+        "operationId": "reorder_flaws",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlawRow"
+                  },
+                  "title": "Response Reorder Flaws",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Reorder Flaws",
+        "tags": [
+          "flaw batches"
+        ]
+      }
+    },
+    "/api/flaw-batches/{batch_id}/flaws/remove": {
+      "post": {
+        "description": "Take flaws out of the batch; they stay, in no batch (422 for a flaw not in it). Returns its flaws.",
+        "operationId": "remove_flaws",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlawRow"
+                  },
+                  "title": "Response Remove Flaws",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Remove Flaws",
+        "tags": [
+          "flaw batches"
+        ]
+      }
+    },
+    "/api/flaws": {
+      "get": {
+        "description": "Every flaw, oldest first, with its batch, preset, histogram, state and newest answer (and v1's, if imported).",
+        "operationId": "list_flaws",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlawRow"
+                  },
+                  "title": "Response List Flaws",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Flaws",
+        "tags": [
+          "flaws"
+        ]
+      },
+      "post": {
+        "description": "A new flaw with no inputs or histogram yet.",
+        "operationId": "create_flaw",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFlaw"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Create Flaw",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}": {
+      "delete": {
+        "description": "The flaw and its assessments; 409 while it is being assessed.",
+        "operationId": "delete_flaw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Delete Flaw",
+        "tags": [
+          "flaws"
+        ]
+      },
+      "get": {
+        "description": "The flaw's inputs as its screen shows them (v2's defaults until set), its preset, histogram and field rules.",
+        "operationId": "get_flaw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Flaw",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/fatigue-assessments": {
+      "get": {
+        "description": "The flaw's assessments, newest first, each with its headline and whether it still describes the flaw.",
+        "operationId": "list_fatigue_assessments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FatigueResults"
+                  },
+                  "title": "Response List Fatigue Assessments",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Fatigue Assessments",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/fatigue-runs": {
+      "post": {
+        "description": "Assess the flaw's inputs and histogram as the screen shows them, in the\nbackground; follow it at /api/fatigue-runs/{job_id}. A run of the same\nalready going is returned rather than doubled. 409 when the flaw has no\ninputs or histogram, when what was shown has since changed, or when it is\nbeing assessed with something else.",
+        "operationId": "start_fatigue_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatigueAssessOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatigueRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Start Fatigue Run",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/fatigue-runs/latest": {
+      "get": {
+        "description": "The flaw's newest run, in whatever state; null if it has never had one.",
+        "operationId": "latest_fatigue_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FatigueRun"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Fatigue Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Latest Fatigue Run",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/histogram": {
+      "put": {
+        "description": "Read the histogram for a depth and zone from a source added here, and assess the flaw against it from now on.",
+        "operationId": "choose_histogram",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistogramChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Choose Histogram",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/histogram/from-source": {
+      "post": {
+        "description": "Take the bins the flaw's source gives now, for the same depth and zone.",
+        "operationId": "use_source_histogram",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Use Source Histogram",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/inputs": {
+      "patch": {
+        "description": "Save some inputs' new values over the inputs as they are saved now. A value\nthat can't be used is rejected (422, each problem at its input) and nothing is saved.",
+        "operationId": "change_flaw_inputs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawInputsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Change Flaw Inputs",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/inputs/preset": {
+      "post": {
+        "description": "Fill the inputs the fatigue preset holds and link it; a preset with a water\ndepth also chooses the histogram at that depth. `note` says when it couldn't.",
+        "operationId": "apply_fatigue_preset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatiguePresetChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Apply Fatigue Preset",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/name": {
+      "put": {
+        "operationId": "rename_flaw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlawDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Rename Flaw",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/source-check": {
+      "get": {
+        "description": "Whether the flaw's histogram source still gives the bins it holds, read again now; nothing changes.",
+        "operationId": "check_histogram_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Check Histogram Source",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health",
@@ -6111,6 +9912,379 @@
         "summary": "Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/histogram-sources": {
+      "get": {
+        "description": "By name.",
+        "operationId": "list_histogram_sources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistogramSource"
+                  },
+                  "title": "Response List Histogram Sources",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "List Histogram Sources",
+        "tags": [
+          "histogram sources"
+        ]
+      },
+      "post": {
+        "description": "409 when the name, or the folder, is already a source here.",
+        "operationId": "add_histogram_source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistogramSource"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Add Histogram Source",
+        "tags": [
+          "histogram sources"
+        ]
+      }
+    },
+    "/api/histogram-sources/{source_id}": {
+      "delete": {
+        "description": "Forget it here; flaws keep their histograms.",
+        "operationId": "remove_histogram_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Remove Histogram Source",
+        "tags": [
+          "histogram sources"
+        ]
+      },
+      "put": {
+        "description": "Flaws keep the name their histogram was chosen under.",
+        "operationId": "rename_histogram_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistogramSource"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Rename Histogram Source",
+        "tags": [
+          "histogram sources"
+        ]
+      }
+    },
+    "/api/histogram-sources/{source_id}/depths": {
+      "get": {
+        "description": "The water depths its files offer, shallowest first, each with its zones; 409 when it can't be read.",
+        "operationId": "histogram_source_depths",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceDepth"
+                  },
+                  "title": "Response Histogram Source Depths",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Histogram Source Depths",
+        "tags": [
+          "histogram sources"
+        ]
+      }
+    },
+    "/api/histograms/{fingerprint}": {
+      "get": {
+        "description": "A stored histogram's bins (a flaw's, or one an assessment used), for its chart.",
+        "operationId": "get_histogram_bins",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fingerprint",
+            "required": true,
+            "schema": {
+              "title": "Fingerprint",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistogramBins"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Histogram Bins",
+        "tags": [
+          "flaws"
         ]
       }
     },

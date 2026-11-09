@@ -3,7 +3,7 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from backend.domain.flaw_batch import FlawBatch
 from backend.store.database import Database
@@ -64,6 +64,31 @@ class FlawBatchStore:
         """Take the flaw out of its batch, if it is in one; it is then assessed on its own."""
         with self.db.transaction() as conn:
             conn.execute('DELETE FROM flaw_batch_flaws WHERE flaw_id = ?', (flaw_id,))
+
+    def memberships(self) -> Dict[str, str]:
+        """Flaw id -> the flaw batch it is in, for every flaw in one."""
+        with self.db.read() as conn:
+            return {r['flaw_id']: r['batch_id'] for r in conn.execute('SELECT flaw_id, batch_id FROM flaw_batch_flaws')}
+
+    def rename(self, batch_id: str, name: str, description: Optional[str]) -> FlawBatch:
+        with self.db.transaction() as conn:
+            if conn.execute('UPDATE flaw_batches SET name = ?, description = ? WHERE id = ?',
+                            (name, description, batch_id)).rowcount == 0:
+                raise FlawBatchNotFound(batch_id)
+        return self.get(batch_id)
+
+    def reorder(self, batch_id: str, flaw_ids: List[str]) -> None:
+        """Every flaw in the batch, in its new order; the caller checks they are exactly the batch's."""
+        with self.db.transaction() as conn:
+            for position, flaw_id in enumerate(flaw_ids):
+                conn.execute('UPDATE flaw_batch_flaws SET position = ? WHERE batch_id = ? AND flaw_id = ?',
+                             (position, batch_id, flaw_id))
+
+    def delete(self, batch_id: str) -> None:
+        """The batch; its flaws stay, in no batch."""
+        with self.db.transaction() as conn:
+            if conn.execute('DELETE FROM flaw_batches WHERE id = ?', (batch_id,)).rowcount == 0:
+                raise FlawBatchNotFound(batch_id)
 
     def batch_of(self, flaw_id: str) -> Optional[str]:
         """The flaw batch the flaw is in, if any."""

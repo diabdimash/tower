@@ -94,6 +94,18 @@ class FlawStore:
         with self.db.read() as conn:
             return {r['id']: r['inputs_preset_id'] for r in conn.execute('SELECT id, inputs_preset_id FROM flaws')}
 
+    def all_inputs(self) -> Dict[str, Optional[FlawInputs]]:
+        """Every flaw's current inputs at once."""
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT id, inputs_json FROM flaws').fetchall()
+        return {r['id']: FlawInputs.model_validate_json(r['inputs_json']) if r['inputs_json'] else None for r in rows}
+
+    def rename(self, flaw_id: str, name: str) -> Flaw:
+        with self.db.transaction() as conn:
+            if conn.execute('UPDATE flaws SET name = ? WHERE id = ?', (name, flaw_id)).rowcount == 0:
+                raise FlawNotFound(flaw_id)
+        return self.get(flaw_id)
+
     def inputs(self, flaw_id: str) -> Optional[FlawInputs]:
         """The flaw's current inputs; None until set."""
         with self.db.read() as conn:

@@ -18,7 +18,9 @@ from backend.services.batches import BatchService
 from backend.services.single_runs import SingleRunService
 from backend.services.assessments import AssessmentService
 from backend.services.fatigue import FatigueService
+from backend.services.fatigue_runs import FatigueRunService
 from backend.services.flaw_packages import FlawPackageService
+from backend.services.flaws import FlawService
 from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
 from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
@@ -120,6 +122,8 @@ class Backend:
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
+    fatigue_runs: FatigueRunService = field(init=False)   # a flaw assessed from its screen (M8)
+    flaw_service: FlawService = field(init=False)   # the fatigue screens' flaws, batches, presets and sources
 
     @property
     def engine_version(self) -> str:
@@ -163,6 +167,9 @@ class Backend:
         object.__setattr__(self, 'v1_comparison', V1ComparisonService(
             self.scans, self.assessments, imports, V1ComparisonStore(self.db), self.batches, self.jobs))
         object.__setattr__(self, 'v1_fatigue_comparison', V1FatigueComparisonService(self.flaws, self.fatigue, imports))
+        object.__setattr__(self, 'fatigue_runs', FatigueRunService(self.flaws, self.jobs))
+        object.__setattr__(self, 'flaw_service', FlawService(self.flaws, self.fatigue, self.flaw_batches,
+                                                             self.fatigue_presets, imports, self.fatigue_runs.busy))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:

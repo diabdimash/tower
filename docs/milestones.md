@@ -265,7 +265,7 @@ Slices, in order, each verifiable on its own:
    - **Sources:** `HistogramSourceStore` (a name and a folder, each once; renaming or removing one never changes a flaw). `source_contents` gives the depths a folder offers and their zones, counting a depth only where both its VIV and wave-motion files are. A histogram's record now carries the source's name (`StressHistogram.source_name`). `FatigueService.check_source` says same, differs (with what the source gives now), unreachable (why) or no histogram, and changes nothing; `use_source_histogram` takes the source's bins.
    - **Field rules:** `domain/flaw_fields.py`, equal to v1's `compute_ui_state` on all 30 combinations of weld type, crack location and environment. On four of them, changing each input that doesn't apply leaves the engine's answer unchanged.
    - **The v1 import** links each flaw's preset (`applied_preset_id`; 1 of v1's 19 sessions has one) and adds each histogram folder it reads as a source under the folder's own name. `.flaw` packages carry the preset link.
-2. **The fatigue API.** Routes for:
+2. **The fatigue API** (done). Routes for:
    - flaws (list, new, rename, delete), their inputs and preset;
    - histogram sources and choosing a flaw's histogram;
    - assessing (the `assess_fatigue` job);
@@ -274,6 +274,14 @@ Slices, in order, each verifiable on its own:
    - flaw batches and moving flaws.
 
    In the contract, with API tests.
+
+   Done as: 28 routes in `api/routes/flaws.py`, `flaw_batches.py`, `fatigue_presets.py` and `histogram_sources.py`, over `services/flaws.py` (`backend.flaw_service`) and `services/fatigue_runs.py`.
+   - **Flaws:** a row per flaw for the list and the batch table (batch, preset, histogram, state, why, newest answer, v1's), read in a few queries whatever the count. The state is not ready, never assessed, up to date, stale or older engine.
+   - **A flaw's sheet:** its inputs (v2's defaults until set), preset and what differs from it, batch, histogram and field rules.
+   - **Changing inputs:** only the values sent are changed, with rules beyond the types (a crack shallower than the wall, an ultimate above its yield, an embedded crack's p); a refused value is 422 at its input and saves nothing.
+   - **Assessing:** a `fatigue_run` job assesses the inputs and histogram shown when it was asked for (refused, 409, when they have changed since, as corrosion's single runs); one going is joined, not doubled.
+   - **Answers:** each with what changed when it no longer describes the flaw (inputs by name, histogram, engine), and its growth history rebuilt.
+   - **The rest:** histogram bins by fingerprint, flaw batches (move, remove, order, delete with or without their flaws), fatigue presets with how many flaws each filled and how many differ now, and sources with their depths.
 3. **The sidebar groups and the flaw list.** Flaws with their state, answer, batch and preset; new flaw; search, sort and filter as on the scan list; flaws imported from v1 listed with their v1 result.
 4. **The flaw screen: inputs and histogram.**
    - The input panels, with v1's field rules.

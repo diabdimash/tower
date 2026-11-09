@@ -135,21 +135,24 @@ class FatigueService:
 
     # ------------------------------------------------------------ assess
     def assess(self, flaw_id: str, progress: Optional[Callable[[float, str], None]] = None,
-               assessment_id: Optional[str] = None) -> FatigueAssessment:
+               assessment_id: Optional[str] = None, inputs: Optional[FlawInputs] = None,
+               histogram: Optional[StressHistogram] = None) -> FatigueAssessment:
         """
-        Assess the flaw with its current inputs and histogram and store the
-        result. A job passes the id, so it can tell whether an item was already saved.
+        Assess the flaw and store the result: with its current inputs and
+        histogram, or the ones a run was asked with (pinned when it was asked
+        for). A job passes the id, so it can tell whether an item was already saved.
         """
         flaw = self.flaws.get(flaw_id)
-        inputs = self.flaws.inputs(flaw_id)
+        inputs = inputs or self.flaws.inputs(flaw_id)
+        histogram = histogram or flaw.histogram
         if inputs is None:
             raise NoInputs(flaw_id)
-        if flaw.histogram is None:
+        if histogram is None:
             raise NoHistogram(flaw_id)
-        data = self.flaws.histogram_data(flaw.histogram.fingerprint)
+        data = self.flaws.histogram_data(histogram.fingerprint)
 
         started = time.perf_counter()
-        result = engine_assess(inputs.to_engine(), data.to_engine(flaw.histogram.water_depth_ft, flaw.histogram.zone),
+        result = engine_assess(inputs.to_engine(), data.to_engine(histogram.water_depth_ft, histogram.zone),
                                flaw.name, progress)
         seconds = time.perf_counter() - started
 
@@ -160,7 +163,7 @@ class FatigueService:
             engine_version=ENGINE_VERSION,
             inputs_fingerprint=inputs.fingerprint,
             inputs=inputs,
-            histogram=flaw.histogram,
+            histogram=histogram,
             results=results_of(result),
             seconds=seconds,
         )

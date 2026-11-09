@@ -33,6 +33,31 @@ class FatiguePresetStore:
             raise FatiguePresetNotFound(preset_id)
         return _preset(row)
 
+    def named(self, name: str) -> Optional[FatiguePreset]:
+        with self.db.read() as conn:
+            row = conn.execute('SELECT * FROM fatigue_presets WHERE name = ?', (name,)).fetchone()
+        return _preset(row) if row else None
+
+    def update(self, preset: FatiguePreset) -> FatiguePreset:
+        """Its name, description, inputs and water depth; flaws filled from it keep theirs."""
+        with self.db.transaction() as conn:
+            if conn.execute('UPDATE fatigue_presets SET name = ?, description = ?, inputs_json = ?, water_depth_ft = ? '
+                            'WHERE id = ?', (preset.name, preset.description, json.dumps(preset.inputs),
+                                             preset.water_depth_ft, preset.id)).rowcount == 0:
+                raise FatiguePresetNotFound(preset.id)
+        return self.get(preset.id)
+
+    def delete(self, preset_id: str) -> None:
+        """Flaws filled from it keep their inputs and no longer name it (ON DELETE SET NULL)."""
+        with self.db.transaction() as conn:
+            if conn.execute('DELETE FROM fatigue_presets WHERE id = ?', (preset_id,)).rowcount == 0:
+                raise FatiguePresetNotFound(preset_id)
+
+    def from_v1(self) -> set:
+        """The ids of the presets that came from v1."""
+        with self.db.read() as conn:
+            return {r['id'] for r in conn.execute('SELECT id FROM fatigue_presets WHERE v1_id IS NOT NULL')}
+
     def list(self) -> List[FatiguePreset]:
         with self.db.read() as conn:
             rows = conn.execute('SELECT * FROM fatigue_presets ORDER BY name').fetchall()
