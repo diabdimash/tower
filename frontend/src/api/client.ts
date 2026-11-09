@@ -573,3 +573,23 @@ export function fetchHistogramBins(fingerprint: string) {
 export function fetchV1Answer(flawId: string) {
   return data(api.GET("/api/flaws/{flaw_id}/v1-result", { params: { path: { flaw_id: flawId } } }));
 }
+
+// ---------------------------------------------------------------- managing fatigue presets (M8 slice 6)
+export type FatiguePresetDraft = Schemas["FatiguePresetDraft"];
+export type FatiguePresetUse = Schemas["FatiguePresetUse"];
+
+export function fetchFatiguePresetsOverview() {
+  return data(api.GET("/api/fatigue-presets/overview"));
+}
+
+export function createFatiguePreset(draft: FatiguePresetDraft) {
+  return data(api.POST("/api/fatigue-presets", { body: draft }));
+}
+
+export function updateFatiguePreset(presetId: string, draft: FatiguePresetDraft) {
+  return data(api.PUT("/api/fatigue-presets/{preset_id}", { params: { path: { preset_id: presetId } }, body: draft }));
+}
+
+export function deleteFatiguePreset(presetId: string) {
+  return data(api.DELETE("/api/fatigue-presets/{preset_id}", { params: { path: { preset_id: presetId } } }));
+}

@@ -7,7 +7,8 @@ import { filterParam, parseFilter, type BatchFilter } from "../batches/batchName
 import { withLabels } from "./flawFields.ts";
 
 export type Dir = "asc" | "desc";
-export type ListState = { batch: BatchFilter; show: FlawState | null; q: string; sort: string | null; dir: Dir };
+/** preset: only the flaws last filled from this fatigue preset (from the presets screen). */
+export type ListState = { batch: BatchFilter; preset: string | null; show: FlawState | null; q: string; sort: string | null; dir: Dir };
 
 const STATES: FlawState[] = ["not_ready", "never", "stale", "older_engine", "up_to_date"];   // as the state filter offers them
 
@@ -25,6 +26,7 @@ export function parseList(search: string): ListState {
   const sort = p.get("sort");
   return {
     batch: parseFilter(p.get("batch")),
+    preset: p.get("preset") || null,
     show: STATES.includes(show) ? show : null,
     q: p.get("q") ?? "",
     sort: sort && COLUMNS.some((c) => c.key === sort) ? sort : null,
@@ -37,6 +39,7 @@ export function listSearch(s: ListState): string {
   const p = new URLSearchParams();
   const batch = filterParam(s.batch);
   if (batch) p.set("batch", batch);
+  if (s.preset) p.set("preset", s.preset);
   if (s.show) p.set("show", s.show);
   if (s.q.trim()) p.set("q", s.q.trim());
   if (s.sort) {
@@ -110,7 +113,8 @@ export const COLUMNS: Column[] = [
   { key: "added", value: (r) => r.created_at },
 ];
 
-export function keepsFlaw(row: FlawRow, s: Pick<ListState, "batch" | "show" | "q">): boolean {
+export function keepsFlaw(row: FlawRow, s: Pick<ListState, "batch" | "preset" | "show" | "q">): boolean {
+  if (s.preset && row.preset?.id !== s.preset) return false;
   if (s.batch.kind === "none" && row.batch) return false;
   if (s.batch.kind === "batch" && row.batch?.id !== s.batch.batchId) return false;
   if (s.show && row.state !== s.show) return false;

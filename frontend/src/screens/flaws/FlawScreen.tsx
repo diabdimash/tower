@@ -27,6 +27,7 @@ import { isGoing, runToShow, type RunView } from "../assessment/singleRun";
 import { useInputsSheet, type SheetIO } from "../assessment/useInputs";
 import { useRun, type RunIO } from "../assessment/useSingleRun";
 import { changedText, describeFlawRun } from "./answers";
+import { SaveAsPreset } from "../fatiguePresets/SaveAsPreset";
 import { ResultsPanel } from "./ResultsPanel";
 import { CrackSketch } from "./CrackSketch";
 import { FatiguePresetPicker } from "./FatiguePresetPicker";
@@ -252,7 +253,15 @@ export function FlawScreen({ flawId }: { flawId: string }) {
             Results
           </ToggleGroupItem>
         </ToggleGroup>
-        {view === "inputs" && sheet && <FatiguePresetPicker sheet={sheet} onChoose={fill} />}
+        {view === "inputs" && sheet && (
+          <>
+            <SaveAsPreset
+              values={async () => ((await flush()) ? ((inputs.saved()?.inputs as Record<string, unknown> | undefined) ?? null) : null)}
+              waterDepthFt={sheet.flaw.histogram?.water_depth_ft ?? null}
+            />
+            <FatiguePresetPicker sheet={sheet} onChoose={fill} />
+          </>
+        )}
       </div>
 
       {view === "results" && (

@@ -35,7 +35,7 @@ const rows = [
   flaw({ name: "J-3", added: "01", state: "not_ready" }),
   flaw({ name: "K-1", added: "04", batch: "Riser B", state: "never" }),
 ];
-const none: ListState = { batch: { kind: "all" }, show: null, q: "", sort: null, dir: "asc" };
+const none: ListState = { batch: { kind: "all" }, preset: null, show: null, q: "", sort: null, dir: "asc" };
 const names = (r: FlawRow[]) => r.map((f) => f.name);
 
 test("newest first until a column is chosen", () => {
@@ -61,6 +61,7 @@ test("filters: a flaw batch, those in none, a state, and every typed word", () =
   assert.deepEqual(names(visibleFlaws(rows, { ...none, batch: { kind: "batch", batchId: "b-Riser A" } })), ["J-2", "J-10"]);
   assert.deepEqual(names(visibleFlaws(rows, { ...none, batch: { kind: "none" } })), ["J-3"]);
   assert.deepEqual(names(visibleFlaws(rows, { ...none, show: "never" })), ["K-1"]);
+  assert.deepEqual(names(visibleFlaws(rows, { ...none, preset: "p-Gulf" })), ["J-10"]);   // those last filled from a preset
   assert.equal(keepsFlaw(rows[0]!, { ...none, q: "riser gulf" }), true);    // batch and preset (or source) names count
   assert.equal(keepsFlaw(rows[1]!, { ...none, q: "riser gulf" }), false);
   assert.equal(keepsFlaw(rows[0]!, { ...none, q: "2024" }), true);
@@ -68,8 +69,8 @@ test("filters: a flaw batch, those in none, a state, and every typed word", () =
 
 test("the address keeps only what isn't the default, and reads back the same", () => {
   assert.equal(listSearch(none), "");
-  const s: ListState = { batch: { kind: "none" }, show: "stale", q: " j 1 ", sort: "life", dir: "desc" };
-  assert.equal(listSearch(s), "?batch=none&show=stale&q=j+1&sort=life&dir=desc");
+  const s: ListState = { batch: { kind: "none" }, preset: "p-Gulf", show: "stale", q: " j 1 ", sort: "life", dir: "desc" };
+  assert.equal(listSearch(s), "?batch=none&preset=p-Gulf&show=stale&q=j+1&sort=life&dir=desc");
   assert.deepEqual(parseList(listSearch(s)), { ...s, q: "j 1" });
   assert.deepEqual(parseList("?show=nonsense&sort=nonsense"), none);
 });

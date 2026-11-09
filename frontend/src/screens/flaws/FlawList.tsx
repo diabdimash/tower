@@ -2,7 +2,7 @@
 // state and newest answer (and v1's, for flaws imported from v1); filtered by
 // flaw batch, state and typed words, and sorted by a column, all kept in the
 // address. New flaw makes one by hand; a row opens the flaw.
-import { ArrowDown, ArrowUp, Plus, RefreshCw, Search, Spline } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RefreshCw, Search, Spline, X } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -87,6 +87,14 @@ export function FlawList() {
               </option>
             ))}
           </select>
+          {list.preset && (
+            <span className="flex h-8 items-center gap-1 rounded-md border bg-accent pr-1 pl-2 text-sm text-accent-foreground">
+              Filled from {all.find((r) => r.preset?.id === list.preset)?.preset?.name ?? "a fatigue preset"}
+              <Button variant="ghost" size="icon" className="size-6" title="Show flaws whatever their preset" onClick={() => set({ ...list, preset: null })}>
+                <X />
+              </Button>
+            </span>
+          )}
         </div>
       )}
 

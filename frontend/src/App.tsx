@@ -2,7 +2,7 @@
 // a status bar saying which engine and data folder this window is working on.
 // Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
 // the batches (/batches) and one batch (/batches/<id>), and the presets (/presets);
-// for fatigue, the flaw list (/flaws) and one flaw (/flaws/<id>). The sidebar
+// for fatigue, the flaw list (/flaws), one flaw (/flaws/<id>) and the fatigue presets (/fatigue-presets). The sidebar
 // groups them as Corrosion and Fatigue. Ctrl+K finds any scan or screen from anywhere.
 import { BookMarked, BookOpen, FolderOpen, Layers, ScanLine, Search, Spline, Waypoints } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import { CommandPalette, openPalette } from "@/components/CommandPalette";
 import { leaveTo } from "@/lib/leaving";
 import { isPackage, onOpenPackage, openPackage, type PackageToOpen } from "@/lib/openPackage";
 import { BatchList } from "@/screens/batches/BatchList";
+import { FatiguePresetsScreen } from "@/screens/fatiguePresets/FatiguePresetsScreen";
 import { FlawList } from "@/screens/flaws/FlawList";
 import { FlawScreen } from "@/screens/flaws/FlawScreen";
 import { PackageDialog } from "@/screens/packages/PackageDialog";
@@ -127,7 +128,12 @@ export function App() {
               onClick={() => void leaveTo(navigate, "/flaws")}
             />
             <NavItem icon={<Waypoints />} label="Flaw batches" soon />
-            <NavItem icon={<BookOpen />} label="Fatigue presets" soon />
+            <NavItem
+              icon={<BookOpen />}
+              label="Fatigue presets"
+              active={location.startsWith("/fatigue-presets")}
+              onClick={() => void leaveTo(navigate, "/fatigue-presets")}
+            />
           </NavGroup>
         </nav>
         <main className="min-w-0 flex-1 overflow-auto">
@@ -136,6 +142,7 @@ export function App() {
             <Route path="/batches" component={BatchList} />
             <Route path="/presets" component={PresetsScreen} />
             <Route path="/flaws" component={FlawList} />
+            <Route path="/fatigue-presets" component={FatiguePresetsScreen} />
             <Route path="/flaws/:id">{(params) => <FlawScreen key={params.id} flawId={params.id} />}</Route>
             <Route path="/batches/:id">
               {(params) => (

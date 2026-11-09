@@ -320,7 +320,12 @@ Slices, in order, each verifiable on its own:
      - the FAD: the boundary, the crack's path at the design load and at each histogram stress, and the final point;
      - ΔK: the largest in each year, or shorter stretch for a life under 30 years (the history has a point per bin, ramping through each year's stress ranges);
      - the histogram: cycles a year by stress range, on a log scale.
-6. **Fatigue presets.** The presets screen for fatigue: list, new, edit, delete, save from a flaw, and the flaws filled from each.
+6. **Fatigue presets** (done). The presets screen for fatigue: list, new, edit, delete, save from a flaw, and the flaws filled from each.
+
+   Done as: `/fatigue-presets` (`screens/fatiguePresets/`), in the sidebar's Fatigue group and Ctrl+K.
+   - **List:** each preset with whether it came from v1, how many inputs it holds, its water depth, and how many flaws were last filled from it and how many of those differ now. That count opens the flaw list on those flaws (a new `preset` filter in its address, shown as a removable chip).
+   - **New and edit:** a name, a description, an optional water depth, and each input with a tick for whether the preset holds it (typing a value holds it); choices send their own type. Editing changes no flaw; deleting says how many flaws keep their inputs and no longer name it.
+   - **Save as preset…** on a flaw's inputs (saved first): holds every input but the crack itself (weld type, location, a, 2c, p), as v1's Standard preset does, 40 of 45. The flaw's histogram depth is offered as a hint, not held.
 7. **Flaw batches.**
    - The list and the batch screen: table, state and answers, select and set inputs or apply a preset, move flaws in and out.
    - Batch runs with progress and cancel.
