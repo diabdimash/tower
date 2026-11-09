@@ -10,10 +10,13 @@
 // - Only changed values are sent, so a save never overwrites inputs changed
 //   elsewhere meanwhile. Nothing typed is lost: a failed save puts its values back.
 //
-// No React here, so it's tested on its own (inputsDraft.test.ts).
+// No React here, so it's tested on its own (inputsDraft.test.ts). A scan's
+// assessment inputs and a flaw's fatigue inputs both go through it.
 
-import type { AssessmentInputs, InputsChange } from "../../api/client.ts";
-import type { FieldKind, InputKey } from "./inputFields.ts";
+import type { AssessmentInputs } from "../../api/client.ts";
+import type { FieldKind } from "./inputFields.ts";
+
+type InputKey = string;
 
 export type Value = string | number | boolean | null;
 
@@ -23,15 +26,15 @@ export type FieldState =
   | { state: "saving" }
   | { state: "refused"; why: string };
 
-export class InputsDraft {
-  saved: AssessmentInputs;
+export class InputsDraft<I extends object = AssessmentInputs> {
+  saved: I;
   private readonly kinds: Record<string, FieldKind>;
   private readonly texts = new Map<InputKey, string>();   // what's in a box, while it may differ from saved
   private readonly pending = new Map<InputKey, Value>();  // to send
   private readonly sending = new Map<InputKey, Value>();  // sent; no answer yet
   private readonly refused = new Map<InputKey, string>(); // why not, until changed
 
-  constructor(saved: AssessmentInputs, kinds: Record<string, FieldKind>) {
+  constructor(saved: I, kinds: Record<string, FieldKind>) {
     this.saved = saved;
     this.kinds = kinds;
   }
@@ -45,11 +48,16 @@ export class InputsDraft {
   value(key: InputKey): Value {
     if (this.pending.has(key)) return this.pending.get(key)!;
     if (this.sending.has(key)) return this.sending.get(key)!;
-    return this.saved[key] as Value;
+    return this.savedValue(key);
   }
 
-  /** Typed text for a number field, or a value for a choice or check. */
-  set(key: InputKey, input: string | boolean): void {
+  /** The field's value as saved. */
+  savedValue(key: InputKey): Value {
+    return (this.saved as Record<string, unknown>)[key] as Value;
+  }
+
+  /** Typed text for a number field, or a value for a choice (a number, for a numeric one) or check. */
+  set(key: InputKey, input: string | number | boolean): void {
     let value: Value;
     if (typeof input === "string" && this.kinds[key] !== "choice") {
       this.texts.set(key, input);
@@ -64,7 +72,7 @@ export class InputsDraft {
       value = input;
     }
     this.refused.delete(key);
-    const current = this.sending.has(key) ? this.sending.get(key) : this.saved[key];
+    const current = this.sending.has(key) ? this.sending.get(key) : this.savedValue(key);
     if (value === current) this.pending.delete(key);
     else this.pending.set(key, value);
   }
@@ -94,7 +102,7 @@ export class InputsDraft {
   }
 
   /** The values to send now, or null; one save at a time. */
-  takeChange(): InputsChange | null {
+  takeChange(): { values: Record<string, Value> } | null {
     if (this.sending.size > 0 || this.pending.size === 0) return null;
     for (const [key, value] of this.pending) this.sending.set(key, value);
     this.pending.clear();
@@ -102,7 +110,7 @@ export class InputsDraft {
   }
 
   /** The server saved what was sent; inputs are everything as saved now, other windows' changes included. */
-  settle(inputs: AssessmentInputs): void {
+  settle(inputs: I): void {
     this.sending.clear();
     this.rebase(inputs);
   }
@@ -130,9 +138,9 @@ export class InputsDraft {
   }
 
   /** New saved inputs (another save, a preset): boxes already showing them stop being edits. */
-  rebase(inputs: AssessmentInputs): void {
+  rebase(inputs: I): void {
     this.saved = inputs;
-    for (const [key, value] of this.pending) if (value === inputs[key]) this.pending.delete(key);
+    for (const [key, value] of this.pending) if (value === this.savedValue(key)) this.pending.delete(key);
     for (const key of [...this.texts.keys()]) {
       if (this.pending.has(key) || this.sending.has(key) || this.refused.has(key)) continue;
       this.texts.delete(key);

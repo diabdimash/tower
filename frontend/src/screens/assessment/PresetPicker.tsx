@@ -14,13 +14,13 @@ import { LABELS, type InputKey } from "./inputFields";
 const selectClass =
   "h-8 w-full rounded-md border border-input bg-surface px-2 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
 
-export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: string) => Promise<void> }) {
+export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: string) => Promise<unknown> }) {
   const { sheet, onChoose } = props;
   const changed = sheet.changed_from_preset.map((k) => LABELS[k as InputKey] ?? k);
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm">
       <PresetChooser
-        onChoose={(preset) => onChoose(preset.id)}
+        onChoose={async (preset) => void (await onChoose(preset.id))}
         note="The inputs the preset holds are replaced (geometry, material, loads, corrosion rate, years); the rest stay as they are."
       />
       <SaveAsPreset values={() => sheet.inputs} />

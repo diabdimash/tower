@@ -4,6 +4,7 @@
 // backend; nothing here judges a remaining life.
 import type { FlawRow, FlawState } from "../../api/client.ts";
 import { filterParam, parseFilter, type BatchFilter } from "../batches/batchNames.ts";
+import { withLabels } from "./flawFields.ts";
 
 export type Dir = "asc" | "desc";
 export type ListState = { batch: BatchFilter; show: FlawState | null; q: string; sort: string | null; dir: Dir };
@@ -91,7 +92,7 @@ export function histogramText(h: FlawRow["histogram"] | undefined): string {
 export function stateWhy(row: Pick<FlawRow, "state" | "why">): string {
   if (row.state === "never") return "Ready, never assessed";
   if (!row.why.length) return "";
-  const text = row.why.join("; ");
+  const text = withLabels(row.why.join("; "));
   return text[0]!.toUpperCase() + text.slice(1);
 }
 

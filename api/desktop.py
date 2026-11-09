@@ -39,6 +39,17 @@ DEV_SERVER = 'http://localhost:5173'
 STARTUP_TIMEOUT_S = 15
 
 
+class WindowBridge:
+    """What the page may ask of the desktop window, as window.pywebview.api (a browser has none of it)."""
+
+    def choose_folder(self):
+        """A folder chosen in the system's Browse dialog, or None if cancelled. Adding a histogram source uses it."""
+        if not webview.windows:
+            return None
+        chosen = webview.windows[0].create_file_dialog(webview.FOLDER_DIALOG)
+        return str(chosen[0]) if chosen else None
+
+
 class FrontendNotBuilt(Exception):
     """There is no frontend/dist to show; run `npm run build` in frontend/, or use --dev."""
 
@@ -101,7 +112,7 @@ def main() -> None:
         url = url.rstrip('/') + open_package(app, args.package)
 
     webview.settings['ALLOW_DOWNLOADS'] = True   # exports are downloaded from the window
-    webview.create_window('Tower', url, width=1440, height=900, min_size=(1024, 640))
+    webview.create_window('Tower', url, width=1440, height=900, min_size=(1024, 640), js_api=WindowBridge())
     try:
         webview.start()
     finally:

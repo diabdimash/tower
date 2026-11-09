@@ -288,12 +288,24 @@ Slices, in order, each verifiable on its own:
    - **Rows:** name, flaw batch, histogram (depth, zone, source), the newest answer's remaining life and failure mode with the state when not up to date (why in its tooltip), and v1's remaining life when any flaw came from v1. Weld and location show from 1280 px, the preset from 1536 px.
    - **Finding:** typed words over name, flaw batch, preset and source; a flaw batch filter (or those in none); a state filter counting what each state would show; a sort by any column, empty values last, else newest first. All kept in the address.
    - **New flaw:** a name and a flaw batch (the filtered one to start with); it opens on its screen, which for now shows its batch, preset, weld and histogram until slice 4. Ctrl+K offers Flaws.
-4. **The flaw screen: inputs and histogram.**
+4. **The flaw screen: inputs and histogram** (done).
    - The input panels, with v1's field rules.
    - The crack sketch.
    - Applying a preset, and the values that differ from it.
    - Choosing a histogram from a named source.
    - The changed-source notice.
+
+   Done as: `/flaws/<id>` (`screens/flaws/FlawScreen.tsx`), its inputs in `flawFields.ts`.
+   - **Saving:** corrosion's saving as you type (`InputsDraft`, `useInputsSheet`), now shared by both screens rather than copied. A refused value stays in its box with the backend's reason.
+   - **Panels:** grouped as v1's (crack, pipe, each weld side's material and SCFs, weld geometry, environment, loading, custom Paris law, analysis), named with v1's labels and units.
+     - An input that doesn't apply is struck through with the backend's why in its tooltip.
+     - A weld side that doesn't apply says so once, at the top of its panel.
+     - Choices send their own type, so the BS7910 edition goes as a number.
+   - **Crack sketch** (`sketchGeometry.ts`): the crack to scale in a length of the wall, as the engine reads it (an embedded crack's a is its full height, p from the surface), from what the boxes show (refused values too). It gives a/B and a/2c, and the engine's limits as problems: a surface crack as deep as the wall; an embedded crack without p, or with a + 2p not less than the wall.
+   - **Fatigue presets:** "Fill from preset" lists them by name, saying what each holds; the strip says which preset filled the flaw and which inputs differ now, and each changed input has a dot. A preset whose water depth couldn't choose a histogram says why.
+   - **Histogram:** depth, zone, source, bins and cycles a year. Choosing picks a source added here (or adds one: a name and a folder, Browse in the desktop window through a new `WindowBridge.choose_folder`, a pasted path in a browser), then a depth its files offer, then a zone.
+   - **Changed source:** the source is read again when the flaw opens; it says it matches, that it couldn't be read (and why), or that it now gives other bins, with "Use the source's current histogram". Nothing is applied on its own.
+   - **Also:** renaming and deleting a flaw; the flaw list's "why" names inputs by their labels.
 5. **Assess and results.**
    - Assess by a job, with progress.
    - The headline and the four charts, and whether the answer is up to date and why not.

@@ -82,6 +82,7 @@ test("wording", () => {
   assert.equal(stateWhy(rows[2]!), "No inputs yet; no stress histogram chosen");
   assert.equal(stateWhy(rows[3]!), "Ready, never assessed");
   assert.equal(stateWhy(rows[0]!), "");
+  assert.equal(stateWhy(rows[1]!), "Inputs changed: Depth (a)");   // the backend names inputs; the list says their labels
   assert.equal(failureLabel("FAD_EXCEEDED"), "FAD exceeded");
   assert.equal(failureLabel("SOMETHING_NEW"), "SOMETHING_NEW");
   assert.equal(failureLabel(null), "–");

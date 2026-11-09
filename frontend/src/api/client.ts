@@ -468,3 +468,65 @@ export function createFlaw(name: string, batchId: string | null) {
 export function fetchFlawBatches() {
   return data(api.GET("/api/flaw-batches"));
 }
+
+export type FlawInputsChange = Schemas["FlawInputsChange"];
+export type FatiguePreset = Schemas["FatiguePreset"];
+export type HistogramSource = Schemas["HistogramSource"];
+export type SourceDepth = Schemas["SourceDepth"];
+export type SourceCheck = Schemas["SourceCheck"];
+export type HistogramChoice = Schemas["HistogramChoice"];
+export type StressHistogram = Schemas["StressHistogram"];
+
+/** Save some of a flaw's inputs; a 422's problems say which were refused and why (nothing is saved then). */
+export function changeFlawInputs(flawId: string, change: FlawInputsChange, keepalive = false) {
+  return data(
+    api.PATCH("/api/flaws/{flaw_id}/inputs", {
+      params: { path: { flaw_id: flawId } },
+      body: change,
+      ...(keepalive ? { keepalive: true } : {}),
+    }),
+  );
+}
+
+export function renameFlaw(flawId: string, name: string) {
+  return data(api.PUT("/api/flaws/{flaw_id}/name", { params: { path: { flaw_id: flawId } }, body: { name } }));
+}
+
+export function deleteFlaw(flawId: string) {
+  return data(api.DELETE("/api/flaws/{flaw_id}", { params: { path: { flaw_id: flawId } } }));
+}
+
+export function fetchFatiguePresets() {
+  return data(api.GET("/api/fatigue-presets"));
+}
+
+/** Fill the inputs the preset holds and link it; its water depth, if any, chooses the histogram (note says when it couldn't). */
+export function applyFatiguePreset(flawId: string, presetId: string) {
+  return data(api.POST("/api/flaws/{flaw_id}/inputs/preset", { params: { path: { flaw_id: flawId } }, body: { preset_id: presetId } }));
+}
+
+export function fetchHistogramSources() {
+  return data(api.GET("/api/histogram-sources"));
+}
+
+export function addHistogramSource(name: string, folder: string) {
+  return data(api.POST("/api/histogram-sources", { body: { name, folder } }));
+}
+
+/** The depths a source's files offer, shallowest first, each with its zones; 409 when it can't be read. */
+export function fetchSourceDepths(sourceId: string) {
+  return data(api.GET("/api/histogram-sources/{source_id}/depths", { params: { path: { source_id: sourceId } } }));
+}
+
+export function chooseHistogram(flawId: string, choice: HistogramChoice) {
+  return data(api.PUT("/api/flaws/{flaw_id}/histogram", { params: { path: { flaw_id: flawId } }, body: choice }));
+}
+
+/** Whether the flaw's source still gives the bins it holds, read again now; nothing changes. */
+export function checkHistogramSource(flawId: string) {
+  return data(api.GET("/api/flaws/{flaw_id}/source-check", { params: { path: { flaw_id: flawId } } }));
+}
+
+export function takeSourceHistogram(flawId: string) {
+  return data(api.POST("/api/flaws/{flaw_id}/histogram/from-source", { params: { path: { flaw_id: flawId } } }));
+}

@@ -3,7 +3,7 @@
 // values the engine derives from them beside them; Assess, which assesses
 // the readings and inputs as shown (saved first) and follows the run here;
 // and the results of the scan's assessments, the newest shown once a run ends.
-import { ArrowLeft, ChartLine, Check, CircleAlert, CloudOff, Grid3x3, Loader2, Play, Share2, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ChartLine, CircleAlert, Grid3x3, Loader2, Play, Share2, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -26,7 +26,8 @@ import { ResultsView } from "./ResultsView";
 import { RunStrip } from "./RunStrip";
 import { useSingleRun } from "./useSingleRun";
 import { formatWindow, parseWindow, type OpenWindow } from "./windows";
-import { useInputs, type InputsStatus } from "./useInputs";
+import { SaveStatus } from "./SaveStatus";
+import { useInputs } from "./useInputs";
 
 export function AssessmentScreen({ scanId }: { scanId: string }) {
   const [, navigate] = useLocation();
@@ -296,42 +297,4 @@ function RunState(props: {
       onDismiss={runs.dismiss}
     />
   );
-}
-
-function SaveStatus({ status, onRetry }: { status: InputsStatus; onRetry: () => void }) {
-  const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
-  switch (status.state) {
-    case "saved":
-      return (
-        <span
-          className="flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground [&_svg]:size-4"
-          title={status.isSet ? "Inputs saved" : "Defaults, not saved yet"}
-        >
-          <Check className="text-emerald-600" />
-          <span className="max-lg:hidden">{status.isSet ? "Inputs saved" : "Defaults, not saved yet"}</span>
-        </span>
-      );
-    case "unsaved":
-    case "saving":
-      return (
-        <span className="flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground [&_svg]:size-4">
-          <Loader2 className="animate-spin text-primary" />
-          Saving {plural(status.count, "input")}…
-        </span>
-      );
-    case "refused":
-      return (
-        <span className="flex items-center gap-1.5 whitespace-nowrap text-sm text-destructive [&_svg]:size-4">
-          <CircleAlert />
-          {plural(status.count, "input")} not saved
-        </span>
-      );
-    case "retrying":
-      return (
-        <Button variant="ghost" className="text-destructive" title={status.why} onClick={onRetry}>
-          <CloudOff />
-          {plural(status.count, "input")} not saved · retrying
-        </Button>
-      );
-  }
 }

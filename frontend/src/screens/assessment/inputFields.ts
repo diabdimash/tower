@@ -9,7 +9,7 @@ export type InputKey = keyof AssessmentInputs;
 /** number: required; optional: empty means none; integer: a whole number; choice: one of a list; check: on/off. */
 export type FieldKind = "number" | "optional" | "integer" | "choice" | "check";
 
-export type Field = { key: InputKey; label: string; unit?: string; kind: FieldKind; help?: string };
+export type Field<K extends string = InputKey> = { key: K; label: string; unit?: string; kind: FieldKind; help?: string };
 export type Derived = { key: keyof DerivedInputs; label: string; unit: string; help: string; digits: number };
 export type Group = { title: string; fields: Field[]; derived?: Derived[] };
 
