@@ -12,7 +12,10 @@ export type RunView = {
   again?: "Try again" | "Carry on";
 };
 
-export function isGoing(run: SingleRun | null | undefined): boolean {
+/** What any run followed from a screen has (a scan's single run, a flaw's fatigue run). */
+export type RunLike = Pick<SingleRun, "job_id" | "state" | "stopping" | "fraction" | "stage" | "seconds" | "created_at" | "error" | "inputs_fingerprint">;
+
+export function isGoing(run: RunLike | null | undefined): boolean {
   return run?.state === "starting" || run?.state === "running";
 }
 
@@ -22,7 +25,7 @@ export function isGoing(run: SingleRun | null | undefined): boolean {
  * was cut short since the scan was last assessed. A run done before the
  * screen opened is left to the assessment badge.
  */
-export function runToShow(run: SingleRun | null, followedHere: boolean, newestAssessedAt: string | null): SingleRun | null {
+export function runToShow<R extends RunLike>(run: R | null, followedHere: boolean, newestAssessedAt: string | null): R | null {
   if (!run) return null;
   if (isGoing(run) || followedHere) return run;
   if (run.state === "done") return null;

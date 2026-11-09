@@ -3,7 +3,7 @@
 // flaw batch, state and typed words, and sorted by a column, all kept in the
 // address. New flaw makes one by hand; a row opens the flaw.
 import { ArrowDown, ArrowUp, Plus, RefreshCw, Search, Spline } from "lucide-react";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import { fetchFlawBatches, fetchFlaws, type FlawBatch, type FlawRow } from "@/api/client";
@@ -201,7 +201,7 @@ function Table({ rows, list, anyV1, onSort }: TableProps) {
                 {histogramText(row.histogram)}
               </td>
               <td className="px-3 py-1.5">
-                <Answer row={row} />
+                <Answer row={row} onOpen={() => navigate(`/flaws/${row.id}?view=results`)} />
               </td>
               {anyV1 && (
                 <td
@@ -228,11 +228,25 @@ const CHIP: Record<FlawRow["state"], string> = {
 };
 
 /** The newest answer's remaining life and failure mode, and the state unless it is up to date. */
-function Answer({ row }: { row: FlawRow }) {
+function Answer({ row, onOpen }: { row: FlawRow; onOpen: () => void }) {
   const why = stateWhy(row);
   const life = row.answer?.remaining_life_years;
+  const title = [row.answer ? `Open its results: ${failureLabel(row.answer.failure_mode)}` : null, why].filter(Boolean).join("\n") || undefined;
+  const Tag = row.answer ? "button" : "span";
   return (
-    <span className="flex min-w-0 items-center gap-2" title={[row.answer ? `${failureLabel(row.answer.failure_mode)}` : null, why].filter(Boolean).join("\n") || undefined}>
+    <Tag
+      type={row.answer ? "button" : undefined}
+      onClick={
+        row.answer
+          ? (e: MouseEvent<HTMLElement>) => {
+              e.stopPropagation();
+              onOpen();
+            }
+          : undefined
+      }
+      className={cn("flex max-w-full min-w-0 items-center gap-2 text-left", row.answer && "rounded hover:underline focus-visible:outline-2 focus-visible:outline-ring")}
+      title={title}
+    >
       {row.answer && (
         <>
           <span className="font-medium tabular-nums">{life == null ? "–" : `${lifeFormat.format(life)} y`}</span>
@@ -240,7 +254,7 @@ function Answer({ row }: { row: FlawRow }) {
         </>
       )}
       {row.state !== "up_to_date" && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-xs", CHIP[row.state])}>{STATE_LABEL[row.state]}</span>}
-    </span>
+    </Tag>
   );
 }
 

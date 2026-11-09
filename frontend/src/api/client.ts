@@ -530,3 +530,46 @@ export function checkHistogramSource(flawId: string) {
 export function takeSourceHistogram(flawId: string) {
   return data(api.POST("/api/flaws/{flaw_id}/histogram/from-source", { params: { path: { flaw_id: flawId } } }));
 }
+
+// ---------------------------------------------------------------- assessing a flaw (M8 slice 5)
+export type FatigueRun = Schemas["FatigueRun"];
+export type FatigueAssessOrder = Schemas["FatigueAssessOrder"];
+export type FatigueResults = Schemas["FatigueResults"];
+export type GrowthHistory = Schemas["GrowthHistory"];
+export type HistogramBins = Schemas["HistogramBins"];
+export type FlawV1Answer = Schemas["FlawV1Answer"];
+
+/** Assess the flaw as shown, in the background (or join the run of it already going). */
+export function startFatigueRun(flawId: string, order: FatigueAssessOrder) {
+  return data(api.POST("/api/flaws/{flaw_id}/fatigue-runs", { params: { path: { flaw_id: flawId } }, body: order }));
+}
+
+export function fetchLatestFatigueRun(flawId: string) {
+  return data(api.GET("/api/flaws/{flaw_id}/fatigue-runs/latest", { params: { path: { flaw_id: flawId } } }));
+}
+
+export function fetchFatigueRun(jobId: string) {
+  return data(api.GET("/api/fatigue-runs/{job_id}", { params: { path: { job_id: jobId } } }));
+}
+
+export function cancelFatigueRun(jobId: string) {
+  return data(api.POST("/api/fatigue-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
+}
+
+/** The flaw's assessments, newest first, each saying whether it still describes the flaw. */
+export function fetchFlawAssessments(flawId: string) {
+  return data(api.GET("/api/flaws/{flaw_id}/fatigue-assessments", { params: { path: { flaw_id: flawId } } }));
+}
+
+/** The crack's growth and FAD path, rebuilt; 409 HistoryUnavailable when it no longer reproduces the stored results. */
+export function fetchGrowth(assessmentId: string) {
+  return data(api.GET("/api/fatigue-assessments/{assessment_id}/growth", { params: { path: { assessment_id: assessmentId } } }));
+}
+
+export function fetchHistogramBins(fingerprint: string) {
+  return data(api.GET("/api/histograms/{fingerprint}", { params: { path: { fingerprint } } }));
+}
+
+export function fetchV1Answer(flawId: string) {
+  return data(api.GET("/api/flaws/{flaw_id}/v1-result", { params: { path: { flaw_id: flawId } } }));
+}

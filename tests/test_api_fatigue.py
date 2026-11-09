@@ -232,6 +232,12 @@ def test_imported_flaws_show_v1s_answer(client, backend, source):
                         results={'remaining_life_years': 31.5, 'failure_mode': 'FAD_EXCEEDED'}), None)
     [row] = client.get('/api/flaws').json()
     assert row['v1'] == {'remaining_life_years': 31.5, 'failure_mode': 'FAD_EXCEEDED'} and row['state'] == 'never'
+    shown = client.get(f'/api/flaws/{flaw_id}/v1-result').json()
+    assert shown['remaining_life_years'] == 31.5 and shown['final_a_mm'] is None and shown['inputs'] is None
+    assert shown['histogram'] == {'source': None, 'water_depth_ft': 5000, 'zone': 'A'}
+    made_here = client.post('/api/flaws', json={'name': 'J-2'}).json()['flaw']['id']
+    assert client.get(f'/api/flaws/{made_here}/v1-result').json() is None
+    assert client.get('/api/flaws/nope/v1-result').status_code == 404
 
 
 # ---------------------------------------------------------------- flaw batches

@@ -13,8 +13,8 @@ from api.background import JobLauncher
 from api.deps import get_backend, get_job_launcher
 from backend.domain.flaw import SourceCheck
 from backend.domain.flaw_view import (FatigueAssessOrder, FatiguePresetChoice, FatigueResults, FatigueRun, FlawDraft,
-                                      FlawInputsChange, FlawRow, FlawSheet, GrowthHistory, HistogramBins,
-                                      HistogramChoice)
+                                      FlawInputsChange, FlawRow, FlawSheet, FlawV1Answer, GrowthHistory,
+                                      HistogramBins, HistogramChoice)
 from backend.wiring import Backend
 
 router = APIRouter(tags=['flaws'])
@@ -139,6 +139,12 @@ def cancel_fatigue_run(job_id: str, backend: Backend = Depends(get_backend)) -> 
 def list_fatigue_assessments(flaw_id: str, backend: Backend = Depends(get_backend)) -> List[FatigueResults]:
     """The flaw's assessments, newest first, each with its headline and whether it still describes the flaw."""
     return backend.flaw_service.assessments(flaw_id)
+
+
+@router.get('/flaws/{flaw_id}/v1-result', response_model=Optional[FlawV1Answer])
+def get_v1_result(flaw_id: str, backend: Backend = Depends(get_backend)) -> Optional[FlawV1Answer]:
+    """For a flaw imported from v1: the newest result v1 showed, and what it was made with; null otherwise."""
+    return backend.flaw_service.v1_answer(flaw_id)
 
 
 @router.get('/fatigue-assessments/{assessment_id}', response_model=FatigueResults)

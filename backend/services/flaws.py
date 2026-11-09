@@ -25,7 +25,7 @@ from backend.domain.flaw_batch import FlawBatch
 from backend.domain.flaw_fields import EMBEDDED, field_rules
 from backend.domain.flaw_view import (FatiguePresetDeletion, FatiguePresetDraft, FatiguePresetUse, FatigueResults,
                                       FlawAnswer, FlawBatchDeletion, FlawBatchDraft, FlawInputsChange, FlawRow,
-                                      FlawSheet, FlawState, FlawV1Result, GrowthHistory, HistogramBins,
+                                      FlawSheet, FlawState, FlawV1Answer, FlawV1Result, GrowthHistory, HistogramBins,
                                       HistogramChoice, NamedRef, SourceDepth, SourceDraft, WhatChangedForFlaw)
 from backend.services.fatigue import FatigueService
 from backend.services.scan_inputs import RejectedInputs
@@ -236,6 +236,17 @@ class FlawService:
         a = self.fatigue.get(assessment_id)
         changed = what_changed(a, self.flaws.inputs(a.flaw_id), self.flaws.get(a.flaw_id).histogram)
         return FatigueResults(assessment=a, answer=answer_of(a), up_to_date=changed is None, changed=changed)
+
+    def v1_answer(self, flaw_id: str) -> Optional[FlawV1Answer]:
+        """What v1 last showed for an imported flaw; None for one made in v2 or with no v1 result."""
+        self.flaws.get(flaw_id)
+        shown = self.v1_imports.fatigue_results(flaw_id)
+        if not shown:
+            return None
+        newest, r = shown[0], shown[0].results
+        return FlawV1Answer(made_at=newest.made_at, remaining_life_years=r.get('remaining_life_years'),
+                            failure_mode=r.get('failure_mode'), final_a_mm=r.get('final_a_mm'),
+                            final_2c_mm=r.get('final_2c_mm'), inputs=newest.inputs, histogram=newest.histogram)
 
     def growth(self, assessment_id: str) -> GrowthHistory:
         """Rebuilt by the engine and checked against the stored results; 409 HistoryUnavailable if it can't be."""

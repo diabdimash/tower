@@ -1,16 +1,15 @@
-// The scan's single run under the screen's header: how far it has got,
+// A run under the screen's header (a scan's, or a flaw's): how far it has got,
 // with cancel; then how it ended, with what can be done about it.
 import { CircleAlert, CircleCheck, CircleSlash, Loader2, X } from "lucide-react";
 
-import type { SingleRun } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import type { RunView } from "./singleRun";
+import type { RunLike, RunView } from "./singleRun";
 
 type Props = {
   view: RunView;
-  run: SingleRun | null;   // null for a refusal before any run
+  run: RunLike | null;   // null for a refusal before any run
   onCancel: () => void;
   onAgain: () => void;
   onDismiss: () => void;

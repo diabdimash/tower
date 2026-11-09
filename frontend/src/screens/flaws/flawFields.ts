@@ -129,7 +129,7 @@ export const KINDS = Object.fromEntries(FIELDS.map((f) => [f.key, f.kind])) as R
 const SIDE: Record<string, string> = { pp: "Pipe-pipe", pf: "Pipe-flange" };
 /** Each input's name where it stands alone (a list of what changed): a weld side's inputs say which side. */
 export const LABELS = Object.fromEntries(
-  GROUPS.flatMap((g) => g.fields.map((f) => [f.key, SIDE[g.id] ? `${SIDE[g.id]} ${f.label[0]!.toLowerCase()}${f.label.slice(1)}` : f.label])),
+  GROUPS.flatMap((g) => g.fields.map((f) => [f.key, SIDE[g.id] ? `${SIDE[g.id]} ${lowerFirst(f.label)}` : f.label])),
 ) as Record<FlawKey, string>;
 
 /** A choice's value from its option's text: numeric choices (the BS7910 edition) go back as numbers. */
@@ -155,4 +155,9 @@ export function groupNotUsed(rules: Rules, group: FlawGroup): string | null {
 /** "inputs changed: initial_a_mm, wall_thickness_mm" with the inputs' labels. */
 export function withLabels(text: string): string {
   return text.replace(/\b[A-Za-z][A-Za-z0-9_]*\b/g, (word) => (Object.hasOwn(LABELS, word) ? LABELS[word as FlawKey] : word));
+}
+
+/** "Yield strength" -> "yield strength", but "CTOD" stays: a word in capitals is a name. */
+function lowerFirst(label: string): string {
+  return /^[A-Z][a-z]/.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label;
 }

@@ -15,6 +15,7 @@ from backend.domain.fatigue_assessment import FatigueAssessment, FlawInputs
 from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.flaw import Flaw, StressHistogram
 from backend.domain.flaw_fields import FieldRule
+from backend.domain.v1_import import V1HistogramChoice
 
 # not_ready      no inputs or no histogram yet, so it can't be assessed
 # never          ready, never assessed
@@ -50,6 +51,19 @@ class FlawV1Result(BaseModel):
 
     remaining_life_years: Optional[float]
     failure_mode: Optional[str]
+
+
+class FlawV1Answer(BaseModel):
+    """The newest result v1 showed for an imported flaw, with the inputs and histogram it was made for."""
+    model_config = ConfigDict(frozen=True)
+
+    made_at: Optional[datetime]
+    remaining_life_years: Optional[float]
+    failure_mode: Optional[str]
+    final_a_mm: Optional[float]
+    final_2c_mm: Optional[float]
+    inputs: Optional[FlawInputs]       # as v2 reads them; None when v2 rejects them
+    histogram: V1HistogramChoice
 
 
 class FlawRow(BaseModel):

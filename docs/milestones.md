@@ -306,10 +306,20 @@ Slices, in order, each verifiable on its own:
    - **Histogram:** depth, zone, source, bins and cycles a year. Choosing picks a source added here (or adds one: a name and a folder, Browse in the desktop window through a new `WindowBridge.choose_folder`, a pasted path in a browser), then a depth its files offer, then a zone.
    - **Changed source:** the source is read again when the flaw opens; it says it matches, that it couldn't be read (and why), or that it now gives other bins, with "Use the source's current histogram". Nothing is applied on its own.
    - **Also:** renaming and deleting a flaw; the flaw list's "why" names inputs by their labels.
-5. **Assess and results.**
+5. **Assess and results** (done).
    - Assess by a job, with progress.
    - The headline and the four charts, and whether the answer is up to date and why not.
    - v1's result beside v2's on imported flaws.
+
+   Done as: Assess and a Results view on the flaw screen (`?view=results&assessment=`), over corrosion's run following (`useRun`, `RunStrip`), now shared by both screens.
+   - **Assess:** typed inputs are saved first, then the inputs and histogram shown are assessed by the `fatigue_run` job, its progress in the strip under the header. Refusals are said there ("Show the current ones" when they changed elsewhere). The newest answer opens when it ends, and the header says whether it is up to date.
+   - **Results:** any of the flaw's answers, newest first; up to date or stale, with what changed (inputs by label, histogram, engine); remaining life, failure mode, final crack and a/B, and what it was assessed against. The flaw list's answer cell opens them.
+   - **v1's answer** (a new route, `GET /api/flaws/{id}/v1-result`): its remaining life, failure mode and final crack beside v2's, the difference, and whether v1 ran the same inputs (by label where not) and histogram (depth, zone, folder).
+   - **Charts** (`FatigueCharts.tsx`, ECharts in their own chunk):
+     - crack growth: a and 2c as two strips on one year axis, with the wall marked once a passes half of it;
+     - the FAD: the boundary, the crack's path at the design load and at each histogram stress, and the final point;
+     - ΔK: the largest in each year, or shorter stretch for a life under 30 years (the history has a point per bin, ramping through each year's stress ranges);
+     - the histogram: cycles a year by stress range, on a log scale.
 6. **Fatigue presets.** The presets screen for fatigue: list, new, edit, delete, save from a flaw, and the flaws filled from each.
 7. **Flaw batches.**
    - The list and the batch screen: table, state and answers, select and set inputs or apply a preset, move flaws in and out.

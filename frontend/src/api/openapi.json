@@ -3457,6 +3457,91 @@
         "title": "FlawSheet",
         "type": "object"
       },
+      "FlawV1Answer": {
+        "description": "The newest result v1 showed for an imported flaw, with the inputs and histogram it was made for.",
+        "properties": {
+          "failure_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Mode"
+          },
+          "final_2c_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final 2C Mm"
+          },
+          "final_a_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final A Mm"
+          },
+          "histogram": {
+            "$ref": "#/components/schemas/V1HistogramChoice"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlawInputs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          }
+        },
+        "required": [
+          "made_at",
+          "remaining_life_years",
+          "failure_mode",
+          "final_a_mm",
+          "final_2c_mm",
+          "inputs",
+          "histogram"
+        ],
+        "title": "FlawV1Answer",
+        "type": "object"
+      },
       "FlawV1Result": {
         "description": "What v1 showed for an imported flaw.",
         "properties": {
@@ -5687,6 +5772,37 @@
           "cycles_per_year"
         ],
         "title": "StressHistogram",
+        "type": "object"
+      },
+      "V1HistogramChoice": {
+        "description": "The stress histogram a v1 session or result was for: its source folder, depth and zone.",
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "water_depth_ft": {
+            "title": "Water Depth Ft",
+            "type": "number"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "water_depth_ft",
+          "zone"
+        ],
+        "title": "V1HistogramChoice",
         "type": "object"
       },
       "WhatChanged": {
@@ -9859,6 +9975,77 @@
           }
         },
         "summary": "Check Histogram Source",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/{flaw_id}/v1-result": {
+      "get": {
+        "description": "For a flaw imported from v1: the newest result v1 showed, and what it was made with; null otherwise.",
+        "operationId": "get_v1_result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flaw_id",
+            "required": true,
+            "schema": {
+              "title": "Flaw Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FlawV1Answer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get V1 Result"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get V1 Result",
         "tags": [
           "flaws"
         ]
