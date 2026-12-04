@@ -78,6 +78,16 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   }
   useEffect(() => void load(), [batchId]);   // eslint-disable-line react-hooks/exhaustive-deps
   const batchRun = useBatchRun(batchId, () => void load());   // more scans finished: show their answers
+
+  // Opened with ?assess=1 (a group's Assess on the scan list): ask Assess's question once the batch is loaded
+  const assessAsked = new URLSearchParams(useSearch()).get("assess") === "1";
+  useEffect(() => {
+    if (!assessAsked || !overview) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("assess");
+    navigate(`${location}${params.size ? `?${params}` : ""}`, { replace: true });
+    if (!batchRun.going && overview.summary.needs_assessing > 0) setAsking({});
+  }, [assessAsked, overview]);   // eslint-disable-line react-hooks/exhaustive-deps
   const run = batchRun.run;
   const running = useMemo(() => new Map((run?.state === "running" ? run.running : []).map((r) => [r.scan_id, r.fraction])), [run]);
 

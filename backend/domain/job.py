@@ -68,3 +68,28 @@ class JobEvent(BaseModel):
     workers: int
     elapsed_seconds: float
     eta_seconds: Optional[float] = None
+
+
+class JobSubject(BaseModel):
+    """What a job was about, so it can be opened: a batch, a flaw batch, a scan or a flaw."""
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal['batch', 'flaw_batch', 'scan', 'flaw']
+    id: str
+
+
+class JobActivity(BaseModel):
+    """A job as Home lists it: 'stopped' when it was running in a process that has since stopped."""
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    kind: str
+    name: Optional[str]
+    state: Literal['queued', 'running', 'finished', 'cancelled', 'stopped']
+    created_at: datetime
+    finished_at: Optional[datetime]
+    total: int
+    done: int
+    failed: int
+    cancelled: int
+    about: Optional[JobSubject] = None

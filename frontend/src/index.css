@@ -115,6 +115,20 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-hover: var(--hover);
+  --color-ink-2: var(--ink-2);
+  --color-line-strong: var(--line-strong);
+  --color-link: var(--link);
+  --color-link-soft: var(--link-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-mod-corrosion: var(--mod-corrosion);
+  --color-mod-fatigue: var(--mod-fatigue);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
@@ -149,7 +163,6 @@
   }
   body {
     @apply bg-background text-foreground font-sans text-[13px] antialiased;
-    font-feature-settings: "cv11", "ss01";
   }
 }
 

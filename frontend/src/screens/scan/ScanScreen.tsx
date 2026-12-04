@@ -158,7 +158,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   };
   useEffect(() => guardLeaving(() => mayLeave.current()), []);
 
-  function leave(to = walk ? backToBatch(walk) : "/") {
+  function leave(to = walk ? backToBatch(walk) : "/scans") {
     void leaveTo(navigate, to);
   }
 

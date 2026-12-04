@@ -1989,6 +1989,36 @@
         "title": "Compression",
         "type": "object"
       },
+      "CorrosionGroup": {
+        "description": "A batch's scans, or the scans in no batch (id None).",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BatchSummary"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "summary"
+        ],
+        "title": "CorrosionGroup",
+        "type": "object"
+      },
       "DerivedInputs": {
         "description": "Worked out from the inputs and the scan by the same engine code an assessment uses; never typed in.",
         "properties": {
@@ -2379,6 +2409,36 @@
           "seconds"
         ],
         "title": "FatigueAssessment",
+        "type": "object"
+      },
+      "FatigueGroup": {
+        "description": "A flaw batch's flaws, or the flaws in no flaw batch (id None).",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/FlawSummary"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "summary"
+        ],
+        "title": "FatigueGroup",
         "type": "object"
       },
       "FatiguePreset": {
@@ -3895,6 +3955,70 @@
         "title": "FlawInputsChange",
         "type": "object"
       },
+      "FlawLowest": {
+        "properties": {
+          "failure_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Mode"
+          },
+          "flaw_id": {
+            "title": "Flaw Id",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "remaining_life_years": {
+            "title": "Remaining Life Years",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "not_ready",
+              "never",
+              "up_to_date",
+              "stale",
+              "older_engine"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flaw_id",
+          "name",
+          "remaining_life_years",
+          "level",
+          "failure_mode",
+          "state"
+        ],
+        "title": "FlawLowest",
+        "type": "object"
+      },
       "FlawPackagePreview": {
         "properties": {
           "batch": {
@@ -4397,6 +4521,71 @@
         "title": "FlawSourceCheck",
         "type": "object"
       },
+      "FlawSummary": {
+        "description": "How flaws stand: each flaw with an answer counted by its level, then by state, and the lowest.",
+        "properties": {
+          "amber": {
+            "title": "Amber",
+            "type": "integer"
+          },
+          "flaws": {
+            "title": "Flaws",
+            "type": "integer"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlawLowest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs_assessing": {
+            "title": "Needs Assessing",
+            "type": "integer"
+          },
+          "never": {
+            "title": "Never",
+            "type": "integer"
+          },
+          "not_ready": {
+            "title": "Not Ready",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "integer"
+          },
+          "older_engine": {
+            "title": "Older Engine",
+            "type": "integer"
+          },
+          "red": {
+            "title": "Red",
+            "type": "integer"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flaws",
+          "red",
+          "amber",
+          "ok",
+          "stale",
+          "older_engine",
+          "never",
+          "not_ready",
+          "needs_assessing",
+          "lowest"
+        ],
+        "title": "FlawSummary",
+        "type": "object"
+      },
       "FlawV1Answer": {
         "description": "The newest result v1 showed for an imported flaw, with the inputs and histogram it was made for.",
         "properties": {
@@ -4725,6 +4914,26 @@
         "title": "HistogramSource",
         "type": "object"
       },
+      "Home": {
+        "properties": {
+          "corrosion": {
+            "$ref": "#/components/schemas/ModuleCorrosion"
+          },
+          "fatigue": {
+            "$ref": "#/components/schemas/ModuleFatigue"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RemainingLifeLimits"
+          }
+        },
+        "required": [
+          "limits",
+          "corrosion",
+          "fatigue"
+        ],
+        "title": "Home",
+        "type": "object"
+      },
       "ImportFailure": {
         "properties": {
           "error": {
@@ -4965,6 +5174,123 @@
         "title": "InputsChange",
         "type": "object"
       },
+      "JobActivity": {
+        "description": "A job as Home lists it: 'stopped' when it was running in a process that has since stopped.",
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSubject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "finished",
+              "cancelled",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "state",
+          "created_at",
+          "finished_at",
+          "total",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "title": "JobActivity",
+        "type": "object"
+      },
+      "JobSubject": {
+        "description": "What a job was about, so it can be opened: a batch, a flaw batch, a scan or a flaw.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "batch",
+              "flaw_batch",
+              "scan",
+              "flaw"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "JobSubject",
+        "type": "object"
+      },
       "JointListImported": {
         "properties": {
           "batch": {
@@ -5128,6 +5454,56 @@
           "state"
         ],
         "title": "Lowest",
+        "type": "object"
+      },
+      "ModuleCorrosion": {
+        "properties": {
+          "empty_batches": {
+            "title": "Empty Batches",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/CorrosionGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BatchSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "groups",
+          "empty_batches"
+        ],
+        "title": "ModuleCorrosion",
+        "type": "object"
+      },
+      "ModuleFatigue": {
+        "properties": {
+          "empty_batches": {
+            "title": "Empty Batches",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/FatigueGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/FlawSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "groups",
+          "empty_batches"
+        ],
+        "title": "ModuleFatigue",
         "type": "object"
       },
       "NamedRef": {
@@ -6132,6 +6508,38 @@
         "title": "ScanChoice",
         "type": "object"
       },
+      "ScanGroup": {
+        "description": "A batch's scans in its order, or the scans in no batch (batch None), newest first.",
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Batch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BatchRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BatchSummary"
+          }
+        },
+        "required": [
+          "batch",
+          "rows",
+          "summary"
+        ],
+        "title": "ScanGroup",
+        "type": "object"
+      },
       "ScanIds": {
         "additionalProperties": false,
         "description": "Scans to move into a batch, take out of it, or its scans in a new order.",
@@ -6422,6 +6830,37 @@
           "current_mm_per_yr"
         ],
         "title": "ScanRate",
+        "type": "object"
+      },
+      "ScansOverview": {
+        "description": "Every scan, grouped by batch: batches holding scans newest first, then the scans in none (M9 slice 3).",
+        "properties": {
+          "empty_batches": {
+            "title": "Empty Batches",
+            "type": "integer"
+          },
+          "engine_version_now": {
+            "title": "Engine Version Now",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ScanGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RemainingLifeLimits"
+          }
+        },
+        "required": [
+          "engine_version_now",
+          "limits",
+          "groups",
+          "empty_batches"
+        ],
+        "title": "ScansOverview",
         "type": "object"
       },
       "SensitivityAnswer": {
@@ -12227,6 +12666,128 @@
         ]
       }
     },
+    "/api/home": {
+      "get": {
+        "description": "Each module's scans or flaws counted by remaining life level and state, overall and per batch.",
+        "operationId": "home",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Home"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Home",
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "description": "The newest first, each with whether it is still running and what it was about.",
+        "operationId": "recent_jobs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobActivity"
+                  },
+                  "title": "Response Recent Jobs",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Recent Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/joint-lists/import": {
       "post": {
         "description": "A new flaw batch of the joint list's readable rows, one flaw each, in its order; refused rows are left out.",
@@ -13597,6 +14158,58 @@
           }
         },
         "summary": "Import Scan",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/overview": {
+      "get": {
+        "description": "Every scan as its batch's table shows it, grouped by batch: batches holding scans newest first, then the rest.",
+        "operationId": "scans_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScansOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Scans Overview",
         "tags": [
           "scans"
         ]

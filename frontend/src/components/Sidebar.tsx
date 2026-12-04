@@ -1,7 +1,7 @@
 // The sidebar: Go to, then one group per module, each with its list and the batches inside it
 // (scans and batches are one thing, as are flaws and flaw batches), then Open package and Settings.
 // Presets, fatigue presets and the rest are settings, listed under Settings while one is open.
-import { BookMarked, BookOpen, CircleDot, Layers, Package, ScanLine, Search, Settings, Spline } from "lucide-react";
+import { BookMarked, BookOpen, CircleDot, House, Layers, Package, ScanLine, Search, Settings, Spline } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -66,9 +66,10 @@ export function Sidebar() {
         <b className="font-semibold">Tower</b>
       </div>
       <Row icon={<Search />} label="Go to…" onClick={openPalette} end={<kbd className="t-kbd">Ctrl K</kbd>} />
+      <Row icon={<House />} label="Home" active={location === "/"} onClick={go("/")} />
 
       <ModuleHead kind="corrosion" label="Corrosion" />
-      <Row icon={<ScanLine />} label="Scans" count={lists?.scans} active={(location === "/" || location.startsWith("/scans")) && !openBatch} onClick={go("/")} />
+      <Row icon={<ScanLine />} label="Scans" count={lists?.scans} active={location.startsWith("/scans") && !openBatch} onClick={go("/scans")} />
       <Nested
         items={lists?.batches}
         open={openBatch}

@@ -20,10 +20,10 @@ test("the scan a location belongs to", () => {
 
 test("with nothing typed: this scan's screens, then every scan once", () => {
   const shown = narrow(entriesFor(scans, "/scans/c3/assessment"), "");
-  assert.deepEqual(shown.map((e) => e.id), ["here-readings", "here-inputs", "here-results", "scans", "batches", "presets", "flaws", "flaw-batches", "fatigue-presets", "a1-readings", "b2-readings", "c3-readings"]);
+  assert.deepEqual(shown.map((e) => e.id), ["here-readings", "here-inputs", "here-results", "home", "scans", "batches", "presets", "flaws", "flaw-batches", "fatigue-presets", "a1-readings", "b2-readings", "c3-readings"]);
   assert.equal(shown.find((e) => e.id === "c3-readings")?.hint, "readings · 40 × 164 · 22.0 y · stale · in Brava master");
   assert.equal(shown.find((e) => e.id === "b2-readings")?.hint, "readings · 600 × 64 · not assessed");
-  assert.deepEqual(narrow(entriesFor(scans, "/"), "").map((e) => e.id).slice(0, 4), ["scans", "batches", "presets", "flaws"]);
+  assert.deepEqual(narrow(entriesFor(scans, "/"), "").map((e) => e.id).slice(0, 4), ["home", "scans", "batches", "presets"]);
 });
 
 test("typing narrows by every word, best match first", () => {
@@ -40,7 +40,7 @@ test("typing narrows by every word, best match first", () => {
 
 test("batches are offered by name, and a scan is found by its batch's name", () => {
   const all = entriesFor(scans, "/", batches);
-  assert.deepEqual(narrow(all, "").slice(0, 4).map((e) => e.id), ["scans", "batches", "presets", "flaws"]);
+  assert.deepEqual(narrow(all, "").slice(0, 4).map((e) => e.id), ["home", "scans", "batches", "presets"]);
   const brava = narrow(all, "brava");
   assert.equal(brava[0]?.to, "/batches/x9");
   assert.ok(brava.some((e) => e.id === "c3-readings"));

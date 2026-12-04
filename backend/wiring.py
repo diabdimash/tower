@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Optional
 
 from backend.jobs.runner import JobRunner
+from backend.services.activity import ActivityService
+from backend.services.home import HomeService
 from backend.services.batch_runs import BatchRunService
 from backend.services.presets import PresetService
 from backend.services.bulk_inputs import BulkInputsService
@@ -136,6 +138,8 @@ class Backend:
     flaw_bulk_inputs: FlawBulkInputsService = field(init=False)   # many flaws' inputs at once, and their sources
     joint_lists: JointListService = field(init=False)   # a joint list imported as a flaw batch (M8 slice 8)
     flaw_batch_export: FlawBatchExportService = field(init=False)   # a flaw batch as Excel (M8 slice 9)
+    activity: ActivityService = field(init=False)   # recent jobs, for Home (M9 slice 2)
+    home: HomeService = field(init=False)   # how each module stands, by batch, for Home (M9 slice 2)
 
     @property
     def engine_version(self) -> str:
@@ -147,6 +151,7 @@ class Backend:
 
     def __post_init__(self):
         object.__setattr__(self, 'jobs', JobRunner(self, JobStore(self.db)))
+        object.__setattr__(self, 'activity', ActivityService(self.jobs.store))
         object.__setattr__(self, 'single_runs', SingleRunService(self.scans, self.jobs))
         object.__setattr__(self, 'batch_service', BatchService(
             self.batches, self.scans, self.assessments, self.scan_import, self.single_runs, self.presets,
@@ -198,6 +203,7 @@ class Backend:
                                                                  self.fatigue))
         object.__setattr__(self, 'flaw_batch_export', FlawBatchExportService(
             self.flaws, self.flaw_batches, self.fatigue, self.flaw_service, self.jobs, self.exports))
+        object.__setattr__(self, 'home', HomeService(self.batches, self.batch_service, self.flaw_batches, self.flaw_service))
 
 
 def build_backend(data_root: Optional[Path] = None) -> Backend:

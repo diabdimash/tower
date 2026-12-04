@@ -8,12 +8,13 @@ each scan's valid readings).
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Sequence
 
 from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, AssessmentState
 from backend.domain.batch import Batch, BatchDeletion, BatchDraft
 from backend.domain.batch_view import (NEEDS_ASSESSING, BatchOverview, BatchRow, BatchSummary, CheckCell, Lowest,
-                                       ScanQuality, ScanState)
+                                       ScanGroup, ScanQuality, ScansOverview, ScanState)
 from backend.domain.reading_view import ReadingLimits
 from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
 from backend.domain.results import input_changes
@@ -129,7 +130,31 @@ class BatchService:
     def overview(self, batch_id: str) -> BatchOverview:
         """Every scan in the batch's order with its state and newest answer, and how the batch stands."""
         batch = self.batches.get(batch_id)
-        ids = self.batches.scan_ids(batch_id)
+        rows = self.rows(self.batches.scan_ids(batch_id))
+        return BatchOverview(batch=batch, engine_version_now=ENGINE_VERSION, limits=REMAINING_LIFE_LIMITS, rows=rows,
+                             summary=_summary(rows))
+
+    def scans_overview(self) -> ScansOverview:
+        """Every scan as its batch's table shows it, grouped by batch, each group with its summary."""
+        scans = self.scans.list()
+        rows = {r.scan.id: r for r in self.rows([s.id for s in scans])}
+        batches = sorted(self.batches.list(), key=lambda b: _aware(b.created_at), reverse=True)
+        groups = []
+        for b in batches:
+            ids = self.batches.scan_ids(b.id)
+            if ids:
+                mine = [rows[i].model_copy(update={'position': n}) for n, i in enumerate(ids, start=1)]
+                groups.append(ScanGroup(batch=b, rows=mine, summary=_summary(mine)))
+        loose = sorted((rows[s.id] for s in scans if s.batch_id is None), key=lambda r: _aware(r.scan.created_at),
+                       reverse=True)
+        loose = [r.model_copy(update={'position': n}) for n, r in enumerate(loose, start=1)]
+        if loose:
+            groups.append(ScanGroup(batch=None, rows=loose, summary=_summary(loose)))
+        return ScansOverview(engine_version_now=ENGINE_VERSION, limits=REMAINING_LIFE_LIMITS, groups=groups,
+                             empty_batches=sum(1 for b in batches if b.n_scans == 0))
+
+    def rows(self, ids: Sequence[str]) -> List[BatchRow]:
+        """These scans in this order, each with its state and newest answer, as a batch's table shows them."""
         wanted = set(ids)
         scans = {s.id: s for s in self.scans.list() if s.id in wanted}
         latest = self.assessments.store.latest_per_scan()
@@ -149,8 +174,7 @@ class BatchService:
                              failed.get(scan_id),
                              PresetName(id=preset.id, name=preset.name) if preset else None, changed)
                         .model_copy(update={'compressed': compressed.get(scan_id)}))
-        return BatchOverview(batch=batch, engine_version_now=ENGINE_VERSION, limits=REMAINING_LIFE_LIMITS, rows=rows,
-                             summary=_summary(rows))
+        return rows
 
     def quality(self, batch_id: str) -> List[ScanQuality]:
         """Each scan's valid readings and excluded counts with its own limits, in the batch's order (kept once worked out)."""
@@ -229,6 +253,11 @@ def _number(value) -> Optional[float]:
     return None if value is None or (isinstance(value, float) and value != value) else float(value)
 
 
+def summarise(rows: List[BatchRow]) -> BatchSummary:
+    """How these rows stand, as a batch's summary counts them."""
+    return _summary(rows)
+
+
 def _summary(rows: List[BatchRow]) -> BatchSummary:
     answered = [r for r in rows if r.lowest_remaining_life_years is not None]
     count: Dict[str, int] = {}
@@ -244,3 +273,8 @@ def _summary(rows: List[BatchRow]) -> BatchSummary:
         lowest=None if lowest is None else Lowest(
             scan_id=lowest.scan.id, name=lowest.scan.name, remaining_life_years=lowest.lowest_remaining_life_years,
             level=lowest.lowest_level, state=lowest.state))
+
+
+def _aware(when: datetime) -> datetime:
+    """Dates imported from v1 carry no time zone: those are UTC, as v2's own are."""
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)

@@ -438,9 +438,20 @@ Decided:
 
 Slices, in order, each verifiable on its own:
 
-1. **Look and navigation** — the tokens and fonts, the sidebar as above with batches and flaw batches under their module, every screen restyled through the tokens.
-2. **Home.**
-3. **Scans grouped by batch** — with a preview panel; a batch's screen opens from its group.
+1. **Look and navigation** (done) — the tokens and fonts, the sidebar as above with batches and flaw batches under their module, every screen restyled through the tokens. Done as: batches holding something listed first, newest first, the rest behind "n more"; the open one always shown. The design system's own colours (sidebar, hover, ink-2, link, ok, the module marks, series 3 and 4) reached Tailwind's theme only in slice 2.
+2. **Home** (done) — start actions, the job running now, a panel per module, recent jobs. Done as:
+   - Home is `/`; the scan list moved to `/scans`.
+   - The backend counts each module by batch (`/api/home`) exactly as a batch's summary counts it, and flaws by the same remaining life levels; a test holds a batch's Home row equal to its own summary.
+   - Recent jobs (`/api/jobs`) name what each was about, so a row opens it; a job left running by a stopped process shows as stopped.
+   - "Needs assessing" points to the batches: there is no assessing across batches yet.
+   - 0.46 s on the inspect folder (349 scans, 25 flaws).
+3. **Scans grouped by batch** (done) — with a preview panel; a batch's screen opens from its group. Done as:
+   - one request (`/api/scans/overview`, 0.48 s for 349 scans) gives every scan as its batch's table shows it: each check's lowest, the lowest, the state and why; a test holds a group equal to its batch's own overview;
+   - groups are batches holding scans, newest first, then the scans on their own; empty batches are counted, not listed;
+   - a group shows its first 8 scans until opened, folds, selects as a whole, and its Assess opens the batch with Assess's question asked (`?assess=1`);
+   - batch order or lowest life first, and a name search, within each group; the batch filter stays in the address;
+   - clicking a scan previews it: its lowest and which check gives it, why it is stale or failed (inputs by their labels), a thickness map (the thinnest band in each block, from the grid's reading classes), batch, preset, readings and valid share, nominal wall and source file; double-clicking opens its readings;
+   - moving to a batch and sharing as before, from a selection bar.
 4. **The scan's assessment page** — inputs and results together, the check tabs, the window detail with where each check governs, and editing a reading.
 5. **A scan's readings tab.**
 6. **A batch's inputs side by side.**

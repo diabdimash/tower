@@ -11,6 +11,7 @@ from api import readings as readings_format
 from api.background import JobLauncher
 from api.deps import get_backend, get_job_launcher
 from backend.domain.assessment import AssessmentInputs, AssessmentState
+from backend.domain.batch_view import ScansOverview
 from backend.domain.reading_view import ReadingLimits, ReadingSummary
 from backend.domain.readings_edit import EditOutcome, ReadingsEdit
 from backend.domain.scan import ReadingsVersion, Scan
@@ -24,6 +25,12 @@ router = APIRouter(prefix='/scans', tags=['scans'])
 @router.get('', response_model=List[Scan])
 def list_scans(backend: Backend = Depends(get_backend)) -> List[Scan]:
     return backend.scans.list()
+
+
+@router.get('/overview', response_model=ScansOverview)
+async def scans_overview(backend: Backend = Depends(get_backend)) -> ScansOverview:
+    """Every scan as its batch's table shows it, grouped by batch: batches holding scans newest first, then the rest."""
+    return await run_in_threadpool(backend.batch_service.scans_overview)
 
 
 @router.post('/import', response_model=Scan, status_code=status.HTTP_201_CREATED)

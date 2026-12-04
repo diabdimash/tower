@@ -126,7 +126,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title={walk ? "Back to the batch" : "Back to scans"} onClick={() => void leave(walk ? backToBatch(walk) : "/")}>
+        <Button variant="ghost" size="icon" title={walk ? "Back to the batch" : "Back to scans"} onClick={() => void leave(walk ? backToBatch(walk) : "/scans")}>
           <ArrowLeft />
         </Button>
         <h1 className="min-w-24 truncate font-semibold" title={scan?.name}>

@@ -21,6 +21,7 @@ import { FlawList } from "@/screens/flaws/FlawList";
 import { FlawScreen } from "@/screens/flaws/FlawScreen";
 import { PackageDialog } from "@/screens/packages/PackageDialog";
 import { PresetsScreen } from "@/screens/presets/PresetsScreen";
+import { Home } from "@/screens/home/Home";
 import { ScanList } from "@/screens/ScanList";
 
 // The grid screen brings AG Grid (most of the app's code): it loads in its own chunk, fetched once
@@ -85,7 +86,8 @@ export function App() {
         <Sidebar />
         <main className="min-w-0 flex-1 overflow-auto">
           <Switch key={imported}>
-            <Route path="/" component={ScanList} />
+            <Route path="/" component={Home} />
+            <Route path="/scans" component={ScanList} />
             <Route path="/batches" component={BatchList} />
             <Route path="/presets" component={PresetsScreen} />
             <Route path="/flaws" component={FlawList} />

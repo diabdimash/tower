@@ -44,7 +44,8 @@ export function entriesFor(scans: PaletteScan[], location: string, batches: Pale
       { id: "here-results", group: "This scan", title: "Assessment results", hint: here.name, to: `${base}/assessment?view=results` },
     );
   }
-  entries.push({ id: "scans", group: "Go to", title: "Scans", hint: "every scan", to: "/" });
+  entries.push({ id: "home", group: "Go to", title: "Home", hint: "how each module stands", to: "/" });
+  entries.push({ id: "scans", group: "Go to", title: "Scans", hint: "every scan", to: "/scans" });
   entries.push({ id: "batches", group: "Go to", title: "Batches", hint: "every batch", to: "/batches" });
   entries.push({ id: "presets", group: "Go to", title: "Presets", hint: "make and edit presets", to: "/presets" });
   entries.push({ id: "flaws", group: "Go to", title: "Flaws", hint: "fatigue · every flaw", to: "/flaws" });

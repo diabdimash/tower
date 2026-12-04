@@ -96,6 +96,24 @@ class BatchOverview(BaseModel):
     summary: BatchSummary
 
 
+class ScanGroup(BaseModel):
+    """A batch's scans in its order, or the scans in no batch (batch None), newest first."""
+    model_config = ConfigDict(frozen=True)
+
+    batch: Optional[Batch]
+    rows: List[BatchRow]
+    summary: BatchSummary
+
+
+class ScansOverview(BaseModel):
+    """Every scan, grouped by batch: batches holding scans newest first, then the scans in none (M9 slice 3)."""
+    model_config = ConfigDict(frozen=True)
+
+    engine_version_now: str
+    limits: RemainingLifeLimits
+    groups: List[ScanGroup]
+    empty_batches: int
+
 class ScanQuality(BaseModel):
     model_config = ConfigDict(frozen=True)
 
