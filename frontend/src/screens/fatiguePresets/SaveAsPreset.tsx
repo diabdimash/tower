@@ -15,7 +15,7 @@ type Props = {
   waterDepthFt: number | null;                             // the flaw's histogram's, offered as a hint
 };
 
-export function SaveAsPreset({ values, waterDepthFt }: Props) {
+export function SaveAsPreset({ values, waterDepthFt, size }: Props & { size?: "sm" }) {
   const [start, setStart] = useState<Record<string, unknown> | null>(null);
   const [made, setMade] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function SaveAsPreset({ values, waterDepthFt }: Props) {
 
   return (
     <>
-      <Button variant="outline" onClick={() => void ask()} title={failed ?? "Make a fatigue preset from these inputs"}>
+      <Button variant="outline" size={size} onClick={() => void ask()} title={failed ?? "Make a fatigue preset from these inputs"}>
         <BookmarkPlus />
         Save as preset…
       </Button>

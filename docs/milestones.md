@@ -502,6 +502,12 @@ Slices, in order, each verifiable on its own:
       - columns: weld and where, a · 2c · p, histogram (depth and zone), life, how it ends, v1's life, state; batch order or lowest first, the flaw batch, state and preset filters and a search, kept in the address;
       - clicking a flaw previews it: its life and how it ends, why it is stale or not ready, the crack drawn to scale in the wall, its crack, size at failure, histogram, preset and v1; the table leaves out weld and histogram while it shows. A double click or Open opens the flaw;
       - Import joint list moved here from the flaw batches screen too.
+   2. **A flaw's assessment page** (done). Done as:
+      - the Inputs and Results views are one page, as a scan's: the inputs down the left, the answer on the right;
+      - the header names the flaw's flaw batch and its state, and steps to the previous and next flaw in the batch's order ("3 of 4");
+      - the inputs column: how many inputs changed since the newest answer, the fatigue preset (fill, save as), the stress histogram with its bins drawn small and its source checked, then v1's groups. Each input changed since the answer says what it was assessed with, and the crack is drawn under its inputs;
+      - the answer: why it is stale, the assessments to choose from, the remaining life in its level's colour (now from the backend with each answer), final a and 2c, Lr and Kr at failure, v1's life; v1's comparison as before; then the crack in the wall as assessed and at failure (dashed, to scale), the FAD, the crack's growth and ΔK;
+      - a flaw not ready says what it lacks where its answer would be.
 8. **Settings** — presets, fatigue presets, histogram sources, the data folder.
 9. **Open package and Go to restyled.**
 10. **Review.**

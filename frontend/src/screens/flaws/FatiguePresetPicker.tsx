@@ -3,7 +3,7 @@
 // water depth also chooses the histogram at that depth; when it can't, the
 // sheet's note says why.
 import { Check, ListRestart } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ApiFailure, fetchFatiguePresets, type FatiguePreset, type FlawSheet } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,30 @@ import { LABELS, type FlawKey } from "./flawFields";
 
 const depthFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
-export function FatiguePresetPicker({ sheet, onChoose }: { sheet: FlawSheet; onChoose: (presetId: string) => Promise<unknown> }) {
+/** compact: in the assessment page's inputs column, the preset said above its buttons (and `extra` beside them). */
+export function FatiguePresetPicker(props: { sheet: FlawSheet; onChoose: (presetId: string) => Promise<unknown>; compact?: boolean; extra?: ReactNode }) {
+  const { sheet, onChoose, compact, extra } = props;
   const changed = sheet.changed_from_preset.map((k) => LABELS[k as FlawKey] ?? k);
+  if (compact) {
+    return (
+      <div className="flex flex-col gap-2 text-[13px]">
+        <p className="text-muted-foreground">
+          {sheet.preset ? (
+            <>
+              Filled from <span className="font-medium text-foreground">{sheet.preset.name}</span>
+              {changed.length > 0 ? ` · ${changed.length} changed since: ${changed.join(", ")}` : " · unchanged"}
+            </>
+          ) : (
+            "No preset"
+          )}
+        </p>
+        <div className="flex items-center gap-2">
+          <Chooser onChoose={onChoose} size="sm" />
+          {extra}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm">
       <Chooser onChoose={onChoose} />
@@ -30,7 +52,7 @@ export function FatiguePresetPicker({ sheet, onChoose }: { sheet: FlawSheet; onC
   );
 }
 
-function Chooser({ onChoose }: { onChoose: (presetId: string) => Promise<unknown> }) {
+function Chooser({ onChoose, size }: { onChoose: (presetId: string) => Promise<unknown>; size?: "sm" }) {
   const [open, setOpen] = useState(false);
   const [presets, setPresets] = useState<FatiguePreset[] | "failed" | null>(null);
   const [chosen, setChosen] = useState("");
@@ -60,7 +82,7 @@ function Chooser({ onChoose }: { onChoose: (presetId: string) => Promise<unknown
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline">
+        <Button variant="outline" size={size}>
           <ListRestart />
           Fill from preset
         </Button>

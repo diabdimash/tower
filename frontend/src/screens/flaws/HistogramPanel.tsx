@@ -6,8 +6,8 @@ import { Check, CircleAlert, FolderOpen, Loader2, Plus, RefreshCw } from "lucide
 import { useEffect, useState } from "react";
 
 import {
-  addHistogramSource, ApiFailure, checkHistogramSource, chooseHistogram, fetchHistogramSources, fetchSourceDepths, takeSourceHistogram,
-  type FlawSheet, type HistogramSource, type SourceCheck, type SourceDepth, type StressHistogram,
+  addHistogramSource, ApiFailure, checkHistogramSource, chooseHistogram, fetchHistogramBins, fetchHistogramSources, fetchSourceDepths, takeSourceHistogram,
+  type FlawSheet, type HistogramBins, type HistogramSource, type SourceCheck, type SourceDepth, type StressHistogram,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -22,7 +22,8 @@ const selectClass = "h-8 w-full rounded-md border border-input bg-surface px-2 t
 
 const sourceOf = (h: StressHistogram) => h.source_name || h.source.split(/[\\/]/).filter(Boolean).pop() || h.source;
 
-export function HistogramPanel({ flawId, sheet, onSheet }: { flawId: string; sheet: FlawSheet; onSheet: (next: FlawSheet) => void }) {
+/** bare: as a block of the assessment page's inputs column (M9 slice 7), its bins drawn small, rather than a card. */
+export function HistogramPanel({ flawId, sheet, onSheet, bare }: { flawId: string; sheet: FlawSheet; onSheet: (next: FlawSheet) => void; bare?: boolean }) {
   const held = sheet.flaw.histogram ?? null;
   const [choosing, setChoosing] = useState(false);
   const [check, setCheck] = useState<SourceCheck | "checking" | null>(null);
@@ -58,13 +59,46 @@ export function HistogramPanel({ flawId, sheet, onSheet }: { flawId: string; she
     }
   }
 
+  const choose = (
+    <Button variant="outline" size="sm" className="ml-auto" onClick={() => setChoosing(true)}>
+      {held ? "Change…" : "Choose…"}
+    </Button>
+  );
+  const dialog = choosing && <ChooseHistogram flawId={flawId} held={held} onClose={() => setChoosing(false)} onChosen={(next) => (onSheet(next), setChoosing(false))} />;
+  if (bare) {
+    return (
+      <section className="flex flex-col gap-1.5 border-b px-4 py-3">
+        <div className="flex items-center gap-2">
+          <h2 className="t-label">Stress histogram</h2>
+          {choose}
+        </div>
+        {!held ? (
+          <p className="text-[13px] text-muted-foreground">None chosen yet: the flaw can't be assessed without one.</p>
+        ) : (
+          <>
+            <p className="text-[13px]">
+              <b className="font-medium">{depthFormat.format(held.water_depth_ft)} ft</b> · zone {held.zone} ·{" "}
+              <span className="text-muted-foreground" title={held.source}>
+                {sourceOf(held)}
+              </span>
+            </p>
+            <MiniBins fingerprint={held.fingerprint} />
+            <p className="font-mono text-[11px] text-muted-foreground">
+              {held.bins} bins · {countFormat.format(held.cycles_per_year)} cycles a year · read {dateFormat.format(new Date(held.captured_at))}
+            </p>
+          </>
+        )}
+        {held && <SourceNotice check={check} taking={taking} onTake={() => void takeCurrent()} />}
+        {failed && <p className="text-xs text-destructive">Not changed: {failed}</p>}
+        {dialog}
+      </section>
+    );
+  }
   return (
     <section className="rounded-lg border bg-surface px-3 py-2">
       <div className="mb-1 flex items-center gap-2">
         <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Stress histogram</h2>
-        <Button variant="outline" size="sm" className="ml-auto" onClick={() => setChoosing(true)}>
-          {held ? "Change…" : "Choose…"}
-        </Button>
+        {choose}
       </div>
       {!held ? (
         <p className="py-2 text-sm text-muted-foreground">None chosen yet: the flaw can't be assessed without one.</p>
@@ -88,8 +122,44 @@ export function HistogramPanel({ flawId, sheet, onSheet }: { flawId: string; she
       )}
       {held && <SourceNotice check={check} taking={taking} onTake={() => void takeCurrent()} />}
       {failed && <p className="text-xs text-destructive">Not changed: {failed}</p>}
-      {choosing && <ChooseHistogram flawId={flawId} held={held} onClose={() => setChoosing(false)} onChosen={(next) => (onSheet(next), setChoosing(false))} />}
+      {dialog}
     </section>
+  );
+}
+
+/** The histogram's bins drawn small: cycles a year by stress range, on a log scale, empty bins left out. */
+function MiniBins({ fingerprint }: { fingerprint: string }) {
+  const [bins, setBins] = useState<HistogramBins | null>(null);
+  useEffect(() => {
+    let current = true;
+    fetchHistogramBins(fingerprint).then((b) => current && setBins(b), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [fingerprint]);
+  if (!bins) return <div className="h-14 rounded-[2px] bg-muted" />;
+  const kept = bins.stress_ranges_mpa.map((s, i) => [s, bins.cycle_counts[i] ?? 0] as const).filter(([, c]) => c > 0);
+  if (!kept.length) return null;
+  const top = Math.log10(Math.max(...kept.map(([, c]) => c)) + 1);
+  const w = 300 / kept.length;
+  return (
+    <figure className="flex flex-col gap-0.5">
+      <svg viewBox="0 0 300 56" preserveAspectRatio="none" className="h-14 w-full" role="img" aria-label={`${kept.length} stress ranges, cycles a year on a log scale`}>
+        {kept.map(([s, c], i) => {
+          const h = Math.max(1, (Math.log10(c + 1) / top) * 56);
+          return (
+            <rect key={i} x={i * w + w * 0.12} y={56 - h} width={Math.max(0.6, w * 0.76)} height={h} fill="var(--series-1)">
+              <title>{`${s} MPa: ${countFormat.format(c)} cycles a year`}</title>
+            </rect>
+          );
+        })}
+      </svg>
+      <figcaption className="flex justify-between font-mono text-[10px] text-muted-foreground">
+        <span>{depthFormat.format(kept[0]![0])}</span>
+        <span>MPa, cycles a year on a log scale</span>
+        <span>{depthFormat.format(kept[kept.length - 1]![0])}</span>
+      </figcaption>
+    </figure>
   );
 }
 

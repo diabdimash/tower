@@ -68,19 +68,28 @@ function Chart({ option, height, label }: { option: (t: T) => echarts.EChartsCor
   return <div ref={box} role="img" aria-label={label} style={{ height }} />;
 }
 
-function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-lg border bg-surface px-3 py-2">
-      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+    <section className="min-w-0 rounded-md border bg-surface px-4 py-3">
+      <h3 className="text-[13px] font-semibold">{title}</h3>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
       {children}
     </section>
   );
 }
 
-type Props = { growth: GrowthHistory; bins: HistogramBins | null; wallMm: number; finalLr: number | null; finalKr: number | null; thresholdDeltaK: number | null };
+type Props = {
+  growth: GrowthHistory;
+  bins: HistogramBins | null;
+  wallMm: number;
+  finalLr: number | null;
+  finalKr: number | null;
+  thresholdDeltaK: number | null;
+  lead?: ReactNode;          // a card before the charts (the crack in the wall, on the flaw's page)
+  histogram?: boolean;       // false where the histogram is drawn beside the inputs
+};
 
-export default function FatigueCharts({ growth, bins, wallMm, finalLr, finalKr, thresholdDeltaK }: Props) {
+export default function FatigueCharts({ growth, bins, wallMm, finalLr, finalKr, thresholdDeltaK, lead, histogram: withHistogram = true }: Props) {
   const d = chartData(growth);
   const years = Math.max(0, ...d.depth.map((p) => p[0]));
 
@@ -167,19 +176,22 @@ export default function FatigueCharts({ growth, bins, wallMm, finalLr, finalKr, 
   };
 
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(26rem,1fr))]">
-      <Card title="Crack growth">
-        <Chart option={crack} height={290} label="The crack's depth a and length 2c by year" />
-      </Card>
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(24rem,1fr))]">
+      {lead}
       <Card title="Failure assessment diagram" note="The crack's path at the design load and at each histogram stress; failure where it reaches the boundary">
         <Chart option={fad} height={290} label="The FAD boundary with the crack's path and its final point" />
+      </Card>
+      <Card title="Crack growth">
+        <Chart option={crack} height={290} label="The crack's depth a and length 2c by year" />
       </Card>
       <Card title="ΔK by year" note="Its peak through time: the largest ΔK in each year (or shorter stretch, for a short life), from the histogram's highest stress ranges">
         <Chart option={deltaK} height={260} label="The stress intensity range ΔK by year" />
       </Card>
-      <Card title="Stress histogram" note={bins ? undefined : "Its bins couldn't be read"}>
-        <Chart option={histogram} height={260} label="The stress histogram assessed against: cycles a year by stress range" />
-      </Card>
+      {withHistogram && (
+        <Card title="Stress histogram" note={bins ? undefined : "Its bins couldn't be read"}>
+          <Chart option={histogram} height={260} label="The stress histogram assessed against: cycles a year by stress range" />
+        </Card>
+      )}
     </div>
   );
 }

@@ -11,6 +11,7 @@ export type CrackShape = {
   p: number;            // mm
   wall: number;         // mm (B)
   location: string;     // EXT, INT, EMB, PLT, EPL
+  final?: { a: number; twoC: number };   // the crack when it fails, drawn round the same centre
 };
 
 export type Sketch = {
@@ -18,6 +19,7 @@ export type Sketch = {
   height: number;
   wall: { x: number; y: number; w: number; h: number };
   crack: { cx: number; cy: number; rx: number; ry: number } | null;   // an ellipse, cut to the wall
+  final: { cx: number; cy: number; rx: number; ry: number } | null;   // the crack when it fails, if given
   top: string;          // what the wall's upper face is
   bottom: string;
   embedded: boolean;
@@ -56,7 +58,8 @@ export function crackSketch(shape: CrackShape): Sketch {
   }
 
   // A length of wall half again the crack's, and at least three walls wide; the same scale both ways
-  const span = Math.max(ok(twoC) ? twoC * 1.5 : 0, ok(wall) ? wall * 3 : 0, 1);
+  const finalTwoC = shape.final && ok(shape.final.twoC) ? shape.final.twoC : 0;
+  const span = Math.max(ok(twoC) ? Math.max(twoC, finalTwoC) * 1.5 : 0, ok(wall) ? wall * 3 : 0, 1);
   const scale = (SKETCH_WIDTH - 2 * PAD_X) / span;
   const h = ok(wall) ? wall * scale : 0;
   const box = { x: PAD_X, y: PAD_Y, w: SKETCH_WIDTH - 2 * PAD_X, h };
@@ -70,11 +73,20 @@ export function crackSketch(shape: CrackShape): Sketch {
     else crack = { cx, cy: box.y, rx, ry: a * scale };
   }
 
+  // Grown from where it started: an embedded crack about its centre, a surface crack from its face
+  let final: Sketch["final"] = null;
+  if (crack && shape.final && ok(shape.final.a) && ok(shape.final.twoC)) {
+    const rx = (shape.final.twoC / 2) * scale;
+    if (embedded) final = { cx, cy: crack.cy, rx, ry: (shape.final.a / 2) * scale };
+    else final = { cx, cy: crack.cy, rx, ry: shape.final.a * scale };
+  }
+
   return {
     width: SKETCH_WIDTH,
     height: h + 2 * PAD_Y,
     wall: box,
     crack,
+    final,
     top: plate ? "Surface" : "Outside",
     bottom: plate ? "Back face" : "Inside",
     embedded,

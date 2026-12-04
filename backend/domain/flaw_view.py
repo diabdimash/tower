@@ -44,6 +44,7 @@ class FlawAnswer(BaseModel):
     failure_mode: Optional[str]
     final_a_mm: Optional[float]
     final_2c_mm: Optional[float]
+    level: Optional[RemainingLifeLevel] = None   # of the remaining life, by the backend's limits
 
 
 class FlawV1Result(BaseModel):

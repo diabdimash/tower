@@ -1,39 +1,32 @@
-// One flaw (/flaws/<id>): its inputs, grouped as v1's panels grouped them and
-// saved as they're typed (as a scan's are), each input that doesn't apply
-// shown as not applying and why (v1's rules, from the backend); the crack
-// drawn to scale beside its inputs; filling the inputs from a fatigue preset
-// and which differ from it now; and its stress histogram, chosen from a named
-// source and checked against that source when the flaw opens. Assess, which
-// assesses the inputs and histogram as shown (typed inputs saved first) and
-// follows the run here; and the flaw's answers (?view=results), the newest
-// shown once a run ends.
-import { ArrowLeft, ChartLine, CircleAlert, Loader2, Pencil, Play, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
+// One flaw (/flaws/<id>) as one page (M9 slice 7), as a scan's assessment is: its inputs down the
+// left (the fatigue preset, the stress histogram checked against its source when the flaw opens, then
+// the inputs in v1's groups, saved as they're typed, each that doesn't apply said why, the crack drawn
+// to scale) and its answer on the right (the newest, or one chosen from its assessments: remaining
+// life, how it ends, the crack in the wall as assessed and at failure, the FAD, the crack's growth and
+// ΔK). Assess assesses the inputs and histogram as shown (typed inputs saved first) and follows the
+// run here. A flaw in a flaw batch steps to the previous and next in the batch's order.
+import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import {
-  applyFatiguePreset, cancelFatigueRun, changeFlawInputs, fetchFatigueRun, fetchFlaw, fetchFlawAssessments, fetchLatestFatigueRun,
+  applyFatiguePreset, cancelFatigueRun, changeFlawInputs, fetchFatigueRun, fetchFlaw, fetchFlawAssessments, fetchFlawBatchRows, fetchLatestFatigueRun,
   startFatigueRun, type FatigueAssessOrder, type FatigueResults, type FatigueRun, type FlawSheet,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { guardLeaving, leaveTo } from "@/lib/leaving";
-import { cn } from "@/lib/utils";
 
-import { CheckRow, InputRow } from "../assessment/InputRows";
 import { RunStrip } from "../assessment/RunStrip";
 import { SaveStatus } from "../assessment/SaveStatus";
 import { isGoing, runToShow, type RunView } from "../assessment/singleRun";
 import { useInputsSheet, type SheetIO } from "../assessment/useInputs";
 import { useRun, type RunIO } from "../assessment/useSingleRun";
-import { changedText, describeFlawRun } from "./answers";
-import { SaveAsPreset } from "../fatiguePresets/SaveAsPreset";
+import { describeFlawRun } from "./answers";
 import { ResultsPanel } from "./ResultsPanel";
-import { CrackSketch } from "./CrackSketch";
-import { FatiguePresetPicker } from "./FatiguePresetPicker";
 import { DeleteFlaw, RenameFlaw } from "./FlawDialogs";
-import { choiceValue, GROUPS, groupNotUsed, KINDS, notUsed, type FlawGroup, type FlawInputs } from "./flawFields";
-import { HistogramPanel } from "./HistogramPanel";
+import { FlawInputsColumn } from "./FlawInputsColumn";
+import { FlawStateChip } from "./FlawList";
+import { KINDS, type FlawInputs } from "./flawFields";
 import { ShareDialog } from "../share/ShareDialog";
 
 export function FlawScreen({ flawId }: { flawId: string }) {
@@ -47,22 +40,14 @@ export function FlawScreen({ flawId }: { flawId: string }) {
     [flawId],
   );
   const inputs = useInputsSheet<FlawInputs, FlawSheet>(flawId, io, KINDS);
-  const { sheet, draft, status, set, commit, flush } = inputs;
+  const { sheet, draft, status, flush } = inputs;
   const [note, setNote] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"rename" | "delete" | "share" | null>(null);
 
-  // Which view, and which answer, are in the address
-  const search = new URLSearchParams(useSearch());
-  const view: "inputs" | "results" = search.get("view") === "results" ? "results" : "inputs";
-  const chosen = search.get("assessment");
+  // Which answer is in the address (the newest unless another is chosen)
+  const chosen = new URLSearchParams(useSearch()).get("assessment");
   const show = useCallback(
-    (next: "inputs" | "results", assessmentId: string | null = null) => {
-      const q = new URLSearchParams();
-      if (next === "results") q.set("view", "results");
-      if (next === "results" && assessmentId) q.set("assessment", assessmentId);
-      const qs = q.toString();
-      navigate(`/flaws/${flawId}${qs ? `?${qs}` : ""}`, { replace: true });
-    },
+    (assessmentId: string | null = null) => navigate(`/flaws/${flawId}${assessmentId ? `?assessment=${assessmentId}` : ""}`, { replace: true }),
     [navigate, flawId],
   );
 
@@ -89,7 +74,7 @@ export function FlawScreen({ flawId }: { flawId: string }) {
   );
   const onStored = useCallback(() => {
     bumpStored();
-    show("results");
+    show(null);
   }, [show]);
   const runs = useRun(flawId, runIO, onStored);
 
@@ -132,13 +117,17 @@ export function FlawScreen({ flawId }: { flawId: string }) {
   useEffect(() => guardLeaving(() => mayLeave.current()), []);
   const leave = useCallback((path: string) => void leaveTo(navigate, path), [navigate]);
 
-  const fill = useCallback(
-    async (presetId: string) => {
-      const next = await inputs.fillFromPreset(presetId);
-      setNote(next.note ?? null);
-    },
-    [inputs],
-  );
+  // Its place in its flaw batch, for the previous and next
+  const batchId = sheet?.batch?.id ?? null;
+  const [order, setOrder] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!batchId) return setOrder(null);
+    let current = true;
+    fetchFlawBatchRows(batchId).then((rows) => current && setOrder(rows.map((r) => r.id)), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [batchId]);
 
   if (inputs.failed) {
     return (
@@ -152,96 +141,70 @@ export function FlawScreen({ flawId }: { flawId: string }) {
     );
   }
 
-  const changedFromPreset = new Set(sheet?.changed_from_preset ?? []);
-  // The sketch draws what the boxes show, refused values too, so a wrong one is seen
-  const number = (key: keyof FlawInputs) => {
-    const text = draft?.text(key).trim() ?? "";
-    return text === "" ? NaN : Number(text);
-  };
-  const group = (g: FlawGroup) => {
-    if (!sheet || !draft) return null;
-    const off = groupNotUsed(sheet.fields, g);
-    return (
-      <section key={g.id} className={cn("rounded-lg border bg-surface px-3 py-2", off && "bg-muted/40")}>
-        <h2 className={cn("text-xs font-semibold tracking-wide uppercase", off ? "text-muted-foreground/70" : "text-muted-foreground")}>{g.title}</h2>
-        {off ? <p className="mb-1 text-xs text-muted-foreground">Not used: {off}. Its values are kept.</p> : <div className="mb-1" />}
-        {g.fields.map((field) =>
-          field.kind === "check" ? (
-            <CheckRow key={field.key} field={field} draft={draft} onSet={(on) => set(field.key, on)} />
-          ) : (
-            <InputRow
-              key={field.key}
-              field={field}
-              draft={draft}
-              choices={field.choices?.map((c) => String(c.value))}
-              choiceLabels={field.choices && Object.fromEntries(field.choices.map((c) => [String(c.value), c.label]))}
-              fromPreset={changedFromPreset.has(field.key)}
-              notUsed={off ? null : notUsed(sheet.fields, field.key)}
-              onSet={(input) => set(field.key, field.kind === "choice" && typeof input === "string" ? choiceValue(field, input) : input)}
-              onCommit={commit}
-            />
-          ),
-        )}
-        {g.id === "crack" && (
-          <div className="mt-2 border-t pt-2">
-            <CrackSketch
-              shape={{
-                a: number("initial_a_mm"),
-                twoC: number("initial_2c_mm"),
-                p: number("embedment_p_mm"),
-                wall: number("wall_thickness_mm"),
-                location: String(draft.value("crack_location") ?? "EXT"),
-              }}
-            />
-          </div>
-        )}
-      </section>
-    );
+  const newest = answers?.[0] ?? null;
+  const state = !sheet ? null : newest ? (newest.up_to_date ? "up_to_date" : newest.changed?.engine && !newest.changed.inputs.length && !newest.changed.histogram ? "older_engine" : "stale") : sheet.is_set && sheet.flaw.histogram ? "never" : "not_ready";
+  const at = order ? order.indexOf(flawId) : -1;
+  const step = (by: number) => {
+    const to = order?.[at + by];
+    if (to) leave(`/flaws/${to}`);
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title="Back to the flaws" onClick={() => leave("/flaws")}>
-          <ArrowLeft />
-        </Button>
-        <h1 className="min-w-24 truncate font-semibold" title={sheet?.flaw.name}>
-          {sheet?.flaw.name ?? "Opening…"}
-        </h1>
-        {sheet && (
-          <span className="shrink-0 text-muted-foreground max-lg:hidden">{sheet.batch ? `In ${sheet.batch.name}` : "In no flaw batch"}</span>
-        )}
-        <AnswerBadge answers={answers} onOpen={() => show("results")} />
-        <div className="ml-auto flex items-center gap-2">
-          {status && <SaveStatus status={status} onRetry={inputs.retry} />}
-          <Button
-            disabled={going || cannotAssess !== null}
-            title={going ? "Being assessed" : (cannotAssess ?? "Assess the inputs and histogram as shown")}
-            onClick={() => void assess()}
-          >
-            {going ? <Loader2 className="animate-spin" /> : <Play />}
-            {going ? "Assessing…" : "Assess"}
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            title="Share the flaw with another machine as a .flaw package"
-            disabled={!sheet}
-            onClick={() => void (async () => {
-              // what's typed is saved first, so the package holds what the screen shows
-              if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Share the flaw as last saved?")) return;
-              setDialog("share");
-            })()}
-          >
-            <Share2 />
-          </Button>
-          <Button variant="outline" size="icon" title="Rename the flaw" disabled={!sheet} onClick={() => setDialog("rename")}>
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon" title="Delete the flaw" disabled={!sheet} onClick={() => setDialog("delete")}>
-            <Trash2 />
-          </Button>
+    <div className="flex min-h-full flex-col">
+      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+          <button type="button" className="shrink-0 hover:text-foreground" onClick={() => leave("/flaws")}>
+            Flaws
+          </button>
+          {sheet?.batch && (
+            <>
+              <span>/</span>
+              <button type="button" className="min-w-0 truncate hover:text-foreground" onClick={() => leave(`/flaw-batches/${sheet.batch!.id}`)} title={`Open ${sheet.batch.name}`}>
+                {sheet.batch.name}
+              </button>
+            </>
+          )}
+          <span>/</span>
+          <b className="truncate font-semibold text-foreground" title={sheet?.flaw.name}>
+            {sheet?.flaw.name ?? "Opening…"}
+          </b>
+          {state && answers !== null && <FlawStateChip state={state} />}
         </div>
+        {status && <SaveStatus status={status} onRetry={inputs.retry} />}
+        {order && at >= 0 && (
+          <span className="flex items-center gap-0.5 font-mono text-xs text-muted-foreground">
+            {at + 1} of {order.length}
+            <Button variant="ghost" size="icon" className="size-7" title="The previous flaw in the flaw batch" disabled={at <= 0} onClick={() => step(-1)}>
+              <ChevronLeft />
+            </Button>
+            <Button variant="ghost" size="icon" className="size-7" title="The next flaw in the flaw batch" disabled={at >= order.length - 1} onClick={() => step(1)}>
+              <ChevronRight />
+            </Button>
+          </span>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          title="Share the flaw with another machine as a .flaw package"
+          disabled={!sheet}
+          onClick={() => void (async () => {
+            // what's typed is saved first, so the package holds what the screen shows
+            if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Share the flaw as last saved?")) return;
+            setDialog("share");
+          })()}
+        >
+          <Share2 />
+        </Button>
+        <Button variant="ghost" size="icon" title="Rename the flaw" disabled={!sheet} onClick={() => setDialog("rename")}>
+          <Pencil />
+        </Button>
+        <Button variant="ghost" size="icon" title="Delete the flaw" disabled={!sheet} onClick={() => setDialog("delete")}>
+          <Trash2 />
+        </Button>
+        <Button size="sm" disabled={going || cannotAssess !== null} title={going ? "Being assessed" : (cannotAssess ?? "Assess the inputs and histogram as shown")} onClick={() => void assess()}>
+          {going ? <Loader2 className="animate-spin" /> : <Play />}
+          {going ? "Assessing…" : "Assess"}
+        </Button>
       </header>
 
       <RunState
@@ -256,61 +219,14 @@ export function FlawScreen({ flawId }: { flawId: string }) {
         }}
       />
 
-      <div className="flex h-11 shrink-0 items-center gap-3 border-b bg-surface px-3">
-        <ToggleGroup type="single" value={view} onValueChange={(v) => v && show(v as "inputs" | "results", v === "results" ? chosen : null)} aria-label="Shown">
-          <ToggleGroupItem value="inputs" title="The inputs and stress histogram the flaw is assessed with">
-            <SlidersHorizontal />
-            Inputs
-          </ToggleGroupItem>
-          <ToggleGroupItem value="results" title="The flaw's answers and their charts">
-            <ChartLine />
-            Results
-          </ToggleGroupItem>
-        </ToggleGroup>
-        {view === "inputs" && sheet && (
-          <>
-            <SaveAsPreset
-              values={async () => ((await flush()) ? ((inputs.saved()?.inputs as Record<string, unknown> | undefined) ?? null) : null)}
-              waterDepthFt={sheet.flaw.histogram?.water_depth_ft ?? null}
-            />
-            <FatiguePresetPicker sheet={sheet} onChoose={fill} />
-          </>
-        )}
+      <div className="flex min-h-0 flex-1">
+        <aside className="w-[340px] shrink-0 border-r bg-surface">
+          <FlawInputsColumn flawId={flawId} inputs={inputs} newest={newest} note={note} onNote={setNote} />
+        </aside>
+        <main className="min-w-0 flex-1">
+          <ResultsPanel flawId={flawId} answers={answers} chosen={chosen} onChoose={show} notReady={sheet && cannotAssess !== "Opening…" ? cannotAssess : null} />
+        </main>
       </div>
-
-      {view === "results" && (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <ResultsPanel flawId={flawId} answers={answers} chosen={chosen} onChoose={(id) => show("results", id)} />
-        </div>
-      )}
-      {view === "inputs" && !sheet && <p className="p-6 text-muted-foreground">Opening…</p>}
-      {view === "inputs" && sheet && draft && (
-        <div className="min-h-0 flex-1 overflow-auto">
-          {note && (
-            <div role="status" className="mx-4 mt-4 flex items-center gap-3 rounded-lg bg-warning px-3 py-2 text-sm text-warning-foreground">
-              <CircleAlert className="size-4 shrink-0" />
-              <span>{note}</span>
-              <Button variant="ghost" size="icon" className="ml-auto size-6" title="Dismiss" onClick={() => setNote(null)}>
-                <X />
-              </Button>
-            </div>
-          )}
-          {!sheet.is_set && (
-            <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-link/30 bg-link-soft px-3 py-2 text-sm text-foreground">
-              <CircleAlert className="size-4 shrink-0" />
-              <span>This flaw has no inputs yet: these are the defaults. Change any, or fill them from a preset, and they're saved as the flaw's.</span>
-              <Button size="sm" variant="outline" className="ml-auto" onClick={() => void inputs.keepDefaults()}>
-                Keep the defaults
-              </Button>
-            </div>
-          )}
-          <div className="grid gap-4 p-4 [grid-template-columns:repeat(auto-fill,minmax(22rem,1fr))]">
-            {group(GROUPS[0]!)}
-            <HistogramPanel flawId={flawId} sheet={sheet} onSheet={inputs.replace} />
-            {GROUPS.slice(1).map(group)}
-          </div>
-        </div>
-      )}
 
       {dialog === "rename" && sheet && (
         <RenameFlaw
@@ -340,27 +256,6 @@ export function FlawScreen({ flawId }: { flawId: string }) {
         />
       )}
     </div>
-  );
-}
-
-/** The newest answer's state beside the flaw's name; a click shows it. */
-function AnswerBadge({ answers, onOpen }: { answers: FatigueResults[] | null; onOpen: () => void }) {
-  if (answers === null) return null;
-  const newest = answers[0];
-  if (!newest) return <span className="shrink-0 text-sm text-muted-foreground max-md:hidden">Not assessed</span>;
-  const stale = changedText(newest.changed, newest.assessment.engine_version);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      title={newest.up_to_date ? "Its newest answer is up to date: open it" : `${stale}. Open it`}
-      className={cn(
-        "shrink-0 rounded px-1.5 py-0.5 text-xs hover:underline",
-        newest.up_to_date ? "text-muted-foreground" : "bg-warning text-warning-foreground",
-      )}
-    >
-      {newest.up_to_date ? "Answer up to date" : "Answer stale"}
-    </button>
   );
 }
 

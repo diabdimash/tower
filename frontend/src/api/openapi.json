@@ -2870,6 +2870,22 @@
             ],
             "title": "Final A Mm"
           },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
           "remaining_life_years": {
             "anyOf": [
               {

@@ -44,3 +44,13 @@ test("what can't be right is said, as the engine's limits put it", () => {
   assert.equal(empty.crack, null);
   assert.deepEqual(empty.problems, ["The crack needs a depth a"]);
 });
+
+test("the crack at failure is drawn round the same centre, the length shown fitting it", () => {
+  const s = crackSketch({ a: 2.2, twoC: 12, p: 7.1, wall, location: "EMB", final: { a: 11.08, twoC: 13.89 } });
+  const scale = s.wall.w / (wall * 3);   // 13.89 x 1.5 < 76.2
+  assert.equal(s.final!.cy, s.crack!.cy);
+  assert.ok(Math.abs(s.final!.ry - (11.08 / 2) * scale) < 1e-9);
+  const long = crackSketch({ a: 2, twoC: 10, p: 0, wall, location: "EXT", final: { a: 20, twoC: 80 } });
+  assert.ok(Math.abs(long.final!.rx * 2 - long.wall.w / 1.5) < 1e-9);   // 80 x 1.5 sets the length
+  assert.equal(crackSketch({ a: 2, twoC: 10, p: 0, wall, location: "EXT" }).final, null);
+});

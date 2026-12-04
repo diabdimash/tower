@@ -93,7 +93,8 @@ def answer_of(a: FatigueAssessment) -> FlawAnswer:
     r = a.results
     return FlawAnswer(assessment_id=a.id, created_at=a.created_at, engine_version=a.engine_version,
                       remaining_life_years=r.get('remaining_life_years'), failure_mode=r.get('failure_mode'),
-                      final_a_mm=r.get('final_a_mm'), final_2c_mm=r.get('final_2c_mm'))
+                      final_a_mm=r.get('final_a_mm'), final_2c_mm=r.get('final_2c_mm'),
+                      level=REMAINING_LIFE_LIMITS.level(r.get('remaining_life_years')))
 
 
 def what_changed(a: FatigueAssessment, inputs: Optional[FlawInputs],

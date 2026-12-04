@@ -1,7 +1,7 @@
 // A flaw's answers: the one chosen (the newest unless another is asked for),
 // whether it still describes the flaw and why not, its headline, v1's answer
 // beside it for a flaw imported from v1, and its four charts.
-import { CircleAlert, CircleCheck, Loader2 } from "lucide-react";
+import { CircleAlert, Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import {
@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { changedText, compareWithV1 } from "./answers";
+import { CrackSketch } from "./CrackSketch";
 import { failureLabel } from "./listState";
 
 const FatigueCharts = lazy(() => import("./FatigueCharts"));
@@ -30,9 +31,10 @@ type Props = {
   chosen: string | null;
   onChoose: (assessmentId: string | null) => void;
   engineNow?: string;
+  notReady?: string | null;   // why it can't be assessed yet, said where its answer would be
 };
 
-export function ResultsPanel({ flawId, answers, chosen, onChoose, engineNow }: Props) {
+export function ResultsPanel({ flawId, answers, chosen, onChoose, engineNow, notReady }: Props) {
   const [v1, setV1] = useState<FlawV1Answer | null>(null);
   useEffect(() => {
     let current = true;
@@ -42,18 +44,20 @@ export function ResultsPanel({ flawId, answers, chosen, onChoose, engineNow }: P
     };
   }, [flawId]);
 
-  if (answers === null) return <p className="p-6 text-muted-foreground">Loading…</p>;
+  if (answers === null) return <p className="p-5 text-muted-foreground">Loading…</p>;
   const shown = answers.find((a) => a.assessment.id === chosen) ?? answers[0];
   if (!shown) {
     return (
-      <div className="flex flex-col gap-4 p-4">
-        <p className="text-muted-foreground">This flaw hasn't been assessed in v2 yet. Assess it to see its answer and charts.</p>
+      <div className="flex flex-col gap-4 p-5">
+        <p className="text-muted-foreground">{notReady ? `Not ready to assess. ${notReady}.` : "Not assessed in v2 yet. Assess it to see its answer and charts."}</p>
         {v1 && <V1Card v1={v1} shown={null} />}
       </div>
     );
   }
   return <Answer key={shown.assessment.id} shown={shown} answers={answers} onChoose={onChoose} v1={v1} engineNow={engineNow} />;
 }
+
+const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
 
 function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueResults; answers: FatigueResults[]; onChoose: (id: string | null) => void; v1: FlawV1Answer | null; engineNow?: string }) {
   const a = shown.assessment;
@@ -72,53 +76,63 @@ function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueRes
 
   const newest = answers[0]?.assessment.id === a.id;
   const stale = changedText(shown.changed, a.engine_version, engineNow);
+  const lr = num(r.final_Lr);
+  const kr = num(r.final_Kr);
+  const finalA = num(r.final_a_mm);
+  const final2c = num(r.final_2c_mm);
+  const ins = a.inputs;
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        {answers.length > 1 ? (
-          <select
-            aria-label="Assessment shown"
-            value={a.id}
-            onChange={(e) => onChoose(e.target.value === answers[0]?.assessment.id ? null : e.target.value)}
-            className="h-8 rounded-md border bg-surface px-2"
-          >
-            {answers.map((x, i) => (
-              <option key={x.assessment.id} value={x.assessment.id}>
-                {i === 0 ? "Newest · " : ""}
-                {when.format(new Date(x.assessment.created_at))} · {years(x.answer.remaining_life_years)}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="text-muted-foreground">Assessed {when.format(new Date(a.created_at))}</span>
-        )}
-        {shown.up_to_date ? (
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <CircleCheck className="size-4 text-emerald-600" />
-            Up to date: made with the flaw's inputs and histogram as they are now
-          </span>
-        ) : (
-          <span className="flex items-center gap-1.5 rounded bg-warning px-2 py-0.5 text-warning-foreground" title={stale}>
-            <CircleAlert className="size-4 shrink-0" />
-            <span className="truncate">{newest ? "Stale" : "An older answer"}: {stale}</span>
-          </span>
-        )}
-        {a.origin && <span className="text-muted-foreground">Received from {a.origin.machine ?? "another machine"}</span>}
-      </div>
+    <div className="flex flex-col gap-4 p-5">
+      {(!shown.up_to_date || answers.length > 1) && (
+        <div className="flex items-center gap-3 text-[13px]">
+          {!shown.up_to_date && (
+            <p className="flex min-w-0 items-center gap-1.5 text-rl-amber" title={stale}>
+              <CircleAlert className="size-4 shrink-0" />
+              <span className="truncate">
+                {newest ? "This answer" : "An older answer"} is from {when.format(new Date(a.created_at))}. {stale}.
+              </span>
+            </p>
+          )}
+          <span className="flex-1" />
+          {answers.length > 1 && (
+            <select
+              aria-label="Assessment shown"
+              value={a.id}
+              onChange={(e) => onChoose(e.target.value === answers[0]?.assessment.id ? null : e.target.value)}
+              className="h-7 shrink-0 rounded-[4px] border bg-surface px-2 text-xs"
+            >
+              {answers.map((x, i) => (
+                <option key={x.assessment.id} value={x.assessment.id}>
+                  {i === 0 ? `${answers.length} assessments · newest, ` : ""}
+                  {when.format(new Date(x.assessment.created_at))} · {years(x.answer.remaining_life_years)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
 
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(12rem,1fr))]">
-        <Figure label="Remaining life" value={years(shown.answer.remaining_life_years)} strong />
-        <Figure label="Failure mode" value={failureLabel(shown.answer.failure_mode)} />
-        <Figure
-          label="Final crack"
-          value={`a ${num(r.final_a_mm) === null ? "–" : mm.format(num(r.final_a_mm)!)} × 2c ${num(r.final_2c_mm) === null ? "–" : mm.format(num(r.final_2c_mm)!)} mm`}
-          note={num(r.a_over_B) !== null ? `a/B ${r3.format(num(r.a_over_B)!)}` : undefined}
-        />
-        <Figure
-          label="Assessed against"
-          value={`${depthFormat.format(a.histogram.water_depth_ft)} ft · zone ${a.histogram.zone}`}
-          note={`${a.histogram.source_name || a.histogram.source} · engine ${a.engine_version} · ${life.format(a.seconds)} s`}
-        />
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+        <div>
+          <p className="t-label">Remaining life</p>
+          <p className="flex items-baseline gap-2">
+            <span className={cn("font-mono text-[34px] leading-none font-semibold tabular-nums", LEVEL_TEXT[shown.answer.level ?? ""] ?? "text-foreground", !shown.up_to_date && "opacity-80")}>
+              {shown.answer.remaining_life_years == null ? "–" : life.format(shown.answer.remaining_life_years)}
+            </span>
+            <span className="text-muted-foreground">years</span>
+            <span className="font-medium">{failureLabel(shown.answer.failure_mode)}</span>
+          </p>
+        </div>
+        <Stat label="Final a" value={finalA === null ? "–" : `${mm.format(finalA)} mm`} />
+        <Stat label="Final 2c" value={final2c === null ? "–" : `${mm.format(final2c)} mm`} />
+        <Stat label="Lr · Kr at failure" value={lr === null || kr === null ? "–" : `${r3.format(lr)} · ${r3.format(kr)}`} />
+        {v1 && <Stat label="v1" value={v1.remaining_life_years == null ? "–" : `${life.format(v1.remaining_life_years)} y`} />}
+        <span className="flex-1" />
+        <p className="text-right text-xs text-muted-foreground">
+          {depthFormat.format(a.histogram.water_depth_ft)} ft · zone {a.histogram.zone} · {a.histogram.source_name || a.histogram.source}
+          <br />
+          engine {a.engine_version} · {life.format(a.seconds)} s{a.origin ? ` · received from ${a.origin.machine ?? "another machine"}` : ""}
+        </p>
       </div>
 
       {v1 && <V1Card v1={v1} shown={shown} />}
@@ -135,10 +149,27 @@ function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueRes
           <FatigueCharts
             growth={growth}
             bins={bins}
-            wallMm={a.inputs.wall_thickness_mm}
-            finalLr={num(r.final_Lr)}
-            finalKr={num(r.final_Kr)}
-            thresholdDeltaK={a.inputs.paris_delta_K_th ?? null}
+            wallMm={ins.wall_thickness_mm}
+            finalLr={lr}
+            finalKr={kr}
+            thresholdDeltaK={ins.paris_delta_K_th ?? null}
+            histogram={false}
+            lead={
+              <section className="min-w-0 rounded-md border bg-surface px-4 py-3">
+                <h3 className="text-[13px] font-semibold">The crack in the wall</h3>
+                <p className="mb-1 text-xs text-muted-foreground">To scale: as assessed, and when it fails (dashed)</p>
+                <CrackSketch
+                  shape={{
+                    a: ins.initial_a_mm,
+                    twoC: ins.initial_2c_mm,
+                    p: ins.embedment_p_mm,
+                    wall: ins.wall_thickness_mm,
+                    location: ins.crack_location,
+                    final: finalA !== null && final2c !== null ? { a: finalA, twoC: final2c } : undefined,
+                  }}
+                />
+              </section>
+            }
           />
         </Suspense>
       )}
@@ -146,18 +177,11 @@ function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueRes
   );
 }
 
-function Figure({ label, value, note, strong }: { label: string; value: string; note?: string; strong?: boolean }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-surface px-3 py-2">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("truncate tabular-nums", strong ? "text-xl font-semibold" : "font-medium")} title={value}>
-        {value}
-      </p>
-      {note && (
-        <p className="truncate text-xs text-muted-foreground" title={note}>
-          {note}
-        </p>
-      )}
+    <div>
+      <p className="t-label">{label}</p>
+      <p className="font-mono text-[15px] font-medium tabular-nums">{value}</p>
     </div>
   );
 }
