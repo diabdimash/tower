@@ -116,9 +116,10 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
     bot_My = float(getattr(calc_inputs, 'bending_my_ft_kips', 0.0))
     bot_P = float(getattr(calc_inputs, 'von_mises_bottom_pressure_psi', 0.0))
     
-    # Design pressure for burst (NOT von Mises pressure)
-    design_pressure_psi = float(getattr(calc_inputs, 'internal_design_pressure_psi', 500.0))
-    
+    # Burst takes its pressure from the von Mises bottom case, as VBA GlobalInternalPressure reads
+    # Input Data I10 (its read of C9, the internal design pressure, is commented out); see
+    # from_calc_inputs_internal. internal_design_pressure_psi feeds no check.
+
     # Hydrostatic calculations
     top_internal_psi = float(getattr(calc_inputs, 'top_internal_pressure_psi', 0.0))
     mud_ppg = float(getattr(calc_inputs, 'internal_mud_ppg', 0.0))
