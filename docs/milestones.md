@@ -486,7 +486,14 @@ Slices, in order, each verifiable on its own:
      - the newest assessment's 12 lowest windows under 20 years boxed, when it was made from these readings;
    - "Thinnest" selects the thinnest valid reading;
    - the grid now registers AG Grid's row and event API modules, which the strip reads from.
-6. **A batch's inputs side by side.**
+6. **A batch's inputs side by side** (done). Done as:
+   - the batch's views are Answers, Inputs and Readings quality;
+   - Inputs shows as columns only the inputs that differ across the batch's scans, in the inputs' order, with each header's unit and how many values it has. The pipe's three sizes are one column, and so are the checks to run (four marks in the checks' colours, S for the sensitivity study). A line under the table names what every scan shares; "Show every input" (`cols=all`) shows them all, those that differ first;
+   - a value that differs from the scan's preset is dotted;
+   - a header's "n values" sets one value on the scans selected, or on those shown when none are. It says the values now and which checks the input feeds, and previews which scans change and which answers go stale before Set. The corrosion rate also offers each scan's own auto rate;
+   - above the table, the preset line: the preset the scans were filled from and how many differ from it, Reapply (to those that differ), and Choose a preset for the scans chosen, each previewed before it fills;
+   - with scans selected, the bar also offers Auto corrosion rate in this view; To the top and To the bottom became icons, so the bar fits;
+   - every change goes through the bulk inputs API as before.
 7. **Flaws grouped by flaw batch, and a flaw's assessment page.**
 8. **Settings** — presets, fatigue presets, histogram sources, the data folder.
 9. **Open package and Go to restyled.**

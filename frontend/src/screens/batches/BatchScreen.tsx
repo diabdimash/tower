@@ -10,7 +10,7 @@
 // Assess takes the scans that need it (or those selected), saying which before
 // it starts; the run is followed in a strip under the header, and rows update
 // as each scan finishes.
-import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ChevronDown, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, Share2, Shrink, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, Calculator, ChevronDown, ListOrdered, Loader2, MoreHorizontal, Pencil, Play, Search, Share2, Shrink, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -22,6 +22,7 @@ import {
   removeScans,
   reorderScans,
   type BatchOverview,
+  type BulkOutcome,
   type ScanQuality,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,9 @@ import { planText } from "./batchRun";
 import { BatchRunStrip } from "./BatchRunStrip";
 import { BatchSummary } from "./BatchSummary";
 import { BatchTable } from "./BatchTable";
-import { BulkInputs } from "./BulkInputs";
+import { AutoRates, BulkInputs } from "./BulkInputs";
+import { inputsView } from "./inputsView";
+import { FillFromPreset, PresetLine, SameLine, SetColumn, type Targets } from "./InputsParts";
 import { columnsFor, nextSort, parseTable, tableSearch, visibleRows, withValidSort, type TableState, type View } from "./tableState";
 import { MoveToBatch } from "./MoveToBatch";
 import { useBatchRun } from "./useBatchRun";
@@ -64,6 +67,8 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState<{ ids?: string[] } | null>(null);   // Assess, before it starts
   const [dismissed, setDismissed] = useState<string | null>(null);          // a stopped run's strip, closed
+  const [rates, setRates] = useState<string[] | null>(null);                // each scan's own auto rate, for these
+  const [filling, setFilling] = useState<{ preset: { id: string; name: string }; ids: string[] } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   async function load() {
@@ -117,11 +122,27 @@ export function BatchScreen({ batchId }: { batchId: string }) {
 
   const rows = overview?.rows ?? [];
   const order = rows.map((r) => r.scan.id);
-  const columns = useMemo(() => columnsFor(asked.view, overview), [asked.view, overview]);
+  const columns = useMemo(() => columnsFor(asked.view, overview, asked.all), [asked.view, overview, asked.all]);
+  const inputs = useMemo(() => (asked.view === "inputs" ? inputsView(rows, asked.all) : null), [asked.view, rows, asked.all]);
   const table = withValidSort(asked, columns);
   const shown = useMemo(() => visibleRows(rows, table, columns, quality ?? {}), [rows, table, columns, quality]);
   const inOwnOrder = !table.sort && !table.show && !table.q.trim();
   const chosen = rows.filter((r) => selected.has(r.scan.id));
+  // What an input set from a column header or a preset changes: the scans selected, else those shown
+  const targets: Targets = chosen.length
+    ? { ids: chosen.map((r) => r.scan.id), rows: chosen, text: `${chosen.length} selected scan${chosen.length === 1 ? "" : "s"}` }
+    : { ids: shown.map((r) => r.scan.id), rows: shown, text: shown.length === rows.length ? `all ${rows.length} scans` : `the ${shown.length} shown` };
+
+  /** After inputs were set on scans: say what changed, and show the batch as it is stored. */
+  function inputsSet(outcome: BulkOutcome, what: string) {
+    const n = outcome.changed.length;
+    const stale = outcome.now_stale.length;
+    setNotice({
+      text: `${what}: ${n} scan${n === 1 ? "" : "s"} changed${outcome.unchanged.length ? `, ${outcome.unchanged.length} had ${n ? "them" : "it"} already` : ""}${stale ? `; ${stale} answer${stale === 1 ? " is" : "s are"} now stale` : ""}.`,
+    });
+    setQuality(null);   // the limits may have changed
+    void load();
+  }
 
   function setTable(next: TableState) {
     navigate(`${location}${tableSearch(next)}`, { replace: true });
@@ -304,9 +325,9 @@ export function BatchScreen({ batchId }: { batchId: string }) {
 
             <div className="flex flex-wrap items-center gap-2">
               <ToggleGroup type="single" value={table.view} onValueChange={(v) => v && setTable(withValidSort({ ...table, view: v as View }, columnsFor(v as View, overview)))} aria-label="Shown">
-                <ToggleGroupItem value="results">Results</ToggleGroupItem>
+                <ToggleGroupItem value="results">Answers</ToggleGroupItem>
                 <ToggleGroupItem value="inputs">Inputs</ToggleGroupItem>
-                <ToggleGroupItem value="quality">Quality</ToggleGroupItem>
+                <ToggleGroupItem value="quality">Readings quality</ToggleGroupItem>
               </ToggleGroup>
               <label className="relative w-56">
                 <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
@@ -337,6 +358,8 @@ export function BatchScreen({ batchId }: { batchId: string }) {
               )}
             </div>
 
+            {table.view === "inputs" && <PresetLine rows={rows} targets={targets} onFill={(preset, ids) => setFilling({ preset, ids })} />}
+
             {qualityFailed && table.view === "quality" && <p className="text-destructive">Couldn't read the scans' quality: {qualityFailed}</p>}
             {!quality && table.view === "quality" && !qualityFailed && (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -357,17 +380,21 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                   <SlidersHorizontal />
                   Inputs…
                 </Button>
+                {table.view === "inputs" && (
+                  <Button variant="ghost" size="sm" title="Each selected scan's own auto corrosion rate, from its readings" onClick={() => setRates(chosen.map((r) => r.scan.id))}>
+                    <Calculator />
+                    Auto corrosion rate…
+                  </Button>
+                )}
                 <Button variant="ghost" size="sm" disabled={batchRun.going} onClick={() => setAsking({ ids: chosen.map((r) => r.scan.id) })}>
                   <Play />
                   Assess
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => reorder(moveBefore(order, [...selected], order[0] ?? null), "Moved to the top")}>
+                <Button variant="ghost" size="icon" className="size-8" title="To the top of the batch" aria-label="To the top" onClick={() => reorder(moveBefore(order, [...selected], order[0] ?? null), "Moved to the top")}>
                   <ArrowUpToLine />
-                  To the top
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => reorder(moveBefore(order, [...selected], null), "Moved to the bottom")}>
+                <Button variant="ghost" size="icon" className="size-8" title="To the bottom of the batch" aria-label="To the bottom" onClick={() => reorder(moveBefore(order, [...selected], null), "Moved to the bottom")}>
                   <ArrowDownToLine />
-                  To the bottom
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setDialog("move")}>
                   Move to another batch…
@@ -425,8 +452,10 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                 onDrop={(moving, before) => reorder(moveBefore(order, moving, before), "Order saved")}
                 onOpen={open}
                 running={running}
+                setter={table.view === "inputs" ? (col) => <SetColumn col={col} targets={targets} onDone={inputsSet} onAutoRates={() => setRates(targets.ids)} /> : undefined}
               />
             )}
+            {inputs && <SameLine view={inputs} all={table.all} total={rows.length} onAll={(all) => setTable({ ...table, all })} />}
           </>
         )}
       </div>
@@ -462,13 +491,28 @@ export function BatchScreen({ batchId }: { batchId: string }) {
           onClose={() => setDialog(null)}
           onDone={(outcome, what) => {
             setDialog(null);
-            const n = outcome.changed.length;
-            const stale = outcome.now_stale.length;
-            setNotice({
-              text: `${what}: ${n} scan${n === 1 ? "" : "s"} changed${outcome.unchanged.length ? `, ${outcome.unchanged.length} had them already` : ""}${stale ? `; ${stale} answer${stale === 1 ? " is" : "s are"} now stale` : ""}.`,
-            });
-            setQuality(null);   // the limits may have changed
-            void load();
+            inputsSet(outcome, what);
+          }}
+        />
+      )}
+      {rates && (
+        <AutoRates
+          scanIds={rates}
+          onBack={() => setRates(null)}
+          onDone={(outcome) => {
+            setRates(null);
+            inputsSet(outcome, "Auto corrosion rates used");
+          }}
+        />
+      )}
+      {filling && (
+        <FillFromPreset
+          preset={filling.preset}
+          ids={filling.ids}
+          onClose={() => setFilling(null)}
+          onDone={(outcome, what) => {
+            setFilling(null);
+            inputsSet(outcome, what);
           }}
         />
       )}

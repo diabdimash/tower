@@ -3,7 +3,7 @@
 // (Shift-click for a range) and, while the table shows the batch's own order
 // unfiltered, reordered by dragging.
 import { ArrowDown, ArrowUp, CircleAlert, GripVertical, Loader2, Shrink } from "lucide-react";
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import type { BatchRow, RemainingLifeLimits, ScanQuality } from "@/api/client";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { LEVEL_STYLE } from "../assessment/RemainingLife";
 import { LABELS } from "../assessment/inputFields";
 import { compressedText } from "../compress/compressText";
+import { checksText } from "./inputsView";
 import { NAME_COLUMN, STATE_COLUMN, STATE_LABEL, formatCell, stateWhy, type Column, type TableState } from "./tableState";
 
 const ROWS = "application/x-tower-scans";   // what a row being dragged carries
@@ -30,10 +31,11 @@ type Props = {
   onDrop: (moving: string[], before: string | null) => void;
   onOpen: (scanId: string) => void;   // its results, or its inputs if never assessed
   running: Map<string, number | null>;   // scans the batch's run is assessing now, and how far each has got
+  setter?: (col: Column) => ReactNode;    // the inputs view: under a header, its "3 values" that sets one value
 };
 
 export function BatchTable(props: Props) {
-  const { rows, columns, table, quality, qualityLoading, selected, onSelect, onSort, canDrag, onDrop, onOpen, engineNow, running } = props;
+  const { rows, columns, table, quality, qualityLoading, selected, onSelect, onSort, canDrag, onDrop, onOpen, engineNow, running, setter } = props;
   const [over, setOver] = useState<string | "end" | null>(null);
   const lastClicked = useRef<number | null>(null);
   const all = rows.length > 0 && rows.every((r) => selected.has(r.scan.id));
@@ -73,17 +75,25 @@ export function BatchTable(props: Props) {
 
   const header = (col: Column, className?: string) => {
     const sorted = table.sort === col.key;
+    const left = col.format === "text" && !col.mono;
     return (
-      <th key={col.key} className={cn("px-2 py-2 font-medium", col.format === "text" ? "text-left" : "text-right", className)} aria-sort={sorted ? (table.dir === "asc" ? "ascending" : "descending") : undefined}>
+      <th key={col.key} className={cn("py-2 align-top font-medium", col.spread ? "px-1.5" : "px-2", left ? "text-left" : "text-right", className)} aria-sort={sorted ? (table.dir === "asc" ? "ascending" : "descending") : undefined}>
         <button
           type="button"
           onClick={() => onSort(col.key)}
           title={`${col.hint ?? col.label}${col.unit ? ` (${col.unit})` : ""}: sort`}
-          className={cn("inline-flex items-center gap-0.5 whitespace-nowrap hover:text-foreground", sorted && "text-foreground", col.format !== "text" && "flex-row-reverse")}
+          className={cn("inline-flex items-center gap-0.5 whitespace-nowrap hover:text-foreground", sorted && "text-foreground", !left && "flex-row-reverse")}
         >
           {col.label}
-          {sorted ? table.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" /> : <span className="size-3" />}
+          {sorted ? table.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" /> : !col.spread && <span className="size-3" />}
         </button>
+        {col.spread && setter && (
+          // Stacked, so a column is as wide as its values: the unit, then "3 values" that sets one value
+          <div className={cn("flex flex-col leading-4 whitespace-nowrap", left ? "items-start" : "items-end")}>
+            <span className={cn("font-mono text-[10px] font-normal", !col.unit && "invisible")}>{col.unit ?? "–"}</span>
+            {setter(col)}
+          </div>
+        )}
       </th>
     );
   };
@@ -106,7 +116,7 @@ export function BatchTable(props: Props) {
             </th>
             <th className="w-6" />
             <th className="w-10 px-1 py-2 text-right font-medium">#</th>
-            {header(NAME_COLUMN, rows.some((r) => r.compressed) ? "min-w-56" : "min-w-40")}   {/* room for the compressed tag too */}
+            {header(NAME_COLUMN, rows.some((r) => r.compressed) ? "min-w-56" : setter ? "min-w-32" : "min-w-40")}   {/* room for the compressed tag too */}
             {columns.map((c) => header(c))}
             {showState && header(STATE_COLUMN)}
           </tr>
@@ -188,7 +198,7 @@ export function BatchTable(props: Props) {
 }
 
 function Cell({ row, col, quality, qualityLoading, onOpenResults }: { row: BatchRow; col: Column; quality: ScanQuality["summary"] | undefined; qualityLoading: boolean; onOpenResults: () => void }) {
-  const base = "px-2 py-1.5 text-right tabular-nums whitespace-nowrap";
+  const base = cn("py-1.5 text-right tabular-nums whitespace-nowrap", col.keys ? "px-1.5" : "px-2");
   if (col.format === "years") {
     const checkName = col.key.replace(/_sens$/, "");
     const cell = row.checks.find((c) => c.check === checkName);
@@ -225,7 +235,17 @@ function Cell({ row, col, quality, qualityLoading, onOpenResults }: { row: Batch
       </td>
     );
   }
-  return <td className={cn(base, col.format === "text" && "text-left")}>{formatCell(col.value(row, quality), col.format)}</td>;
+  const off = col.keys?.filter((k) => row.changed_from_preset.includes(k)) ?? [];
+  if (col.key === "run_collapse" && col.keys) return <td className="px-1.5 py-1.5">{row.inputs ? <CheckMarks row={row} off={off.length > 0} /> : "–"}</td>;
+  return (
+    <td
+      className={cn(base, col.format === "text" && !col.mono && "text-left", col.mono && "font-mono text-[12px]")}
+      title={off.length && row.preset ? `Not as ${row.preset.name} has it: ${off.map((k) => LABELS[k]).join(", ")}` : undefined}
+    >
+      {off.length > 0 && <span className="mr-1 inline-block size-1.5 rounded-full bg-link align-middle" aria-label="differs from its preset" />}
+      {formatCell(col.value(row, quality), col.format)}
+    </td>
+  );
 }
 
 function State({ row, why }: { row: BatchRow; why: string }) {
@@ -240,6 +260,24 @@ function State({ row, why }: { row: BatchRow; why: string }) {
   return (
     <span className={cn("text-xs", style[row.state])} title={why || undefined}>
       {STATE_LABEL[row.state]}
+    </span>
+  );
+}
+
+const SERIES: [string, string][] = [["run_collapse", "var(--series-1)"], ["run_burst", "var(--series-2)"], ["run_cf_bottom", "var(--series-3)"], ["run_cf_top", "var(--series-4)"]];
+
+/** The checks a scan runs as four marks in the checks' own colours (filled when it runs), and S for the sensitivity study. */
+function CheckMarks({ row, off }: { row: BatchRow; off: boolean }) {
+  const runs = (k: string) => row.inputs?.[k as keyof NonNullable<BatchRow["inputs"]>] === true;
+  const cf = runs("run_cf_bottom") || runs("run_cf_top");
+  const text = checksText(row) ?? "";
+  return (
+    <span className="inline-flex items-center gap-[3px]" title={`Runs ${text}${off && row.preset ? `; not as ${row.preset.name} has it` : ""}`} aria-label={`Runs ${text}`}>
+      {off && <span className="mr-0.5 size-1.5 rounded-full bg-link" />}
+      {SERIES.map(([k, colour]) => (
+        <span key={k} className="size-2.5 rounded-[2px] border-[1.5px]" style={{ borderColor: colour, background: runs(k) ? colour : "transparent" }} />
+      ))}
+      <span className={cn("ml-0.5 font-mono text-[10px]", runs("run_cf_sensitivity") && cf ? "text-foreground" : "invisible")}>S</span>
     </span>
   );
 }

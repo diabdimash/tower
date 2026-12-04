@@ -36,11 +36,11 @@ const rows = [
   row({ name: "BVS-7", state: "stale", lowest: 35, level: "amber" }, 3),
   row({ name: "JOINT-3", state: "not_assessed" }, 4),
 ];
-const base: TableState = { view: "results", sort: null, dir: "asc", show: null, q: "" };
+const base: TableState = { view: "results", sort: null, dir: "asc", show: null, q: "", all: false };
 
 test("the table's state lives in the address, defaults left out", () => {
   assert.equal(tableSearch(base), "");
-  const t: TableState = { view: "quality", sort: "lowest", dir: "desc", show: "stale", q: " bvs " };
+  const t: TableState = { view: "quality", sort: "lowest", dir: "desc", show: "stale", q: " bvs ", all: false };
   assert.equal(tableSearch(t), "?view=quality&sort=lowest&dir=desc&show=stale&q=bvs");
   assert.deepEqual(parseTable(tableSearch(t)), { ...t, q: "bvs" });
   assert.deepEqual(parseTable("?view=sideways&show=purple&dir=up"), base);

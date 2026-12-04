@@ -40,7 +40,7 @@ export function BatchStrip({ scanId, walk, kind, onGo }: Props) {
       let order = keptOrder(walk)?.filter((id) => inBatch.has(id)) ?? null;
       if (!order) {   // opened from a link: the table's order worked out again, as the table does
         const asked = parseTable(walk.table);
-        const columns = columnsFor(asked.view, overview);
+        const columns = columnsFor(asked.view, overview, asked.all);
         const table = withValidSort(asked, columns);
         const needsQuality = table.sort !== null && columns.some((c) => c.key === table.sort && (c.format === "pct" || c.format === "int"));
         const quality = needsQuality ? Object.fromEntries((await fetchBatchQuality(walk.batchId)).map((q) => [q.scan_id, q.summary])) : {};

@@ -4,6 +4,8 @@
 // judges a remaining life.
 import type { BatchOverview, BatchRow, ScanQuality } from "../../api/client.ts";
 import { CHECK_LABELS } from "../assessment/results.ts";
+import type { InputKey } from "../assessment/inputFields.ts";
+import { inputsView } from "./inputsView.ts";
 
 export type View = "results" | "inputs" | "quality";
 export type ScanState = BatchRow["state"];
@@ -11,7 +13,8 @@ export type ScanState = BatchRow["state"];
 export type Show = "red" | "amber" | "ok" | ScanState;
 export type Dir = "asc" | "desc";
 
-export type TableState = { view: View; sort: string | null; dir: Dir; show: Show | null; q: string };
+/** all: the inputs view shows every input, not only those that differ across the batch. */
+export type TableState = { view: View; sort: string | null; dir: Dir; show: Show | null; q: string; all: boolean };
 
 const VIEWS: View[] = ["results", "inputs", "quality"];
 const SHOWS: Show[] = ["red", "amber", "ok", "up_to_date", "stale", "older_engine", "failed", "not_assessed", "no_inputs"];
@@ -26,6 +29,7 @@ export function parseTable(search: string): TableState {
     dir: p.get("dir") === "desc" ? "desc" : "asc",
     show: SHOWS.includes(show) ? show : null,
     q: p.get("q") ?? "",
+    all: p.get("cols") === "all",
   };
 }
 
@@ -39,6 +43,7 @@ export function tableSearch(t: TableState): string {
   }
   if (t.show) p.set("show", t.show);
   if (t.q.trim()) p.set("q", t.q.trim());
+  if (t.all && t.view === "inputs") p.set("cols", "all");
   const s = p.toString();
   return s ? `?${s}` : "";
 }
@@ -73,7 +78,7 @@ export function stateWhy(row: BatchRow, labels: Record<string, string>, engineNo
 }
 
 type Value = number | string | null;
-export type Format = "years" | "int" | "1" | "3" | "upto3" | "pct" | "text";   // upto3: every place a value has, 1 to 3
+export type Format = "years" | "int" | "1" | "3" | "upto3" | "num" | "pct" | "text";   // upto3: every place a value has, 1 to 3; num: up to 3
 export type Column = {
   key: string;
   label: string;
@@ -83,6 +88,10 @@ export type Column = {
   value: (row: BatchRow, quality: ScanQuality["summary"] | undefined) => Value;
   /** the level the backend gave this value, for colour */
   level?: (row: BatchRow) => BatchRow["lowest_level"];
+  /** the inputs view: the inputs the column shows, how many values they have across the batch ("3 values"), drawn in mono */
+  keys?: InputKey[];
+  spread?: string;
+  mono?: boolean;
 };
 
 const check = (row: BatchRow, name: string) => row.checks.find((c) => c.check === name);
@@ -116,23 +125,6 @@ function resultColumns(overview: BatchOverview | null): Column[] {
   return cols;
 }
 
-const input = (key: string) => (r: BatchRow) => {
-  const v = r.inputs?.[key as keyof NonNullable<BatchRow["inputs"]>];
-  return typeof v === "number" || typeof v === "string" ? v : null;
-};
-
-const INPUT_COLUMNS: Column[] = [
-  { key: "preset", label: "Preset", format: "text", value: (r) => r.preset?.name ?? null },
-  { key: "pipe_type", label: "Pipe type", format: "text", value: input("pipe_type") },
-  { key: "external_diameter_in", label: "OD", unit: "in", format: "3", value: input("external_diameter_in") },
-  { key: "internal_diameter_in", label: "ID", unit: "in", format: "3", value: input("internal_diameter_in") },
-  { key: "nominal_wall_in", label: "Wall", unit: "in", format: "3", value: input("nominal_wall_in") },
-  { key: "corrosion_rate_lml_mm_per_yr", label: "Corrosion rate", unit: "mm/yr", format: "3", value: input("corrosion_rate_lml_mm_per_yr") },
-  { key: "years_service", label: "Years", format: "1", value: input("years_service") },
-  { key: "minimum_real_value_mm", label: "Min real", unit: "mm", format: "upto3", value: input("minimum_real_value_mm") },
-  { key: "s_mm", label: "s", unit: "mm", format: "1", value: input("s_mm") },
-];
-
 const QUALITY_COLUMNS: Column[] = [
   { key: "valid_pct", label: "Valid", unit: "%", format: "pct", value: (_, q) => q?.valid_pct ?? null },
   { key: "valid", label: "Valid readings", format: "int", value: (_, q) => q?.valid ?? null },
@@ -143,8 +135,9 @@ const QUALITY_COLUMNS: Column[] = [
   { key: "total", label: "Readings", format: "int", value: (_, q) => q?.total ?? null },
 ];
 
-export function columnsFor(view: View, overview: BatchOverview | null): Column[] {
-  return view === "results" ? resultColumns(overview) : view === "inputs" ? INPUT_COLUMNS : QUALITY_COLUMNS;
+export function columnsFor(view: View, overview: BatchOverview | null, all = false): Column[] {
+  if (view === "inputs") return inputsView(overview?.rows ?? [], all).columns;
+  return view === "results" ? resultColumns(overview) : QUALITY_COLUMNS;
 }
 
 /** The columns every view starts with, sortable too. */
@@ -198,6 +191,7 @@ export function nextSort(state: TableState, key: string): TableState {
 const f1 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const f3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const fUpTo3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+const fNum = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
 const fInt = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
 export function formatCell(value: Value, format: Format): string {
@@ -207,5 +201,6 @@ export function formatCell(value: Value, format: Format): string {
   if (format === "pct") return `${f1.format(value)}%`;
   if (format === "int") return fInt.format(value);
   if (format === "upto3") return fUpTo3.format(value);
+  if (format === "num") return fNum.format(value);
   return f3.format(value);
 }

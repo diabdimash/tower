@@ -248,7 +248,7 @@ function presetsText(presets: Record<string, number>): string {
   return `Now: ${named.map(([name, count]) => `${name} (${count})`).join(", ")}${presets[""] ? `, no preset (${presets[""]})` : ""}`;
 }
 
-function refusal(e: unknown): { refused: Record<string, string>; text: string } {
+export function refusal(e: unknown): { refused: Record<string, string>; text: string } {
   if (e instanceof ApiFailure && e.body.problems?.length) {
     const refused: Record<string, string> = {};   // an input refused for scans with different values gets each reason
     for (const p of e.body.problems) {
@@ -261,7 +261,7 @@ function refusal(e: unknown): { refused: Record<string, string>; text: string } 
 }
 
 /** Each scan's own auto corrosion rate, worked out on request; used only when asked. */
-function AutoRates({ scanIds, onBack, onDone }: { scanIds: string[]; onBack: () => void; onDone: (o: BulkOutcome) => void }) {
+export function AutoRates({ scanIds, onBack, onDone }: { scanIds: string[]; onBack: () => void; onDone: (o: BulkOutcome) => void }) {
   const [rows, setRows] = useState<ScanRate[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -317,7 +317,7 @@ function AutoRates({ scanIds, onBack, onDone }: { scanIds: string[]; onBack: () 
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr className="border-b">
-              <th className="py-1.5 pr-2 font-medium">Scan</th>
+              <th className="w-2/5 py-1.5 pr-2 font-medium">Scan</th>
               <th className="px-2 py-1.5 text-right font-medium">Now (mm/yr)</th>
               <th className="px-2 py-1.5 text-right font-medium">Auto (mm/yr)</th>
               <th className="py-1.5 pl-2 font-medium">From</th>
