@@ -9,4 +9,4 @@ the direction.
 
 # Stored with every assessment (ADR 0003). Bump it in the same commit as any
 # deliberate change to engine results (the ones with a CHANGELOG entry).
-ENGINE_VERSION = '2.0.0'
+ENGINE_VERSION = '2.0.1'

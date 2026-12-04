@@ -9,6 +9,7 @@ from backend.domain.v1_comparison import headline_differences
 from backend.domain.v1_import import V1Result, V1Scan
 from backend.jobs.runner import JobRunner
 from backend.wiring import build_backend
+from engine import ENGINE_VERSION
 from test_backend_assessments import INPUTS, synthetic_grid
 
 FAST = INPUTS.model_copy(update={'run_cf_bottom': False, 'run_cf_top': False})
@@ -50,7 +51,7 @@ def test_each_shown_v1_result_is_compared_on_its_own_inputs(setup):
     backend, scan, v2_now = setup
     assert run_compare(backend).done == 1
 
-    by_id = {c.v1_result_id: c for c in backend.v1_comparison.comparisons.for_engine('2.0.0')}
+    by_id = {c.v1_result_id: c for c in backend.v1_comparison.comparisons.for_engine(ENGINE_VERSION)}
     assert set(by_id) == {'same', 'differs', 'other-inputs', 'edited-since'}   # never the one v1 didn't show
     assessment = backend.assessments.latest(scan.id)
     assert by_id['same'].basis == 'current inputs' and by_id['same'].assessment_id == assessment.id
@@ -80,10 +81,10 @@ def test_the_report_lists_every_differing_check(setup, tmp_path):
 def test_running_again_reuses_the_assessment_and_comparisons(setup):
     backend, scan, _ = setup
     run_compare(backend)
-    first = {c.v1_result_id: c.compared_at for c in backend.v1_comparison.comparisons.for_engine('2.0.0')}
+    first = {c.v1_result_id: c.compared_at for c in backend.v1_comparison.comparisons.for_engine(ENGINE_VERSION)}
     run_compare(backend)
     assert len(backend.assessments.for_scan(scan.id)) == 1
-    assert {c.v1_result_id: c.compared_at for c in backend.v1_comparison.comparisons.for_engine('2.0.0')} == first
+    assert {c.v1_result_id: c.compared_at for c in backend.v1_comparison.comparisons.for_engine(ENGINE_VERSION)} == first
 
 
 def test_headline_differences():

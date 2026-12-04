@@ -196,7 +196,8 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
                 "remaining_life": ep_result.remaining_life,
                 "safety_factor": ep_result.safety_factor,
                 "mawpr_psi": ep_result.mawpr_psi,
-                "allowable_collapse_psi": ep_result.mawpr_psi * ep_result.safety_factor if ep_result.safety_factor > 0 else 0,  # Calculate from mawpr and SF
+                "weakest_point_mm": ep_result.weakest_point_mm,
+                "weakest_allowable_psi": ep_result.weakest_allowable_psi,
                 "tr": ep_result.tr,
                 "loss": ep_result.loss,
                 "estimated_corr_rate": ep_result.estimated_corr_rate,
@@ -256,6 +257,8 @@ def run_global(calc_inputs, input_grid_mm: Matrix, input_s_mm: float, input_c_mm
                 "rsf_min": ip_result.rsf_min,
                 "mawp_psi": ip_result.mawp_psi,
                 "rsfa_limit": ip_result.rsfa_limit,
+                "rsf_min_from_mm": ip_result.rsf_min_from_mm,
+                "rsf_min_to_mm": ip_result.rsf_min_to_mm,
                 "lambda": ip_result.lambda_max,  # Use lambda_max as window lambda
                 "lambda_max": ip_result.lambda_max,
                 "tr": ip_result.tr,

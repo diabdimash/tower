@@ -63,6 +63,7 @@ def global_internal_pressure_analysis_detailed(params: InternalPressureParams,
     final_mawp_psi = 0.0
     final_rsfa_limit = 0.0
     final_lambda_max = 0.0
+    final_rsf_span = (0.0, 0.0)
     
     # Initialize rsfa_limit ONCE - this persists across years
     rsfa_limit = 0.0
@@ -85,6 +86,7 @@ def global_internal_pressure_analysis_detailed(params: InternalPressureParams,
         flag = "OK" if lim_flaw_check >= 1 else "Not OK"
         
         rsfmin = 2.0
+        rsf_span = (0.0, 0.0)   # where along the window this year's lowest RSF sits (ssi, sei)
         lamda_max = 0.0
         wall_red = p.corrosion_rate_mm_per_yr * year
         
@@ -150,6 +152,7 @@ def global_internal_pressure_analysis_detailed(params: InternalPressureParams,
                 
                 if rsfi < rsfmin:
                     rsfmin = rsfi
+                    rsf_span = (ssi, sei)
                 
                 # Calculate MAWPi (should be same as mawp_psi for this year)
                 mawpi = 0.8 * p.sy_pa * 2.0 * tc / (di * PSI_TO_PA)
@@ -207,6 +210,7 @@ def global_internal_pressure_analysis_detailed(params: InternalPressureParams,
         final_mawp_psi = mawp_psi
         final_rsfa_limit = rsfa_limit
         final_lambda_max = lamda_max
+        final_rsf_span = rsf_span
         
         # Check exit condition (VBA: If RSFmin <= RSFa_limit Then Exit For)
         if rsfmin <= rsfa_limit:
@@ -237,6 +241,8 @@ def global_internal_pressure_analysis_detailed(params: InternalPressureParams,
         tr=0,
         loss=p.lost_mm,
         estimated_corr_rate=estimated_corr_rate,  # Pass through the provided value
+        rsf_min_from_mm=final_rsf_span[0],
+        rsf_min_to_mm=final_rsf_span[1],
         year_summaries=year_summaries,
         subsection_results=subsection_results,
         axial_profile=thickness_profile_mm,
@@ -377,6 +383,7 @@ def global_external_pressure_analysis_detailed(params: ExternalPressureParams,
             point_results.extend(year_point_results)
         
         final_mawpr = mawpr_psi
+        weakest = min(year_point_results, key=lambda pr: pr.allowable_collapse_psi, default=None)
         
         if year_i > 21:
             break
@@ -391,6 +398,8 @@ def global_external_pressure_analysis_detailed(params: ExternalPressureParams,
         remaining_life=float(max(0, remaining_life)),
         safety_factor=float(safety_factor),
         mawpr_psi=float(final_mawpr),
+        weakest_point_mm=float(weakest.si_position_mm) if weakest else 0.0,
+        weakest_allowable_psi=float(weakest.allowable_collapse_psi) if weakest else 0.0,
         tr=0,  # Will be set in mode_runners
         loss=p.lost_in * MM_PER_IN,  # Convert back to mm
         estimated_corr_rate=0,  # Will be calculated in mode_runners

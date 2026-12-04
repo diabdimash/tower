@@ -115,6 +115,9 @@ class InternalPressureWindowResult:
     tr: float  # reference thickness
     loss: float
     estimated_corr_rate: float
+    # Where the lowest RSF of the last year sits, from the window's start (the subsection's SSi and SEi)
+    rsf_min_from_mm: float = 0.0
+    rsf_min_to_mm: float = 0.0
     # Detailed data
     year_summaries: List[IPYearSummary] = field(default_factory=list)
     subsection_results: List[IPSubsectionResult] = field(default_factory=list)
@@ -148,6 +151,9 @@ class ExternalPressureWindowResult:
     tr: float
     loss: float
     estimated_corr_rate: float
+    # The point with the lowest allowable collapse pressure in the last year (its si, as the points table gives it)
+    weakest_point_mm: float = 0.0
+    weakest_allowable_psi: float = 0.0
     # Detailed data
     year_progression: List[EPYearProgression] = field(default_factory=list)
     point_results: List[EPPointResult] = field(default_factory=list)

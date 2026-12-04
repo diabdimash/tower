@@ -154,9 +154,12 @@ const CF: Shown[] = [
 const WINDOW_VALUES: Record<CheckName, Shown[]> = {
   collapse: [
     s("safety_factor", "Safety factor", "3"), s("mawpr_psi", "MAWPr", "1", "psi"),
-    s("allowable_collapse_psi", "Allowable collapse", "1", "psi"), ...BASE,
+    s("weakest_allowable_psi", "Weakest point's allowable", "1", "psi"), s("weakest_point_mm", "Weakest point at", "1", "mm"), ...BASE,
   ],
-  burst: [s("rsf_min", "RSF min", "3"), s("rsfa_limit", "RSFa limit", "3"), s("mawp_psi", "MAWP", "1", "psi"), s("lambda_max", "λ max", "3"), ...BASE],
+  burst: [
+    s("rsf_min", "RSF min", "3"), s("rsfa_limit", "RSFa limit", "3"), s("mawp_psi", "MAWP", "1", "psi"), s("lambda_max", "λ max", "3"),
+    s("rsf_min_from_mm", "Lowest RSF from", "1", "mm"), s("rsf_min_to_mm", "Lowest RSF to", "1", "mm"), ...BASE,
+  ],
   cf_bottom: [...CF, ...BASE],
   cf_top: [...CF, ...BASE],
 };

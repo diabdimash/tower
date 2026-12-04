@@ -49,10 +49,12 @@ test("the sensitivity study by iteration", () => {
 });
 
 test("a window's results with units, the ones it has", () => {
-  assert.deepEqual(windowValues("collapse", { safety_factor: 0.98535, mawpr_psi: 1966.76, allowable_collapse_psi: 5846.524, loss: 4.1354, tr: null }), [
+  assert.deepEqual(windowValues("collapse", { safety_factor: 0.98535, mawpr_psi: 1966.76, weakest_allowable_psi: 1880.44, weakest_point_mm: 547.8, loss: 4.1354, tr: null }), [
     { label: "Safety factor", text: "0.985" },
     { label: "MAWPr", text: "1,966.8 psi" },
-    { label: "Allowable collapse", text: "5,846.5 psi" },
+    { label: "Weakest point's allowable", text: "1,880.4 psi" },
+    { label: "Weakest point at", text: "547.8 mm" },
     { label: "Metal loss", text: "4.135 mm" },
   ]);
+  assert.deepEqual(windowValues("burst", { rsf_min: 0.694, rsf_min_from_mm: 273.9, rsf_min_to_mm: 722.1 }).map((v) => v.text), ["0.694", "273.9 mm", "722.1 mm"]);
 });
