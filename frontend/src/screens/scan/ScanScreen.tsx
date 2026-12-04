@@ -5,7 +5,7 @@
 // an assessment window's detail, it outlines that window's rows and selects
 // its thinnest reading.
 import type { GridApi } from "ag-grid-community";
-import { ArrowLeft, Calculator, Columns3, Eye, Grid3x3, MoreHorizontal, Share2, Shrink } from "lucide-react";
+import { Columns3, Crosshair, Eye, Grid3x3, MoreHorizontal, Share2, Shrink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -13,6 +13,7 @@ import {
   ApiFailure,
   api,
   data,
+  fetchAssessmentResults,
   fetchAssessmentStates,
   fetchReadings,
   type AssessmentState,
@@ -50,6 +51,8 @@ import { BatchStrip } from "../batches/BatchStrip";
 import { CompressDialog } from "../compress/CompressDialog";
 import { formatWindow, parseWindow } from "../assessment/windows";
 import { useReadingClasses } from "./useReadingClasses";
+import { ScanStrip, type StripWindow } from "./ScanStrip";
+import { ScanTabs } from "./ScanTabs";
 
 type Opened = { scan: Scan; readings: Readings; hasInputs: boolean };
 
@@ -73,6 +76,18 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const grid = useRef<GridApi | null>(null);
   const [gridReady, setGridReady] = useState(false);
+  const [shownRows, setShownRows] = useState<{ first: number; last: number } | null>(null);
+  // The rows on screen, read again after a move made in code (the grid sends no scroll event for those)
+  const readShown = useCallback(() => {
+    setTimeout(() => {
+      const api = grid.current;
+      if (!api || api.isDestroyed()) return;
+      const first = api.getFirstDisplayedRowIndex();
+      const last = api.getLastDisplayedRowIndex();
+      if (first >= 0 && last >= first) setShownRows({ first, last });
+    }, 60);
+  }, []);
+  const [lowWindows, setLowWindows] = useState<{ windows: StripWindow[]; note: string | null }>({ windows: [], note: null });
   const started = useRef(performance.now());
 
   // An assessment window's readings, when opened from its detail
@@ -88,6 +103,34 @@ export function ScanScreen({ scanId }: { scanId: string }) {
     if (found.thinnest) focusReading(grid.current, found.thinnest.row, found.thinnest.col);
     else grid.current.ensureIndexVisible(found.first, "top");
   }, [gridReady, found]);
+
+  useEffect(() => {
+    const api = grid.current;
+    if (!gridReady || !api) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const track = () => {
+      clearTimeout(timer);   // a burst of scroll events is read once
+      timer = setTimeout(() => {
+        const first = api.getFirstDisplayedRowIndex();
+        const last = api.getLastDisplayedRowIndex();
+        if (first >= 0 && last >= first) setShownRows({ first, last });
+      }, 30);
+    };
+    track();
+    api.addEventListener("bodyScroll", track);
+    api.addEventListener("viewportChanged", track);
+    api.addEventListener("modelUpdated", track);
+    api.addEventListener("cellFocused", track);
+    return () => {
+      clearTimeout(timer);
+      if (!api.isDestroyed()) {
+        api.removeEventListener("bodyScroll", track);
+        api.removeEventListener("viewportChanged", track);
+        api.removeEventListener("modelUpdated", track);
+        api.removeEventListener("cellFocused", track);
+      }
+    };
+  }, [gridReady]);
 
   const ready = opened && "scan" in opened ? opened : null;
   const scan = saved ?? ready?.scan ?? null;
@@ -119,6 +162,38 @@ export function ScanScreen({ scanId }: { scanId: string }) {
       current = false;
     };
   }, [scanId, scan?.fingerprint]);
+
+  useEffect(() => {
+    const newest = states?.[0];
+    if (!newest || newest.readings_changed) {
+      setLowWindows({ windows: [], note: newest ? "the newest assessment is of other readings" : null });
+      return;
+    }
+    let current = true;
+    fetchAssessmentResults(newest.assessment_id).then((r) => {
+      if (!current) return;
+      const width = Number(r.derived.window_width ?? r.inputs.global_window_points);
+      const step = Number(r.derived.window_step ?? r.inputs.global_window_step_points);
+      const start = r.inputs.global_start_col_points;
+      const lowest = new Map<number, { years: number; check: string }>();
+      for (const a of r.along) {
+        a.window_num.forEach((k, i) => {
+          const y = a.remaining_life_years[i];
+          if (y === null || y === undefined || y >= r.limits.red_below) return;
+          const was = lowest.get(k);
+          if (!was || y < was.years) lowest.set(k, { years: y, check: a.check });
+        });
+      }
+      const worst = [...lowest].sort((x, y) => x[1].years - y[1].years).slice(0, LOW_WINDOWS);
+      setLowWindows({
+        windows: worst.map(([k, w]) => ({ first: start + (k - 1) * step, end: start + (k - 1) * step + width, title: `Window ${k}: ${w.years.toFixed(1)} years (${w.check.replace("_", " ")})` })),
+        note: worst.length ? `boxed: the ${worst.length === LOW_WINDOWS ? `${LOW_WINDOWS} lowest windows` : `${worst.length} windows`} under ${r.limits.red_below} years` : null,
+      });
+    }, () => current && setLowWindows({ windows: [], note: null }));
+    return () => {
+      current = false;
+    };
+  }, [states]);
 
   const editing = useEditing(scanId, ready?.readings ?? null, ready?.scan ?? null, {
     onChanged: (indexes) => grid.current && ready && refreshReadings(grid.current, indexes, ready.readings.nCols),
@@ -164,10 +239,11 @@ export function ScanScreen({ scanId }: { scanId: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title={walk ? "Back to the batch" : "Back to scans"} onClick={() => void leave()}>
-          <ArrowLeft />
-        </Button>
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+        <button type="button" className="shrink-0 text-muted-foreground hover:text-foreground" title={walk ? "Back to the batch" : "Back to scans"} onClick={() => void leave()}>
+          {walk ? "Batch" : "Scans"}
+        </button>
+        <span className="text-muted-foreground">/</span>
         {ready && scan ? (
           <>
             <h1 className="min-w-24 truncate font-semibold" title={scan.name}>
@@ -198,10 +274,6 @@ export function ScanScreen({ scanId }: { scanId: string }) {
                   onShow={(row, col) => grid.current && focusReading(grid.current, row, col)}
                 />
               )}
-              <Button variant="outline" title="The scan's assessment inputs" onClick={() => void leave(withWalk(`/scans/${scanId}/assessment`, walk))}>
-                <Calculator />
-                <span className="max-xl:hidden">Assessment</span>
-              </Button>
               <Button
                 variant="outline"
                 title="Share the scan with another machine as a .corr package"
@@ -256,6 +328,12 @@ export function ScanScreen({ scanId }: { scanId: string }) {
           <span className="text-muted-foreground">{opened && "failed" in opened ? "" : "Opening…"}</span>
         )}
       </header>
+      <ScanTabs
+        current="readings"
+        version={scan?.version ?? null}
+        onAssessment={() => leave(withWalk(`/scans/${scanId}/assessment`, walk))}
+        onReadings={() => undefined}
+      />
       {walk && <BatchStrip scanId={scanId} walk={walk} kind="readings" onGo={(path) => leave(path)} />}
       {sharing && scan && (
         <ShareDialog what={{ scan_ids: [scanId] }} sharing={{ batchName: null, scanName: scan.name, count: 1, selection: true }} onClose={() => setSharing(false)} />
@@ -294,6 +372,18 @@ export function ScanScreen({ scanId }: { scanId: string }) {
               </span>
             )}
             <div className="ml-auto flex items-center gap-2">
+              <Button
+                variant="outline"
+                title="Select the thinnest valid reading"
+                onClick={() => {
+                  const at = thinnest(ready.readings.values, classes.codes);
+                  if (at !== null && grid.current) focusReading(grid.current, Math.floor(at / ready.readings.nCols), at % ready.readings.nCols);
+                  readShown();
+                }}
+              >
+                <Crosshair />
+                Thinnest
+              </Button>
               <ToggleGroup type="single" value={density} onValueChange={(v) => v && setDensity(v as Density)} aria-label="Column width">
                 <ToggleGroupItem value="compact" title="Narrow columns">S</ToggleGroupItem>
                 <ToggleGroupItem value="normal" title="Normal columns">M</ToggleGroupItem>
@@ -307,6 +397,23 @@ export function ScanScreen({ scanId }: { scanId: string }) {
           </div>
           <Legend summary={classes.summary} />
         </>
+      )}
+
+      {ready && classes && (
+        <ScanStrip
+          classes={classes.codes}
+          rows={ready.readings.nRows}
+          cols={ready.readings.nCols}
+          shown={shownRows}
+          windows={lowWindows.windows}
+          windowsNote={lowWindows.note}
+          startLabel={shownLabel(ready.readings.rowLabels[0] ?? "")}
+          endLabel={lastLabel(ready.readings.rowLabels)}
+          onJump={(row) => {
+            grid.current?.ensureIndexVisible(row, "middle");
+            readShown();
+          }}
+        />
       )}
 
       {ready && fromAssessment && shownWindow && (
@@ -398,4 +505,26 @@ function FocusLine(props: {
       {noticeLine}
     </div>
   );
+}
+
+const LOW_WINDOWS = 12;   // the newest assessment's windows boxed on the strip, lowest first
+
+/** The index of the thinnest valid (banded) reading, or null. */
+function thinnest(values: Float32Array | Float64Array | number[], codes: Uint8Array): number | null {
+  let best: number | null = null;
+  for (let i = 0; i < codes.length; i++) {
+    if (codes[i]! < 10) continue;
+    const v = values[i]!;
+    if (best === null || v < values[best]!) best = i;
+  }
+  return best;
+}
+
+/** The last row label that is one (a scan's last rows can carry none). */
+function lastLabel(labels: string[]): string {
+  for (let i = labels.length - 1; i >= 0; i--) {
+    const shown = shownLabel(labels[i] ?? "");
+    if (shown && shown.toLowerCase() !== "nan") return shown;
+  }
+  return "";
 }

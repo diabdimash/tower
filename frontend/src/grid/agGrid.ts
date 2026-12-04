@@ -5,8 +5,10 @@ import {
   CellStyleModule,
   ClientSideRowModelModule,
   ColumnAutoSizeModule,
+  EventApiModule,
   ModuleRegistry,
   RenderApiModule,
+  RowApiModule,
   ScrollApiModule,
   TextEditorModule,
   TooltipModule,
@@ -18,7 +20,9 @@ ModuleRegistry.registerModules([
   ClientSideRowModelModule,
   CellStyleModule,
   ColumnAutoSizeModule,
+  EventApiModule, // listening for scrolls, for the Readings strip
   RenderApiModule,
+  RowApiModule, // the rows on screen, for the Readings strip
   ScrollApiModule,
   TextEditorModule, // editing readings (with the core editing it needs)
   TooltipModule,

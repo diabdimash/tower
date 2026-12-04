@@ -478,7 +478,14 @@ Slices, in order, each verifiable on its own:
         - Save readings sends the changes as a new readings version (ADR 0008), which makes the assessment stale;
         - editing is offered only while the assessment was made from the readings as they are now;
       - the tables as before, below.
-5. **A scan's readings tab.**
+5. **A scan's readings tab** (done). Done as:
+   - the grid screen is the scan's Readings tab, under the header and tabs it shares with Assessment;
+   - above the grid, the whole scan in a strip:
+     - the thinnest band in each block, drawn as the scan list's preview draws it;
+     - a frame round the rows on screen that follows the grid, moved by a click or drag on the strip;
+     - the newest assessment's 12 lowest windows under 20 years boxed, when it was made from these readings;
+   - "Thinnest" selects the thinnest valid reading;
+   - the grid now registers AG Grid's row and event API modules, which the strip reads from.
 6. **A batch's inputs side by side.**
 7. **Flaws grouped by flaw batch, and a flaw's assessment page.**
 8. **Settings** — presets, fatigue presets, histogram sources, the data folder.

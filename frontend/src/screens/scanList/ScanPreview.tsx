@@ -9,6 +9,7 @@ import { fetchReadingClasses, fetchReadingSummary, type Schemas } from "@/api/cl
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LABELS, type InputKey } from "@/screens/assessment/inputFields";
+import { drawThinnest } from "@/screens/scan/thinnestMap";
 
 type Row = Schemas["BatchRow"];
 
@@ -146,42 +147,9 @@ function ThicknessMap({ scanId, fingerprint, rows, cols }: { scanId: string; fin
   useEffect(() => {
     const stop = new AbortController();
     setFailed(false);
-    fetchReadingClasses(scanId, null, stop.signal).then((classes) => draw(canvas.current, classes, rows, cols), () => !stop.signal.aborted && setFailed(true));
+    fetchReadingClasses(scanId, null, stop.signal).then((classes) => drawThinnest(canvas.current, classes, rows, cols), () => !stop.signal.aborted && setFailed(true));
     return () => stop.abort();
   }, [scanId, fingerprint, rows, cols]);
   if (failed) return <p className="text-xs text-muted-foreground">The readings couldn't be read.</p>;
   return <canvas ref={canvas} width={298} height={160} className="block h-[160px] w-full rounded-[2px] border" role="img" aria-label="Thickness map: position along the scan across, round the pipe down" />;
-}
-
-function draw(el: HTMLCanvasElement | null, classes: Uint8Array, rows: number, cols: number) {
-  const ctx = el?.getContext("2d");
-  if (!el || !ctx) return;
-  const style = getComputedStyle(el);
-  const colour = (name: string) => style.getPropertyValue(name).trim() || "#ccc";
-  const bands = Array.from({ length: 7 }, (_, i) => colour(`--band-${i}`));
-  const excluded = colour("--excluded");
-  const W = el.width;
-  const H = el.height;
-  const across = Math.min(W, rows);   // position along the scan, left to right
-  const down = Math.min(H, cols);     // round the pipe, top to bottom
-  const cw = W / across;
-  const ch = H / down;
-  ctx.fillStyle = excluded;
-  ctx.fillRect(0, 0, W, H);
-  for (let x = 0; x < across; x++) {
-    const r0 = Math.floor((x * rows) / across);
-    const r1 = Math.max(r0 + 1, Math.floor(((x + 1) * rows) / across));
-    for (let y = 0; y < down; y++) {
-      const c0 = Math.floor((y * cols) / down);
-      const c1 = Math.max(c0 + 1, Math.floor(((y + 1) * cols) / down));
-      let thinnest = 99;
-      for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
-        const k = classes[r * cols + c]!;
-        if (k >= 10 && k < thinnest) thinnest = k;
-      }
-      if (thinnest === 99) continue;
-      ctx.fillStyle = bands[thinnest - 10]!;
-      ctx.fillRect(Math.floor(x * cw), Math.floor(y * ch), Math.ceil(cw), Math.ceil(ch));
-    }
-  }
 }

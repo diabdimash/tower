@@ -16,6 +16,7 @@ import { BatchStrip } from "../batches/BatchStrip";
 import { ShareDialog } from "../share/ShareDialog";
 
 import { AssessmentBadge } from "../scan/AssessmentBadge";
+import { ScanTabs } from "../scan/ScanTabs";
 import { describeRun, isGoing, runToShow, type RunView } from "./singleRun";
 import { InputsColumn } from "./InputsColumn";
 import { ResultsView } from "./ResultsView";
@@ -138,18 +139,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
           {going ? "Assessing…" : "Assess"}
         </Button>
       </header>
-      <nav aria-label="Scan" className="flex h-10 shrink-0 items-end gap-5 border-b bg-surface px-4 text-[13px]">
-        <span aria-current="page" className="-mb-px border-b-2 border-foreground pb-2 font-medium">
-          Assessment
-        </span>
-        <button type="button" className="-mb-px border-b-2 border-transparent pb-2 font-medium text-muted-foreground hover:text-foreground" onClick={() => void leave(withWalk(`/scans/${scanId}`, walk))}>
-          Readings
-        </button>
-        {scan && <span className="pb-2 text-xs text-muted-foreground">readings v{scan.version}</span>}
-        <span className="pb-2 text-muted-foreground opacity-60" title="Planned">
-          3D view <span className="text-xs">planned</span>
-        </span>
-      </nav>
+      <ScanTabs current="assessment" version={scan?.version ?? null} onAssessment={() => undefined} onReadings={() => void leave(withWalk(`/scans/${scanId}`, walk))} />
       {sharing && scan && (
         <ShareDialog what={{ scan_ids: [scanId] }} sharing={{ batchName: null, scanName: scan.name, count: 1, selection: true }} onClose={() => setSharing(false)} />
       )}
