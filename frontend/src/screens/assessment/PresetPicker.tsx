@@ -37,8 +37,8 @@ export function PresetPicker(props: { sheet: ScanInputs; onChoose: (presetId: st
 }
 
 /** "Fill from preset": riser model, then pipe type, then joint type, as v1 offered them. */
-export function PresetChooser(props: { onChoose: (preset: Preset) => Promise<void> | void; note: string }) {
-  const { onChoose, note } = props;
+export function PresetChooser(props: { onChoose: (preset: Preset) => Promise<void> | void; note: string; compact?: boolean }) {
+  const { onChoose, note, compact } = props;
   const [open, setOpen] = useState(false);
   const [presets, setPresets] = useState<Preset[] | "failed" | null>(null);
   const [model, setModel] = useState("");
@@ -75,9 +75,9 @@ export function PresetChooser(props: { onChoose: (preset: Preset) => Promise<voi
   return (
     <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="outline">
+          <Button variant="outline" size={compact ? "sm" : "default"}>
             <ListRestart />
-            Fill from preset
+            {compact ? "Choose a preset…" : "Fill from preset"}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-80">

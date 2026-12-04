@@ -452,7 +452,17 @@ Slices, in order, each verifiable on its own:
    - batch order or lowest life first, and a name search, within each group; the batch filter stays in the address;
    - clicking a scan previews it: its lowest and which check gives it, why it is stale or failed (inputs by their labels), a thickness map (the thinnest band in each block, from the grid's reading classes), batch, preset, readings and valid share, nominal wall and source file; double-clicking opens its readings;
    - moving to a batch and sharing as before, from a selection bar.
-4. **The scan's assessment page** — inputs and results together, the check tabs, the window detail with where each check governs, and editing a reading.
+4. **The scan's assessment page** — inputs and results together, the check tabs, the window detail with where each check governs, and editing a reading. In three parts:
+   1. **One page, inputs by what they feed** (done). The view switch is gone: the inputs run down the left, the results on the right. The column holds:
+      - the checks to run as a switch, and the CF sensitivity study;
+      - the preset, what differs from it, Reapply, Choose and Save as;
+      - the readings, folded: their valid share, what is not counted and the two limits that decide it, each with how many readings it excludes, the readings by band and the thinnest;
+      - Pipe, Corrosion (with the auto rate), Material, Loads (the von Mises loads as a top and bottom table, My at both ends) and Windows, each input that feeds only some checks marked with their colours;
+      - folded, the inputs only reported (years in service, pipe type, the hydrostatics) and those no check of a global assessment reads (internal design pressure, loss, the design Mx), traced in the engine; M5 had listed the last three as used.
+
+      A test keeps every input placed once.
+   2. **The check tabs** — Overview (every check on one chart) and a tab per check with its lowest windows and its life along the pipe.
+   3. **The window** — its readings with both profiles and where the check governs, its values now and in the year it fails, editing a reading, and the year-by-year tables.
 5. **A scan's readings tab.**
 6. **A batch's inputs side by side.**
 7. **Flaws grouped by flaw batch, and a flaw's assessment page.**

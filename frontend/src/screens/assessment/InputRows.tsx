@@ -16,24 +16,27 @@ export function InputRow(props: {
   choiceLabels?: Record<string, string>;
   fromPreset: boolean; // differs from the preset the inputs were filled from
   notUsed?: string | null; // why the engine doesn't read it now (it keeps its value)
+  uses?: string[]; // the checks it feeds, when not all four: marked with their series colours
+  narrow?: boolean; // in the assessment's inputs column: a narrower box
   onSet: (input: string | boolean) => void;
   onCommit: () => void;
   extra?: ReactNode;
 }) {
-  const { field, draft, choices, choiceLabels, fromPreset, notUsed, onSet, onCommit, extra } = props;
+  const { field, draft, choices, choiceLabels, fromPreset, notUsed, uses, narrow, onSet, onCommit, extra } = props;
   const state = draft.stateOf(field.key);
   const id = `input-${field.key}`;
   const refused = state.state === "refused";
   const shown = draft.text(field.key);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-3 py-1">
+    <div className={cn("grid items-center gap-x-3", narrow ? (extra ? "grid-cols-[minmax(0,1fr)_10rem] py-0.5" : "grid-cols-[minmax(0,1fr)_8rem] py-0.5") : "grid-cols-[minmax(0,1fr)_9.5rem] py-1")}>
       <label
         htmlFor={id}
         className={cn("flex min-w-0 items-center gap-1 text-sm", notUsed && "text-muted-foreground")}
         title={[field.help, notUsed ? `Not used: ${notUsed}` : null].filter(Boolean).join("\n") || undefined}
       >
         <span className={cn("truncate", notUsed && "line-through decoration-muted-foreground/50")}>{field.label}</span>
+        {uses && uses.length > 0 && <UsedBy checks={uses} />}
         {fromPreset && (
           <span title="Changed from the preset" className="text-link">
             <Dot className="-mx-1.5 size-5" />
@@ -90,10 +93,25 @@ export function InputRow(props: {
   );
 }
 
-export function DerivedRow({ derived, values }: { derived: Derived; values: DerivedInputs }) {
+const SERIES: Record<string, string> = { collapse: "var(--series-1)", burst: "var(--series-2)", cf_bottom: "var(--series-3)", cf_top: "var(--series-4)" };
+const CHECK_NAMES: Record<string, string> = { collapse: "collapse", burst: "burst", cf_bottom: "CF bottom", cf_top: "CF top" };
+
+/** Dots in the checks' series colours: the checks this input feeds. */
+export function UsedBy({ checks }: { checks: string[] }) {
+  const names = checks.map((c) => CHECK_NAMES[c] ?? c).join(", ");
+  return (
+    <span className="ml-1 inline-flex shrink-0 gap-0.5" role="img" aria-label={`used by ${names}`} title={`Used by ${names}`}>
+      {checks.map((c) => (
+        <i key={c} className="block size-1.5 rounded-full" style={{ background: SERIES[c] }} />
+      ))}
+    </span>
+  );
+}
+
+export function DerivedRow({ derived, values, narrow }: { derived: Derived; values: DerivedInputs; narrow?: boolean }) {
   const value = values[derived.key];
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-3 py-1 text-muted-foreground" title={derived.help}>
+    <div className={cn("grid items-center gap-x-3 text-muted-foreground", narrow ? "grid-cols-[minmax(0,1fr)_8rem] py-0.5" : "grid-cols-[minmax(0,1fr)_9.5rem] py-1")} title={derived.help}>
       <span className="truncate text-sm">{derived.label}</span>
       <span className="pr-2 text-right tabular-nums">
         {value.toFixed(derived.digits)} <span className="text-xs">{derived.unit}</span>

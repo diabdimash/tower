@@ -3,7 +3,7 @@
 // values the engine derives from them beside them; Assess, which assesses
 // the readings and inputs as shown (saved first) and follows the run here;
 // and the results of the scan's assessments, the newest shown once a run ends.
-import { ArrowLeft, ChartLine, CircleAlert, Grid3x3, Loader2, Play, Share2, SlidersHorizontal } from "lucide-react";
+import { Loader2, Play, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -14,14 +14,10 @@ import { guardLeaving, leaveTo as leaveGuarded } from "@/lib/leaving";
 
 import { BatchStrip } from "../batches/BatchStrip";
 import { ShareDialog } from "../share/ShareDialog";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { AssessmentBadge } from "../scan/AssessmentBadge";
 import { describeRun, isGoing, runToShow, type RunView } from "./singleRun";
-import { AutoRate } from "./AutoRate";
-import { CHECKS, GROUPS, type InputKey } from "./inputFields";
-import { CheckRow, DerivedRow, InputRow } from "./InputRows";
-import { PresetPicker } from "./PresetPicker";
+import { InputsColumn } from "./InputsColumn";
 import { ResultsView } from "./ResultsView";
 import { RunStrip } from "./RunStrip";
 import { useSingleRun } from "./useSingleRun";
@@ -43,13 +39,11 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   const search = new URLSearchParams(searchText);
   // Opened from a batch: the batch and its table go with every address here
   const walk = useMemo(() => walkOf(searchText), [search.get("batch"), search.get("in")]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const view: View = search.get("view") === "results" ? "results" : "inputs";
   const chosen = search.get("assessment");
   const openWindow = parseWindow(search.get("window"));
   const show = useCallback(
     (next: View, assessmentId: string | null = null, window: OpenWindow | null = null) => {
       const q = new URLSearchParams();
-      if (next === "results") q.set("view", "results");
       if (next === "results" && assessmentId) q.set("assessment", assessmentId);
       if (next === "results" && window) q.set("window", formatWindow(window));
       const qs = q.toString();
@@ -122,41 +116,44 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
 
   if (inputs.failed) return <p className="p-6 text-destructive">Couldn't open the inputs: {inputs.failed}</p>;
 
-  const changedFromPreset = new Set(sheet?.changed_from_preset ?? []);
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title={walk ? "Back to the batch" : "Back to scans"} onClick={() => void leave(walk ? backToBatch(walk) : "/scans")}>
-          <ArrowLeft />
-        </Button>
-        <h1 className="min-w-24 truncate font-semibold" title={scan?.name}>
-          {scan?.name ?? "Opening…"}
-        </h1>
-        {scan && <span className="shrink-0 text-muted-foreground tabular-nums max-lg:hidden">Readings v{scan.version}</span>}
-        {scan && <AssessmentBadge states={states} version={scan.version} onOpen={() => show("results")} />}
-        <div className="ml-auto flex items-center gap-2">
-          {status && <SaveStatus status={status} onRetry={inputs.retry} />}
-          <Button
-            disabled={going || cannotAssess !== null}
-            title={going ? "Being assessed" : (cannotAssess ?? "Assess the readings and inputs as shown")}
-            onClick={() => void assess()}
-          >
-            {going ? <Loader2 className="animate-spin" /> : <Play />}
-            {going ? "Assessing…" : "Assess"}
-          </Button>
-          <Button variant="outline" title="The scan's readings" onClick={() => void leave(withWalk(`/scans/${scanId}`, walk))}>
-            <Grid3x3 />
-            Readings
-          </Button>
-          <Button variant="outline" size="icon" title="Share the scan with another machine as a .corr package" disabled={!scan} onClick={() => setSharing(true)}>
-            <Share2 />
-          </Button>
+    <div className="flex min-h-full flex-col">
+      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+          <button type="button" className="shrink-0 hover:text-foreground" onClick={() => void leave(walk ? backToBatch(walk) : "/scans")} title={walk ? "Back to the batch" : "Back to scans"}>
+            {walk ? "Batch" : "Scans"}
+          </button>
+          <span>/</span>
+          <b className="truncate font-semibold text-foreground" title={scan?.name}>
+            {scan?.name ?? "Opening…"}
+          </b>
+          {scan && <AssessmentBadge states={states} version={scan.version} onOpen={() => undefined} />}
         </div>
+        {status && <SaveStatus status={status} onRetry={inputs.retry} />}
+        <Button variant="ghost" size="icon" title="Share the scan with another machine as a .corr package" disabled={!scan} onClick={() => setSharing(true)}>
+          <Share2 />
+        </Button>
+        <Button size="sm" disabled={going || cannotAssess !== null} title={going ? "Being assessed" : (cannotAssess ?? "Assess the readings and inputs as shown")} onClick={() => void assess()}>
+          {going ? <Loader2 className="animate-spin" /> : <Play />}
+          {going ? "Assessing…" : "Assess"}
+        </Button>
       </header>
+      <nav aria-label="Scan" className="flex h-10 shrink-0 items-end gap-5 border-b bg-surface px-4 text-[13px]">
+        <span aria-current="page" className="-mb-px border-b-2 border-foreground pb-2 font-medium">
+          Assessment
+        </span>
+        <button type="button" className="-mb-px border-b-2 border-transparent pb-2 font-medium text-muted-foreground hover:text-foreground" onClick={() => void leave(withWalk(`/scans/${scanId}`, walk))}>
+          Readings
+        </button>
+        {scan && <span className="pb-2 text-xs text-muted-foreground">readings v{scan.version}</span>}
+        <span className="pb-2 text-muted-foreground opacity-60" title="Planned">
+          3D view <span className="text-xs">planned</span>
+        </span>
+      </nav>
       {sharing && scan && (
         <ShareDialog what={{ scan_ids: [scanId] }} sharing={{ batchName: null, scanName: scan.name, count: 1, selection: true }} onClose={() => setSharing(false)} />
       )}
-      {walk && <BatchStrip scanId={scanId} walk={walk} kind={view === "results" ? "results" : "inputs"} onGo={(path) => void leave(path)} />}
+      {walk && <BatchStrip scanId={scanId} walk={walk} kind="results" onGo={(path) => void leave(path)} />}
 
       <RunState
         runs={runs}
@@ -166,92 +163,36 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
         onShowCurrent={() => void showCurrent()}
       />
 
-      <div className="flex h-11 shrink-0 items-center gap-3 border-b bg-surface px-3">
-        <ToggleGroup type="single" value={view} onValueChange={(v) => v && show(v as View, v === "results" ? chosen : null)} aria-label="Shown">
-          <ToggleGroupItem value="inputs" title="The inputs the scan is assessed with">
-            <SlidersHorizontal />
-            Inputs
-          </ToggleGroupItem>
-          <ToggleGroupItem value="results" title="The answers of the scan's assessments">
-            <ChartLine />
-            Results
-          </ToggleGroupItem>
-        </ToggleGroup>
-        {view === "inputs" && sheet && <PresetPicker sheet={sheet} onChoose={inputs.fillFromPreset} />}
+      <div className="flex min-h-0 flex-1">
+        <aside className="w-[332px] shrink-0 border-r bg-surface">
+          {sheet && draft ? (
+            <InputsColumn
+              scanId={scanId}
+              scanFingerprint={scan?.fingerprint ?? null}
+              sheet={sheet}
+              draft={draft}
+              set={set}
+              commit={commit}
+              flush={flush}
+              fillFromPreset={inputs.fillFromPreset}
+              keepDefaults={inputs.keepDefaults}
+              go={(to) => void leave(to)}
+            />
+          ) : (
+            <p className="p-4 text-muted-foreground">Opening the inputs…</p>
+          )}
+        </aside>
+        <main className="min-w-0 flex-1">
+          <ResultsView
+            states={states}
+            chosen={chosen}
+            onChoose={(id) => show("results", id)}
+            openWindow={openWindow}
+            onOpenWindow={(w) => show("results", chosen, w)}
+            onShowInGrid={(assessmentId, w) => void leave(withWalk(`/scans/${scanId}?assessment=${assessmentId}&window=${formatWindow(w)}`, walk))}
+          />
+        </main>
       </div>
-
-      {view === "results" && (
-        <ResultsView
-          states={states}
-          chosen={chosen}
-          onChoose={(id) => show("results", id)}
-          openWindow={openWindow}
-          onOpenWindow={(w) => show("results", chosen, w)}
-          onShowInGrid={(assessmentId, w) => void leave(withWalk(`/scans/${scanId}?assessment=${assessmentId}&window=${formatWindow(w)}`, walk))}
-        />
-      )}
-
-      {view === "inputs" && sheet && draft && (
-        <>
-          <div className="min-h-0 flex-1 overflow-auto">
-            {!sheet.is_set && (
-              <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-link/30 bg-link-soft px-3 py-2 text-sm text-foreground">
-                <CircleAlert className="size-4 shrink-0" />
-                <span>
-                  This scan has no inputs yet: these are the defaults. Change any, or fill them from a preset, and they're
-                  saved as the scan's.
-                </span>
-                <Button size="sm" variant="outline" className="ml-auto" onClick={() => void inputs.keepDefaults()}>
-                  Keep the defaults
-                </Button>
-              </div>
-            )}
-            <div className="grid gap-4 p-4 [grid-template-columns:repeat(auto-fill,minmax(22rem,1fr))]">
-              {GROUPS.map((group) => (
-                <section key={group.title} className="rounded-lg border bg-surface px-3 py-2">
-                  <h2 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.title}</h2>
-                  {group.fields.map((field) => (
-                    <InputRow
-                      key={field.key}
-                      field={field}
-                      draft={draft}
-                      choices={field.key === "pipe_type" ? sheet.pipe_types : undefined}
-                      fromPreset={changedFromPreset.has(field.key)}
-                      onSet={(input) => set(field.key, input)}
-                      onCommit={commit}
-                      extra={
-                        field.key === "corrosion_rate_lml_mm_per_yr" ? (
-                          <AutoRate
-                            scanId={scanId}
-                            beforeAsking={flush}
-                            onUse={(rate) => {
-                              set(field.key, String(rate));
-                              commit();
-                            }}
-                          />
-                        ) : undefined
-                      }
-                    />
-                  ))}
-                  {group.derived && (
-                    <div className="mt-1 border-t pt-1">
-                      {group.derived.map((d) => (
-                        <DerivedRow key={d.key} derived={d} values={sheet.derived} />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              ))}
-              <section className="rounded-lg border bg-surface px-3 py-2">
-                <h2 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Checks to run</h2>
-                {CHECKS.map((field) => (
-                  <CheckRow key={field.key} field={field} draft={draft} onSet={(on) => set(field.key as InputKey, on)} />
-                ))}
-              </section>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   );
 }
