@@ -23,6 +23,7 @@ from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.flaw import Flaw, HistogramSource, SourceCheck, StressHistogram
 from backend.domain.flaw_batch import FlawBatch
 from backend.domain.flaw_fields import EMBEDDED, field_rules
+from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
 from backend.domain.flaw_view import (FatiguePresetDeletion, FatiguePresetDraft, FatiguePresetUse, FatigueResults,
                                       FlawAnswer, FlawBatchDeletion, FlawBatchDraft, FlawInputsChange, FlawRow,
                                       FlawSheet, FlawState, FlawV1Answer, FlawV1Result, GrowthHistory, HistogramBins,
@@ -148,14 +149,19 @@ class FlawService:
             state, why = state_of(i, flaw.histogram, a)
             batch_id, preset_id = memberships.get(flaw_id), preset_ids.get(flaw_id)
             shown = v1.get(flaw_id)
+            answer = answer_of(a) if a else None
             rows.append(FlawRow(
                 id=flaw.id, name=flaw.name, created_at=flaw.created_at,
                 batch=NamedRef(id=batch_id, name=batch_names[batch_id]) if batch_id else None,
                 preset=NamedRef(id=preset_id, name=preset_names[preset_id]) if preset_id in preset_names else None,
                 weld_type=i.weld_type if i else None, crack_location=i.crack_location if i else None,
-                histogram=flaw.histogram, state=state, why=why, answer=answer_of(a) if a else None,
+                histogram=flaw.histogram, state=state, why=why, answer=answer,
                 v1=FlawV1Result(remaining_life_years=shown.get('remaining_life_years'),
-                                failure_mode=shown.get('failure_mode')) if shown is not None else None))
+                                failure_mode=shown.get('failure_mode')) if shown is not None else None,
+                level=REMAINING_LIFE_LIMITS.level(answer.remaining_life_years) if answer else None,
+                initial_a_mm=i.initial_a_mm if i else None, initial_2c_mm=i.initial_2c_mm if i else None,
+                embedment_p_mm=i.embedment_p_mm if i and i.crack_location in EMBEDDED else None,
+                wall_thickness_mm=i.wall_thickness_mm if i else None))
         return rows
 
     # ------------------------------------------------------------ one flaw

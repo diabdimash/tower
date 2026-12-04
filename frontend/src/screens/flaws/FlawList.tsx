@@ -1,92 +1,109 @@
-// Every flaw in this data folder with its flaw batch, preset, weld, histogram,
-// state and newest answer (and v1's, for flaws imported from v1); filtered by
-// flaw batch, state and typed words, and sorted by a column, all kept in the
-// address. New flaw makes one by hand; a row opens the flaw. Selected flaws
-// can be shared as a .flaw, and Open package… opens one from another machine.
-import { ArrowDown, ArrowUp, FolderOpen, Plus, RefreshCw, Search, Share2, Spline, X } from "lucide-react";
-import { useRef, useState, type MouseEvent } from "react";
+// Every flaw in this data folder, grouped by flaw batch (M9 slice 7): flaw batches holding flaws newest
+// first, each in its own order, then the flaws in none. Each group says how its flaws stand and offers
+// Assess; each flaw shows its weld, crack, histogram, remaining life, how it ends, v1's answer and its
+// state, from the backend (/api/flaws/overview). Clicking a flaw previews it beside the list; a double
+// click or Open opens it. The flaw batch, state, preset (from the presets screen), lowest-first and
+// typed words are kept in the address. Selected flaws can be shared as a .flaw.
+import { ChevronDown, ChevronRight, FolderOpen, Layers, ListPlus, Plus, Search, Share2, Spline, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
-import { fetchFlawBatches, fetchFlaws, type FlawBatch, type FlawRow } from "@/api/client";
+import { api, data, type FlawRow } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { openPackage } from "@/lib/openPackage";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
-import { useWide } from "@/lib/useWide";
 
 import { filterParam, parseFilter } from "../batches/batchNames";
-import {
-  failureLabel, histogramText, keepsFlaw, listSearch, nextSort, parseList, STATE_LABEL, stateCounts, stateWhy, STATES, visibleFlaws, weldText,
-  type ListState,
-} from "./listState";
-import { NewFlaw } from "./NewFlaw";
+import { ImportJointList } from "../flawBatches/ImportJointList";
 import { ShareDialog } from "../share/ShareDialog";
 import type { Sharing } from "../share/shareName";
+import { crackText, groupText, lowestFirst, shownGroups, type FlawGroup, type FlawsOverview, type FlawSummary } from "./flawGroups";
+import { FlawPreview } from "./FlawPreview";
+import { failureLabel, keepsFlaw, listSearch, LOCATION_LABEL, parseList, STATE_LABEL, stateCounts, stateWhy, STATES, type ListState } from "./listState";
+import { NewFlaw } from "./NewFlaw";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const countFormat = new Intl.NumberFormat();
-const lifeFormat = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const count = new Intl.NumberFormat("en-GB");
+const years = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const depth = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+const FIRST = 8;   // flaws shown per group until "n more" is opened
+const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
 
 export function FlawList() {
-  const flaws = useApi(fetchFlaws);
-  const batches = useApi(fetchFlawBatches);
+  const overview = useApi(() => data(api.GET("/api/flaws/overview")));
   const [location, navigate] = useLocation();
   const list = parseList(useSearch());
-  const [making, setMaking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const reload = () => {
-    flaws.reload();
-    batches.reload();
-  };
 
-  const all = flaws.state === "ready" ? flaws.value : [];
-  const shown = visibleFlaws(all, list);
-  const chosen = shown.filter((r) => selected.has(r.id));
-  const counts = stateCounts(all.filter((r) => keepsFlaw(r, { ...list, show: null })));   // what each state would show
-  const anyV1 = all.some((r) => r.v1);
+  const all = overview.state === "ready" ? overview.value : null;
+  const groups = useMemo(() => (all ? shownGroups(all, list) : []), [all, list.batch, list.preset, list.show, list.q, list.sort]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => new Map((all?.groups ?? []).flatMap((g) => g.rows.map((r) => [r.id, r] as const))), [all]);
+  const total = rows.size;
+  const inBatches = all ? all.groups.filter((g) => g.batch).reduce((n, g) => n + g.rows.length, 0) : 0;
+  const batchCount = all ? all.groups.filter((g) => g.batch).length : 0;
+  const chosen = [...selected].map((id) => rows.get(id)).filter((r): r is FlawRow => !!r);
+  const preview = previewId ? (rows.get(previewId) ?? null) : null;
+  const counts = stateCounts([...rows.values()].filter((r) => keepsFlaw(r, { ...list, show: null })));
+  const anyV1 = [...rows.values()].some((r) => r.v1);
+  const narrow = preview !== null;   // the preview shows the weld and histogram, so the table leaves them out
   const set = (next: ListState) => navigate(`${location}${listSearch(next)}`, { replace: true });
 
   return (
-    <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-4 px-6 py-5">
-      <header className="flex items-center gap-3">
-        <h1 className="text-base font-semibold tracking-tight">Flaws</h1>
-        {flaws.state === "ready" && (
-          <span className="text-muted-foreground tabular-nums">
-            {shown.length === all.length ? countFormat.format(all.length) : `${countFormat.format(shown.length)} of ${countFormat.format(all.length)}`}
-          </span>
-        )}
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" title="Reload" onClick={reload}>
-            <RefreshCw />
+    <div className="flex min-h-full">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+          <span className="text-muted-foreground">Fatigue</span>
+          <span className="text-muted-foreground">/</span>
+          <b className="font-semibold">Flaws</b>
+          {all && (
+            <span className="text-muted-foreground tabular-nums">
+              {count.format(total)}
+              {batchCount > 0 && `, ${count.format(inBatches)} in ${count.format(batchCount)} flaw ${batchCount === 1 ? "batch" : "batches"}`}
+            </span>
+          )}
+          <span className="flex-1" />
+          <OpenPackage size="sm" />
+          <Button variant="outline" size="sm" title="Import a joint list as a new flaw batch" onClick={() => setImporting(true)}>
+            <ListPlus />
+            Import joint list…
           </Button>
-          <OpenPackage />
-          <Button onClick={() => setMaking(true)}>
+          <Button size="sm" onClick={() => setMaking(true)}>
             <Plus />
             New flaw
           </Button>
-        </div>
-      </header>
+        </header>
 
-      {all.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative min-w-48 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Find flaws by name, flaw batch, preset or histogram source"
-              placeholder="Find by name, flaw batch, preset or source"
-              className="pl-8"
-              value={list.q}
-              onChange={(e) => set({ ...list, q: e.target.value })}
-            />
-          </label>
-          <BatchPicker list={list} batches={batches.state === "ready" ? batches.value : []} onChange={set} />
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b bg-surface px-4">
+          <select
+            aria-label="Show flaws in"
+            value={filterParam(list.batch) ?? ""}
+            onChange={(e) => set({ ...list, batch: parseFilter(e.target.value || null) })}
+            className="h-7 max-w-60 min-w-0 rounded-[4px] border bg-surface px-2 text-[13px]"
+          >
+            <option value="">Grouped by flaw batch · every flaw</option>
+            <option value="none">Flaws on their own</option>
+            {list.batch.kind === "batch" && !all?.groups.some((g) => list.batch.kind === "batch" && g.batch?.id === list.batch.batchId) && (
+              <option value={filterParam(list.batch) ?? ""}>A flaw batch</option>
+            )}
+            {(all?.groups ?? []).flatMap((g) =>
+              g.batch
+                ? [
+                    <option key={g.batch.id} value={g.batch.id}>
+                      {g.batch.name} ({g.rows.length})
+                    </option>,
+                  ]
+                : [],
+            )}
+          </select>
           <select
             aria-label="Show flaws in a state"
             value={list.show ?? ""}
             onChange={(e) => set({ ...list, show: (e.target.value || null) as ListState["show"] })}
-            className="h-8 rounded-md border bg-surface px-2 text-sm"
+            className="h-7 rounded-[4px] border bg-surface px-2 text-[13px]"
           >
             <option value="">Any state</option>
             {STATES.map((s) => (
@@ -96,63 +113,295 @@ export function FlawList() {
             ))}
           </select>
           {list.preset && (
-            <span className="flex h-8 items-center gap-1 rounded-md border bg-accent pr-1 pl-2 text-sm text-accent-foreground">
-              Filled from {all.find((r) => r.preset?.id === list.preset)?.preset?.name ?? "a fatigue preset"}
+            <span className="flex h-7 items-center gap-1 rounded-[4px] border bg-link-soft pr-0.5 pl-2 text-xs">
+              Filled from {[...rows.values()].find((r) => r.preset?.id === list.preset)?.preset?.name ?? "a fatigue preset"}
               <Button variant="ghost" size="icon" className="size-6" title="Show flaws whatever their preset" onClick={() => set({ ...list, preset: null })}>
                 <X />
               </Button>
             </span>
           )}
-        </div>
-      )}
-
-      {shown.length > 0 && (
-        // Always this height, so choosing a row never moves the rows under the pointer
-        <div
-          className={cn(
-            "sticky top-0 z-10 flex h-9 items-center gap-1 rounded-lg border px-2",
-            chosen.length ? "bg-accent text-accent-foreground" : "border-dashed text-muted-foreground",
+          {all && all.empty_batches > 0 && list.batch.kind === "all" && (
+            <span className="text-xs whitespace-nowrap text-muted-foreground">{count.format(all.empty_batches)} empty hidden</span>
           )}
-        >
-          {chosen.length === 0 ? (
-            <span className="px-1 text-xs">Select flaws to share them with another machine (Shift-click selects a range)</span>
-          ) : (
-            <>
-              <span className="px-1 font-medium">{chosen.length} selected</span>
+          <span className="flex-1" />
+          <div role="group" aria-label="Order within each flaw batch" className="flex h-7 overflow-hidden rounded-[4px] border text-xs">
+            {([null, "life"] as const).map((s) => (
+              <button
+                key={s ?? "batch"}
+                type="button"
+                aria-pressed={lowestFirst(list) === (s === "life")}
+                onClick={() => set({ ...list, sort: s, dir: "asc" })}
+                className={cn("px-2.5 whitespace-nowrap", lowestFirst(list) === (s === "life") ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {s ? "Lowest first" : "Batch order"}
+              </button>
+            ))}
+          </div>
+          <label className="flex h-7 w-48 shrink items-center gap-2 rounded-[4px] border bg-surface px-2 text-muted-foreground focus-within:border-ring [&_svg]:size-3.5">
+            <Search />
+            <input
+              aria-label="Find flaws by name, flaw batch, preset or histogram source"
+              value={list.q}
+              onChange={(e) => set({ ...list, q: e.target.value })}
+              placeholder="Find a flaw"
+              className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-col gap-3 p-4 pb-24">
+          {overview.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
+          {overview.state === "failed" && <p className="text-destructive">Couldn't load the flaws: {overview.error.message}</p>}
+          {all && total === 0 && <Empty onNew={() => setMaking(true)} />}
+          {all && total > 0 && groups.length === 0 && <p className="text-muted-foreground">No flaws match.</p>}
+          {groups.length > 0 && (
+            <div className="overflow-hidden rounded-md border bg-surface">
+              <table className="w-full table-fixed text-[13px]">
+                <colgroup>
+                  <col className="w-9" />
+                  <col />
+                  {!narrow && <col className="w-[132px]" />}
+                  <col className="w-[156px]" />
+                  {!narrow && <col className="w-[104px]" />}
+                  <col className="w-[68px]" />
+                  <col className="w-[136px]" />
+                  {anyV1 && <col className="w-[56px]" />}
+                  <col className="w-[104px]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b">
+                    <th />
+                    <th className="t-label px-2 py-2 text-left">Flaw</th>
+                    {!narrow && <th className="t-label px-2 py-2 text-left">Weld · where</th>}
+                    <th className="t-label px-2 py-2 text-right" title="Depth a, length 2c and, for an embedded crack, its embedment p, in mm">
+                      a · 2c · p, mm
+                    </th>
+                    {!narrow && (
+                      <th className="t-label px-2 py-2 text-left" title="Water depth and zone of the stress histogram">
+                        Histogram
+                      </th>
+                    )}
+                    <th className="t-label px-2 py-2 text-right whitespace-nowrap">Life, y</th>
+                    <th className="t-label px-2 py-2 text-left">Ends by</th>
+                    {anyV1 && (
+                      <th className="t-label px-2 py-2 text-right" title="What v1 showed, for flaws imported from it">
+                        v1
+                      </th>
+                    )}
+                    <th className="t-label px-2 py-2 text-left">State</th>
+                  </tr>
+                </thead>
+                {groups.map((g) => (
+                  <GroupRows
+                    key={g.batch?.id ?? "none"}
+                    group={g}
+                    span={(anyV1 ? 8 : 7) - (narrow ? 2 : 0)}
+                    anyV1={anyV1}
+                    narrow={narrow}
+                    showAll={list.q.trim() !== ""}
+                    selected={selected}
+                    onSelect={setSelected}
+                    previewId={previewId}
+                    onPreview={setPreviewId}
+                    go={navigate}
+                  />
+                ))}
+              </table>
+            </div>
+          )}
+        </div>
+
+        {chosen.length > 0 && (
+          <div className="pointer-events-none sticky bottom-4 flex justify-center">
+            <div className="pointer-events-auto flex items-center gap-1 rounded-md border bg-surface px-2 py-1.5 shadow-lg">
+              <span className="px-2 font-medium">{chosen.length} selected</span>
               <Button variant="ghost" size="sm" title="Share the selected flaws with another machine as a .flaw package" onClick={() => setSharing(true)}>
                 <Share2 />
                 Share…
               </Button>
-              <Button variant="ghost" size="icon" className="ml-auto size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
+              <Button variant="ghost" size="icon" className="size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
                 <X />
               </Button>
-            </>
-          )}
-        </div>
-      )}
+            </div>
+          </div>
+        )}
+      </div>
 
-      {flaws.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
-      {flaws.state === "failed" && <p className="text-destructive">Couldn't load the flaws: {flaws.error.message}</p>}
-      {flaws.state === "ready" &&
-        (all.length === 0 ? (
-          <Empty onNew={() => setMaking(true)} />
-        ) : shown.length === 0 ? (
-          <p className="text-muted-foreground">No flaws match.</p>
-        ) : (
-          <Table rows={shown} list={list} anyV1={anyV1} onSort={(key) => set(nextSort(list, key))} selected={selected} onSelect={setSelected} />
-        ))}
+      {preview && <FlawPreview row={preview} onClose={() => setPreviewId(null)} go={navigate} />}
 
       {making && (
         <NewFlaw
-          batches={batches.state === "ready" ? batches.value : []}
+          batches={(all?.groups ?? []).flatMap((g) => (g.batch ? [g.batch] : []))}
           batchId={list.batch.kind === "batch" ? list.batch.batchId : null}
-          count={all.length}
+          count={total}
           onClose={() => setMaking(false)}
           onMade={(id) => navigate(`/flaws/${id}`)}
         />
       )}
+      {importing && <ImportJointList onClose={() => setImporting(false)} onImported={(b) => navigate(`/flaw-batches/${b.id}`)} />}
       {sharing && chosen.length > 0 && <ShareDialog what={{ flaw_ids: chosen.map((r) => r.id) }} sharing={sharingOf(chosen)} onClose={() => setSharing(false)} />}
     </div>
+  );
+}
+
+function GroupRows(props: {
+  group: FlawGroup;
+  span: number;
+  anyV1: boolean;
+  narrow: boolean;
+  showAll: boolean;
+  selected: Set<string>;
+  onSelect: (s: Set<string>) => void;
+  previewId: string | null;
+  onPreview: (id: string) => void;
+  go: (to: string) => void;
+}) {
+  const { group, span, anyV1, narrow, showAll, selected, onSelect, previewId, onPreview, go } = props;
+  const [open, setOpen] = useState(true);
+  const [all, setAll] = useState(false);
+  const lastClicked = useRef<number | null>(null);
+  const s = group.summary;
+  const rows = all || showAll ? group.rows : group.rows.slice(0, FIRST);
+  const more = group.rows.length - rows.length;
+  const allSelected = group.rows.every((r) => selected.has(r.id));
+  const name = group.batch?.name ?? "Flaws on their own";
+
+  function toggle(i: number, shift: boolean) {
+    const next = new Set(selected);
+    const id = rows[i]!.id;
+    if (shift && lastClicked.current !== null) {
+      const [a, b] = [Math.min(lastClicked.current, i), Math.max(lastClicked.current, i)];
+      const on = !selected.has(id);
+      for (const r of rows.slice(a, b + 1)) (on ? next.add(r.id) : next.delete(r.id));
+    } else if (next.has(id)) next.delete(id);
+    else next.add(id);
+    lastClicked.current = i;
+    onSelect(next);
+  }
+
+  return (
+    <tbody>
+      <tr className="border-b bg-muted">
+        <td className="px-2 text-center">
+          <input
+            type="checkbox"
+            aria-label={`Select every flaw in ${name}`}
+            checked={allSelected}
+            onChange={() => {
+              const next = new Set(selected);
+              for (const r of group.rows) (allSelected ? next.delete(r.id) : next.add(r.id));
+              onSelect(next);
+            }}
+          />
+        </td>
+        <td colSpan={span} className="py-1.5 pr-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-muted-foreground hover:text-foreground [&_svg]:size-4" title={open ? "Fold" : "Unfold"}>
+              {open ? <ChevronDown /> : <ChevronRight />}
+            </button>
+            <Layers className="size-3.5 shrink-0 text-muted-foreground" />
+            {group.batch ? (
+              <button type="button" onClick={() => go(`/flaw-batches/${group.batch!.id}`)} className="truncate font-semibold hover:underline" title={`Open ${name}`}>
+                {name}
+              </button>
+            ) : (
+              <span className="truncate font-semibold">{name}</span>
+            )}
+            <span className="shrink-0 font-mono text-xs text-muted-foreground">
+              {count.format(group.rows.length)} {group.rows.length === 1 ? "flaw" : "flaws"}
+            </span>
+            <SplitBar summary={s} />
+            <span className="min-w-0 truncate text-xs text-muted-foreground">{groupText(s)}</span>
+            <span className="flex-1" />
+            {group.batch && s.needs_assessing > 0 && (
+              <Button variant="outline" size="sm" onClick={() => go(`/flaw-batches/${group.batch!.id}?assess=1`)} title={`Assess the ${s.needs_assessing} flaws that need it`}>
+                Assess {count.format(s.needs_assessing)}
+              </Button>
+            )}
+          </div>
+        </td>
+      </tr>
+      {open &&
+        rows.map((r, i) => (
+          <tr
+            key={r.id}
+            aria-selected={previewId === r.id}
+            onClick={() => onPreview(r.id)}
+            onDoubleClick={() => go(`/flaws/${r.id}`)}
+            title={stateWhy(r) || undefined}
+            className={cn("cursor-pointer border-b hover:bg-muted", selected.has(r.id) && "bg-link-soft/60", previewId === r.id && "bg-link-soft")}
+          >
+            <td className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
+              <input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => undefined} onClick={(e) => toggle(i, e.shiftKey)} />
+            </td>
+            <td className="truncate px-2 py-1.5 font-medium" title={r.name}>
+              {r.name}
+            </td>
+            {!narrow && <td className="truncate px-2 py-1.5 text-ink-2">{weldWhere(r)}</td>}
+            <td className="px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{crackText(r)}</td>
+            {!narrow && (
+              <td className="truncate px-2 py-1.5 text-ink-2" title={r.histogram ? `${r.histogram.source_name || r.histogram.source}` : "No stress histogram chosen"}>
+                {r.histogram ? `${depth.format(r.histogram.water_depth_ft)} ft · ${r.histogram.zone}` : <span className="text-muted-foreground">none chosen</span>}
+              </td>
+            )}
+            <td className={cn("px-2 py-1.5 text-right font-mono font-semibold tabular-nums", LEVEL_TEXT[r.level ?? ""] ?? "text-muted-foreground")}>
+              {r.answer?.remaining_life_years == null ? "–" : years.format(r.answer.remaining_life_years)}
+            </td>
+            <td className="truncate px-2 py-1.5 text-ink-2">{r.answer ? failureLabel(r.answer.failure_mode) : "–"}</td>
+            {anyV1 && (
+              <td className="px-2 py-1.5 text-right font-mono text-muted-foreground tabular-nums" title={r.v1 ? `v1: ${failureLabel(r.v1.failure_mode)}` : undefined}>
+                {r.v1?.remaining_life_years == null ? "–" : years.format(r.v1.remaining_life_years)}
+              </td>
+            )}
+            <td className="px-2 py-1.5">
+              <FlawStateChip state={r.state} />
+            </td>
+          </tr>
+        ))}
+      {open && more > 0 && (
+        <tr className="border-b">
+          <td />
+          <td colSpan={span} className="px-2 py-1.5">
+            <button type="button" onClick={() => setAll(true)} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+              {count.format(more)} more flaws in this flaw batch
+            </button>
+          </td>
+        </tr>
+      )}
+    </tbody>
+  );
+}
+
+/** "B · external": the weld type's letter and where the crack is. */
+function weldWhere(r: FlawRow): string {
+  if (!r.weld_type) return "–";
+  return [r.weld_type, r.crack_location && (LOCATION_LABEL[r.crack_location] ?? r.crack_location).toLowerCase()].filter(Boolean).join(" · ");
+}
+
+const CHIP: Record<FlawRow["state"], string> = {
+  up_to_date: "bg-ok-soft text-ok",
+  stale: "bg-warning text-warning-foreground",
+  older_engine: "bg-warning text-warning-foreground",
+  never: "bg-muted text-ink-2 shadow-[inset_0_0_0_1px_var(--border)]",
+  not_ready: "text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] border-dashed",
+};
+
+export function FlawStateChip({ state }: { state: FlawRow["state"] }) {
+  return <span className={cn("inline-flex h-5 items-center rounded-[2px] px-1.5 text-xs whitespace-nowrap", CHIP[state])}>{STATE_LABEL[state]}</span>;
+}
+
+function SplitBar({ summary: s }: { summary: FlawSummary }) {
+  const rest = s.flaws - s.red - s.amber - s.ok;
+  const parts: [number, string][] = [
+    [s.red, "bg-rl-red"],
+    [s.amber, "bg-rl-amber"],
+    [s.ok, "bg-rl-ok"],
+    [rest, "bg-line-strong"],
+  ];
+  return (
+    <span className="flex h-1.5 w-20 shrink-0 gap-0.5 overflow-hidden rounded-[2px]" role="img" aria-label={`${s.red} red, ${s.amber} amber, ${s.ok} ok, ${rest} without an answer`}>
+      {parts.map(([n, colour]) => n > 0 && <span key={colour} className={cn("h-full", colour)} style={{ flex: `${n} 1 0`, minWidth: 3 }} />)}
+    </span>
   );
 }
 
@@ -164,11 +413,11 @@ function sharingOf(chosen: FlawRow[]): Sharing {
 }
 
 /** "Open package…": a .flaw (or .corr) from another machine, in the package dialog. */
-export function OpenPackage() {
+export function OpenPackage({ size }: { size?: "sm" }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button variant="outline" title="Open a .flaw package shared from another machine" onClick={() => picker.current?.click()}>
+      <Button variant="outline" size={size} title="Open a .flaw package shared from another machine" onClick={() => picker.current?.click()}>
         <FolderOpen />
         Open package…
       </Button>
@@ -187,212 +436,12 @@ export function OpenPackage() {
   );
 }
 
-function BatchPicker({ list, batches, onChange }: { list: ListState; batches: FlawBatch[]; onChange: (s: ListState) => void }) {
-  const value = filterParam(list.batch) ?? "";
-  return (
-    <select
-      aria-label="Show flaws in"
-      value={value}
-      onChange={(e) => onChange({ ...list, batch: parseFilter(e.target.value || null) })}
-      className="h-8 max-w-64 rounded-md border bg-surface px-2 text-sm"
-    >
-      <option value="">Every flaw</option>
-      <option value="none">Not in a flaw batch</option>
-      {list.batch.kind === "batch" && !batches.some((b) => list.batch.kind === "batch" && b.id === list.batch.batchId) && (
-        <option value={value}>A flaw batch</option>
-      )}
-      {[...batches]
-        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-        .map((b) => (
-          <option key={b.id} value={b.id}>
-            In {b.name} ({b.n_flaws})
-          </option>
-        ))}
-    </select>
-  );
-}
-
-type TableProps = {
-  rows: FlawRow[];
-  list: ListState;
-  anyV1: boolean;
-  onSort: (key: string) => void;
-  selected: Set<string>;
-  onSelect: (selected: Set<string>) => void;
-};
-
-function Table({ rows, list, anyV1, onSort, selected, onSelect }: TableProps) {
-  const [, navigate] = useLocation();
-  const lastClicked = useRef<number | null>(null);
-  const every = rows.every((r) => selected.has(r.id));
-  function toggle(i: number, shift: boolean) {
-    const next = new Set(selected);
-    const id = rows[i]!.id;
-    if (shift && lastClicked.current !== null) {   // a range, set like the row clicked
-      const [a, b] = [Math.min(lastClicked.current, i), Math.max(lastClicked.current, i)];
-      const on = !selected.has(id);
-      for (const r of rows.slice(a, b + 1)) (on ? next.add(r.id) : next.delete(r.id));
-    } else if (next.has(id)) next.delete(id);
-    else next.add(id);
-    lastClicked.current = i;
-    onSelect(next);
-  }
-  const wide = useWide("(min-width: 1280px)");      // room for the weld
-  const wider = useWide("(min-width: 1536px)");     // and the preset
-  const head = (key: string, label: string, className?: string, title?: string) => (
-    <th className={cn("px-3 py-2 font-medium", className)} aria-sort={list.sort === key ? (list.dir === "asc" ? "ascending" : "descending") : undefined}>
-      <button
-        type="button"
-        title={title ?? `Sort by ${label.toLowerCase()}`}
-        onClick={() => onSort(key)}
-        className={cn("inline-flex items-center gap-1 hover:text-foreground", list.sort === key && "text-foreground", className?.includes("text-right") && "flex-row-reverse")}
-      >
-        {label}
-        {list.sort === key && (list.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-      </button>
-    </th>
-  );
-
-  return (
-    <div className="overflow-hidden rounded-lg border bg-surface">
-      <table className="w-full table-fixed">
-        <colgroup>
-          <col className="w-9" />
-          <col />
-          <col className="w-32" />
-          {wider && <col className="w-28" />}
-          {wide && <col className="w-52" />}
-          <col className="w-44" />
-          <col className="w-48" />
-          {anyV1 && <col className="w-20" />}
-        </colgroup>
-        <thead className="text-left text-xs text-muted-foreground">
-          <tr className="border-b">
-            <th className="px-3 py-2">
-              <input
-                type="checkbox"
-                aria-label="Select every flaw shown"
-                checked={every}
-                ref={(el) => {
-                  if (el) el.indeterminate = !every && rows.some((r) => selected.has(r.id));
-                }}
-                onChange={() => onSelect(every ? new Set() : new Set(rows.map((r) => r.id)))}
-              />
-            </th>
-            {head("name", "Name")}
-            {head("batch", "Flaw batch")}
-            {wider && head("preset", "Preset")}
-            {wide && head("weld", "Weld")}
-            {head("histogram", "Histogram")}
-            {head("life", "Remaining life", undefined, "Sort by the newest answer's remaining life")}
-            {anyV1 && head("v1", "v1", "text-right", "Sort by v1's remaining life, for flaws imported from v1")}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr
-              key={row.id}
-              className="cursor-pointer border-b last:border-0 hover:bg-muted/60 aria-selected:bg-accent/60"
-              aria-selected={selected.has(row.id)}
-              onClick={() => navigate(`/flaws/${row.id}`)}
-            >
-              <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
-                <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.has(row.id)} onChange={() => undefined} onClick={(e) => toggle(i, e.shiftKey)} />
-              </td>
-              <td className="truncate px-3 py-1.5" title={[row.name, `Added ${dateFormat.format(new Date(row.created_at))}`, wide ? null : weldText(row)].filter(Boolean).join("\n")}>
-                {row.name}
-              </td>
-              <td className="truncate px-3 py-1.5">
-                {row.batch ? (
-                  <a
-                    href={`/flaw-batches/${row.batch.id}`}
-                    title={`Open ${row.batch.name}`}
-                    className="hover:underline"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      navigate(`/flaw-batches/${row.batch!.id}`);
-                    }}
-                  >
-                    {row.batch.name}
-                  </a>
-                ) : (
-                  <span className="text-muted-foreground">–</span>
-                )}
-              </td>
-              {wider && (
-                <td className="truncate px-3 py-1.5 text-muted-foreground" title={row.preset ? `Its inputs were last filled from ${row.preset.name}` : undefined}>
-                  {row.preset?.name ?? "–"}
-                </td>
-              )}
-              {wide && <td className="truncate px-3 py-1.5 text-muted-foreground">{weldText(row)}</td>}
-              <td className="truncate px-3 py-1.5 text-muted-foreground" title={row.histogram ? `${histogramText(row.histogram)}\n${row.histogram.source}` : "No stress histogram chosen"}>
-                {histogramText(row.histogram)}
-              </td>
-              <td className="px-3 py-1.5">
-                <Answer row={row} onOpen={() => navigate(`/flaws/${row.id}?view=results`)} />
-              </td>
-              {anyV1 && (
-                <td
-                  className="px-3 py-1.5 text-right whitespace-nowrap text-muted-foreground tabular-nums"
-                  title={row.v1 ? `What v1 showed: ${row.v1.remaining_life_years == null ? "no remaining life" : `${lifeFormat.format(row.v1.remaining_life_years)} years`}, ${failureLabel(row.v1.failure_mode)}` : undefined}
-                >
-                  {row.v1?.remaining_life_years != null ? `${lifeFormat.format(row.v1.remaining_life_years)} y` : "–"}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-const CHIP: Record<FlawRow["state"], string> = {
-  not_ready: "border border-dashed text-muted-foreground",
-  never: "bg-muted text-muted-foreground",
-  stale: "bg-warning text-warning-foreground",
-  older_engine: "bg-warning text-warning-foreground",
-  up_to_date: "",
-};
-
-/** The newest answer's remaining life and failure mode, and the state unless it is up to date. */
-function Answer({ row, onOpen }: { row: FlawRow; onOpen: () => void }) {
-  const why = stateWhy(row);
-  const life = row.answer?.remaining_life_years;
-  const title = [row.answer ? `Open its results: ${failureLabel(row.answer.failure_mode)}` : null, why].filter(Boolean).join("\n") || undefined;
-  const Tag = row.answer ? "button" : "span";
-  return (
-    <Tag
-      type={row.answer ? "button" : undefined}
-      onClick={
-        row.answer
-          ? (e: MouseEvent<HTMLElement>) => {
-              e.stopPropagation();
-              onOpen();
-            }
-          : undefined
-      }
-      className={cn("flex max-w-full min-w-0 items-center gap-2 text-left", row.answer && "rounded hover:underline focus-visible:outline-2 focus-visible:outline-ring")}
-      title={title}
-    >
-      {row.answer && (
-        <>
-          <span className="font-medium whitespace-nowrap tabular-nums">{life == null ? "–" : `${lifeFormat.format(life)} y`}</span>
-          <span className="truncate text-xs text-muted-foreground">{failureLabel(row.answer.failure_mode)}</span>
-        </>
-      )}
-      {row.state !== "up_to_date" && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-xs", CHIP[row.state])}>{STATE_LABEL[row.state]}</span>}
-    </Tag>
-  );
-}
-
 function Empty({ onNew }: { onNew: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-16 text-center">
       <Spline className="size-6 text-muted-foreground" />
       <p className="font-medium">No flaws yet</p>
-      <p className="max-w-sm text-muted-foreground">Make a flaw by hand, then set its inputs and choose its stress histogram.</p>
+      <p className="max-w-sm text-muted-foreground">Make a flaw by hand, then set its inputs and choose its stress histogram, or import a joint list as a flaw batch.</p>
       <Button variant="outline" className="mt-2" onClick={onNew}>
         <Plus />
         New flaw
@@ -400,3 +449,5 @@ function Empty({ onNew }: { onNew: () => void }) {
     </div>
   );
 }
+
+export type { FlawsOverview };

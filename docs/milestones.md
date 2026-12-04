@@ -494,7 +494,14 @@ Slices, in order, each verifiable on its own:
    - above the table, the preset line: the preset the scans were filled from and how many differ from it, Reapply (to those that differ), and Choose a preset for the scans chosen, each previewed before it fills;
    - with scans selected, the bar also offers Auto corrosion rate in this view; To the top and To the bottom became icons, so the bar fits;
    - every change goes through the bulk inputs API as before.
-7. **Flaws grouped by flaw batch, and a flaw's assessment page.**
+7. **Flaws grouped by flaw batch, and a flaw's assessment page.** In two parts:
+   1. **Flaws grouped by flaw batch** (done). Done as:
+      - one request (`/api/flaws/overview`) gives every flaw as the flaw list showed it, grouped: flaw batches holding flaws newest first, each in its own order, then the flaws on their own newest first; empty flaw batches are counted, not listed. A test holds a group's rows equal to the flaw list's;
+      - a flaw's row now carries its crack (a, 2c, and p when embedded), its wall and its answer's remaining life level, all from the backend;
+      - each group shows how its flaws split by level, its lowest and what needs assessing, folds, selects as a whole, and its Assess opens the flaw batch and assesses (`?assess=1`);
+      - columns: weld and where, a · 2c · p, histogram (depth and zone), life, how it ends, v1's life, state; batch order or lowest first, the flaw batch, state and preset filters and a search, kept in the address;
+      - clicking a flaw previews it: its life and how it ends, why it is stale or not ready, the crack drawn to scale in the wall, its crack, size at failure, histogram, preset and v1; the table leaves out weld and histogram while it shows. A double click or Open opens the flaw;
+      - Import joint list moved here from the flaw batches screen too.
 8. **Settings** — presets, fatigue presets, histogram sources, the data folder.
 9. **Open package and Go to restyled.**
 10. **Review.**

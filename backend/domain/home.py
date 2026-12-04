@@ -10,7 +10,8 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict
 
 from backend.domain.batch_view import BatchSummary
-from backend.domain.flaw_view import FlawState
+from backend.domain.flaw_batch import FlawBatch
+from backend.domain.flaw_view import FlawRow, FlawState
 from backend.domain.remaining_life import RemainingLifeLevel, RemainingLifeLimits
 
 # Flaw states that an assessment would bring up to date (a flaw not ready can't be assessed)
@@ -84,3 +85,21 @@ class Home(BaseModel):
     limits: RemainingLifeLimits
     corrosion: ModuleCorrosion
     fatigue: ModuleFatigue
+
+
+class FlawGroup(BaseModel):
+    """A flaw batch's flaws in its own order, or the flaws in no flaw batch (batch None) newest first."""
+    model_config = ConfigDict(frozen=True)
+
+    batch: Optional[FlawBatch]
+    summary: FlawSummary
+    rows: List[FlawRow]
+
+
+class FlawsOverview(BaseModel):
+    """Every flaw, grouped as the flaw list shows them (M9 slice 7): flaw batches holding flaws newest first, then the rest."""
+    model_config = ConfigDict(frozen=True)
+
+    limits: RemainingLifeLimits
+    groups: List[FlawGroup]
+    empty_batches: int

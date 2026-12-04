@@ -15,6 +15,7 @@ from backend.domain.fatigue_assessment import FatigueAssessment, FlawInputs
 from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.flaw import Flaw, SourceCheck, StressHistogram
 from backend.domain.flaw_fields import FieldRule
+from backend.domain.remaining_life import RemainingLifeLevel
 from backend.domain.v1_import import V1HistogramChoice
 
 # not_ready      no inputs or no histogram yet, so it can't be assessed
@@ -81,6 +82,11 @@ class FlawRow(BaseModel):
     why: List[str]                     # not ready / stale: what is missing or what changed
     answer: Optional[FlawAnswer]
     v1: Optional[FlawV1Result]
+    level: Optional[RemainingLifeLevel] = None   # of the answer's remaining life
+    initial_a_mm: Optional[float] = None         # the crack as its inputs hold it, None until set
+    initial_2c_mm: Optional[float] = None
+    embedment_p_mm: Optional[float] = None       # embedded cracks only
+    wall_thickness_mm: Optional[float] = None
 
 
 class FlawSheet(BaseModel):

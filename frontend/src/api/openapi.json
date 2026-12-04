@@ -3421,6 +3421,38 @@
         "title": "FlawDraft",
         "type": "object"
       },
+      "FlawGroup": {
+        "description": "A flaw batch's flaws in its own order, or the flaws in no flaw batch (batch None) newest first.",
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlawBatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/FlawRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/FlawSummary"
+          }
+        },
+        "required": [
+          "batch",
+          "summary",
+          "rows"
+        ],
+        "title": "FlawGroup",
+        "type": "object"
+      },
       "FlawIds": {
         "additionalProperties": false,
         "description": "Flaws to move into a batch, take out of it, or its flaws in a new order.",
@@ -4263,6 +4295,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "embedment_p_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedment P Mm"
+          },
           "histogram": {
             "anyOf": [
               {
@@ -4276,6 +4319,44 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "initial_2c_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial 2C Mm"
+          },
+          "initial_a_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial A Mm"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           },
           "name": {
             "title": "Name",
@@ -4311,6 +4392,17 @@
                 "type": "null"
               }
             ]
+          },
+          "wall_thickness_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wall Thickness Mm"
           },
           "weld_type": {
             "anyOf": [
@@ -4702,6 +4794,32 @@
           "failure_mode"
         ],
         "title": "FlawV1Result",
+        "type": "object"
+      },
+      "FlawsOverview": {
+        "description": "Every flaw, grouped as the flaw list shows them (M9 slice 7): flaw batches holding flaws newest first, then the rest.",
+        "properties": {
+          "empty_batches": {
+            "title": "Empty Batches",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/FlawGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RemainingLifeLimits"
+          }
+        },
+        "required": [
+          "limits",
+          "groups",
+          "empty_batches"
+        ],
+        "title": "FlawsOverview",
         "type": "object"
       },
       "GrowthHistory": {
@@ -11421,6 +11539,58 @@
           }
         },
         "summary": "Create Flaw",
+        "tags": [
+          "flaws"
+        ]
+      }
+    },
+    "/api/flaws/overview": {
+      "get": {
+        "description": "Every flaw as the flaw list shows it, grouped by flaw batch: batches holding flaws newest first, then the rest.",
+        "operationId": "flaws_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlawsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Flaws Overview",
         "tags": [
           "flaws"
         ]

@@ -8,7 +8,7 @@
 // said, never applied on their own.
 import { ArrowLeft, CircleAlert, ListPlus, Loader2, Pencil, Play, Plus, RefreshCw, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 
 import {
   ApiFailure, checkFlawSources, fetchFlawBatch, fetchFlawBatchRows, removeFlaws, startFlawBatchExport, takeSourceHistograms,
@@ -34,7 +34,8 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 type Dialog = "rename" | "delete" | "add" | "new" | "inputs" | "share" | "share-selection" | null;
 
 export function FlawBatchScreen({ batchId }: { batchId: string }) {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
+  const assessAsked = new URLSearchParams(useSearch()).get("assess") === "1";   // a group's Assess on the flaw list
   const [batch, setBatch] = useState<FlawBatch | null>(null);
   const [rows, setRows] = useState<FlawRow[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -113,6 +114,13 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
       setTaking(false);
     }
   }
+
+  // Opened with ?assess=1: assess what needs it once the flaws are loaded, then drop the ask from the address
+  useEffect(() => {
+    if (!assessAsked || !rows) return;
+    navigate(location, { replace: true });
+    if (!runs.going && planText(rows).count > 0) void assess();
+  }, [assessAsked, rows]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (failed) {
     return (

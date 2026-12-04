@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from backend.domain.flaw_view import FlawRow
-from backend.domain.home import (FLAWS_NEEDING_ASSESSMENT, CorrosionGroup, FatigueGroup, FlawLowest, FlawSummary,
-                                 Home, ModuleCorrosion, ModuleFatigue)
+from backend.domain.home import (FLAWS_NEEDING_ASSESSMENT, CorrosionGroup, FatigueGroup, FlawGroup, FlawLowest, FlawsOverview,
+                                 FlawSummary, Home, ModuleCorrosion, ModuleFatigue)
 from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
 from backend.services.batches import BatchService, summarise
 from backend.services.flaws import FlawService
@@ -55,6 +55,23 @@ class HomeService:
             groups.append(FatigueGroup(id=None, name=ON_THEIR_OWN_FLAWS, summary=flaw_summary(by_batch[None])))
         return ModuleFatigue(summary=flaw_summary(rows), groups=groups,
                              empty_batches=sum(1 for b in batches if not by_batch.get(b.id)))
+
+
+    def flaws_overview(self) -> FlawsOverview:
+        """Every flaw as the flaw list shows it, grouped by flaw batch in the batch's order, each group with its summary."""
+        rows = {r.id: r for r in self.flaw_service.rows()}
+        batches = sorted(self.flaw_batches.list(), key=lambda b: _aware(b.created_at), reverse=True)
+        groups, held = [], set()
+        for b in batches:
+            mine = [rows[i] for i in self.flaw_batches.flaw_ids(b.id) if i in rows]
+            held.update(r.id for r in mine)
+            if mine:
+                groups.append(FlawGroup(batch=b, summary=flaw_summary(mine), rows=mine))
+        loose = sorted((r for r in rows.values() if r.id not in held), key=lambda r: _aware(r.created_at), reverse=True)
+        if loose:
+            groups.append(FlawGroup(batch=None, summary=flaw_summary(loose), rows=loose))
+        return FlawsOverview(limits=REMAINING_LIFE_LIMITS, groups=groups,
+                             empty_batches=sum(1 for b in batches if not self.flaw_batches.flaw_ids(b.id)))
 
 
 def flaw_summary(rows: List[FlawRow]) -> FlawSummary:

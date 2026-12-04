@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from api.background import JobLauncher
 from api.deps import get_backend, get_job_launcher
 from backend.domain.flaw import SourceCheck
+from backend.domain.home import FlawsOverview
 from backend.domain.flaw_view import (FatigueAssessOrder, FatiguePresetChoice, FatigueResults, FatigueRun, FlawDraft,
                                       FlawInputsChange, FlawRow, FlawSheet, FlawV1Answer, GrowthHistory,
                                       HistogramBins, HistogramChoice)
@@ -29,6 +30,12 @@ class NewFlaw(FlawDraft):
 def list_flaws(backend: Backend = Depends(get_backend)) -> List[FlawRow]:
     """Every flaw, oldest first, with its batch, preset, histogram, state and newest answer (and v1's, if imported)."""
     return backend.flaw_service.rows()
+
+
+@router.get('/flaws/overview', response_model=FlawsOverview)
+async def flaws_overview(backend: Backend = Depends(get_backend)) -> FlawsOverview:
+    """Every flaw as the flaw list shows it, grouped by flaw batch: batches holding flaws newest first, then the rest."""
+    return await run_in_threadpool(backend.home.flaws_overview)
 
 
 @router.post('/flaws', response_model=FlawSheet, status_code=status.HTTP_201_CREATED)
