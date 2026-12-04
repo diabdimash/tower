@@ -467,7 +467,17 @@ Slices, in order, each verifiable on its own:
       - a check's tab: its lowest, where, its values and sensitivity, its five lowest windows, and its own taller plot;
       - a click opens the window there: in Overview, on the check lowest at that window;
       - the stale note folds to one line, "What changed" opening its detail.
-   3. **The window** — its readings with both profiles and where the check governs, its values now and in the year it fails, editing a reading, and the year-by-year tables.
+   3. **The window** (done) — its readings with both profiles and where the check governs, its values now and in the year it fails, editing a reading, and the year-by-year tables. Done as:
+      - the window opens under its check's plot instead of a panel over the page, stepping with ‹ › and closing with ×;
+      - the readings map:
+        - collapse's weakest pair of points and burst's lowest-RSF span are boxed (from engine 2.0.1's results; an older assessment says to assess again);
+        - the mean each check takes is dashed on the profile it comes from;
+        - CF's flaw is named by its depth and θ;
+      - the check's card: its rule, its key values now and in the year it fails (the first and last rows of its own year table), and every value it stores;
+      - a reading clicked on the map, or in the 5 × 5 around it, can be changed or excluded:
+        - Save readings sends the changes as a new readings version (ADR 0008), which makes the assessment stale;
+        - editing is offered only while the assessment was made from the readings as they are now;
+      - the tables as before, below.
 5. **A scan's readings tab.**
 6. **A batch's inputs side by side.**
 7. **Flaws grouped by flaw batch, and a flaw's assessment page.**

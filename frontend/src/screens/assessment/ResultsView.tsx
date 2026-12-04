@@ -29,9 +29,11 @@ type Props = {
   openWindow: OpenWindow | null;      // the window open in detail
   onOpenWindow: (window: OpenWindow | null) => void;
   onShowInGrid: (assessmentId: string, window: OpenWindow) => void;
+  scanFingerprint: string | null;     // the readings now: an edit's base
+  onReadingsSaved: () => void;
 };
 
-export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow, onShowInGrid }: Props) {
+export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow, onShowInGrid, scanFingerprint, onReadingsSaved }: Props) {
   const newest = states?.[0] ?? null;
   const shownId = chosen && states?.some((s) => s.assessment_id === chosen) ? chosen : (newest?.assessment_id ?? null);
   const [results, setResults] = useState<AssessmentResults | null>(null);
@@ -75,16 +77,20 @@ export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow
           onOpenWindow={onOpenWindow}
           openWindow={openWindow}
           history={<AssessmentsPicker states={states} shownId={shownId} onChoose={(id) => onChoose(id === newest.assessment_id ? null : id)} />}
-        />
-      )}
-      {showing && openWindow && (
-        <WindowDetail
-          assessmentId={showing.state.assessment_id}
-          open={openWindow}
-          along={showing.along.find((a) => a.check === openWindow.check)}
-          limits={showing.limits}
-          onOpen={onOpenWindow}
-          onShowInGrid={(w) => onShowInGrid(showing.state.assessment_id, w)}
+          window={
+            openWindow ? (
+              <WindowDetail
+                assessmentId={showing.state.assessment_id}
+                open={openWindow}
+                along={showing.along.find((a) => a.check === openWindow.check)}
+                limits={showing.limits}
+                onOpen={onOpenWindow}
+                onShowInGrid={(w) => onShowInGrid(showing.state.assessment_id, w)}
+                editing={scanFingerprint && !showing.state.readings_changed ? { scanId: showing.scan_id, fingerprint: scanFingerprint } : null}
+                onReadingsSaved={onReadingsSaved}
+              />
+            ) : null
+          }
         />
       )}
     </div>
@@ -99,11 +105,12 @@ type AnswerProps = {
   onOpenWindow: (window: OpenWindow) => void;
   openWindow: OpenWindow | null;
   history: React.ReactNode;
+  window: React.ReactNode;   // the window open in detail, shown under its check's plot
 };
 
 type Tab = "overview" | CheckName;
 
-function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWindow, history }: AnswerProps) {
+function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWindow, history, window }: AnswerProps) {
   const { state, checks, limits, derived } = results;
   const rows = useMemo(() => chartRows(results), [results]);
   const engine = olderEngine(state, results.engine_version_now);
@@ -219,6 +226,7 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWin
             </div>
           </div>
         ) : null}
+        {tab !== "overview" && openWindow?.check === tab && window}
       </section>
     </div>
   );

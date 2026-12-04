@@ -29,7 +29,15 @@ export function mapHeight(view: WindowView): number {
   return 8 + ABOVE + GAP + Math.min(560, Math.max(240, around * 4)) + BOTTOM;
 }
 
-function option(view: WindowView, height: number): echarts.EChartsCoreOption {
+/** Where the check governs, as positions along the window (row indices), and the mean it takes, drawn on its profile. */
+export type Marks = {
+  colour: string;   // the check's series colour, as a CSS colour
+  span?: { from: number; to: number; label: string } | null;
+  mean?: { on: "axial" | "circumferential"; mm: number; label: string } | null;
+  selected?: [number, number] | null;
+};
+
+function option(view: WindowView, height: number, marks: Marks | null): echarts.EChartsCoreOption {
   const t = tokens();
   const r = view.readings;
   const along = r.axial_mm.map((v) => one.format(v));
@@ -46,7 +54,7 @@ function option(view: WindowView, height: number): echarts.EChartsCoreOption {
   const name = { color: t.muted, fontSize: 11 };
   return {
     animation: false,
-    textStyle: { fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif" },
+    textStyle: { fontFamily: "Geist Variable, Segoe UI, system-ui, sans-serif" },
     grid: [
       { left: LEFT, right: SIDE + GAP + 8, top: mapTop, height: mapHeight },
       { left: LEFT, right: SIDE + GAP + 8, top: 8, height: ABOVE },
@@ -92,34 +100,78 @@ function option(view: WindowView, height: number): echarts.EChartsCoreOption {
       },
     },
     series: [
-      { type: "heatmap", xAxisIndex: 0, yAxisIndex: 0, data: cells, progressive: 0, emphasis: { itemStyle: { borderColor: t.text, borderWidth: 1 } } },
+      {
+        type: "heatmap", xAxisIndex: 0, yAxisIndex: 0, data: cells, progressive: 0, emphasis: { itemStyle: { borderColor: t.text, borderWidth: 1 } },
+        markArea: marks?.span
+          ? {
+              silent: true,
+              itemStyle: { color: "rgba(0,0,0,0)", borderColor: colourOf(marks.colour), borderWidth: 2.5 },
+              label: { show: true, position: "insideTop", color: t.text, fontSize: 10, backgroundColor: t.surface, padding: [1, 4], formatter: marks.span.label },
+              data: [[{ xAxis: marks.span.from }, { xAxis: marks.span.to }]],
+            }
+          : undefined,
+      },
       {
         type: "scatter", xAxisIndex: 0, yAxisIndex: 0, data: thin ? [[thin.row, thin.col]] : [], symbol: "circle", symbolSize: 12, z: 5,
         itemStyle: { color: "rgba(0,0,0,0)", borderColor: t.text, borderWidth: 2 },
       },
+      ...(marks?.selected
+        ? [{ type: "scatter", xAxisIndex: 0, yAxisIndex: 0, data: [marks.selected], symbol: "rect", symbolSize: 11, z: 6, silent: true,
+             itemStyle: { color: "rgba(0,0,0,0)", borderColor: colourOf("var(--link)"), borderWidth: 2.5 } }]
+        : []),
       {
         type: "line", xAxisIndex: 1, yAxisIndex: 1, data: view.axial_profile.map((v, i) => [i, v]), color: t.series, lineStyle: { width: 2 },
         symbolSize: 4, connectNulls: false,
-        markLine: thin ? { silent: true, symbol: "none", lineStyle: { color: t.muted, type: "dashed" }, label: { show: false }, data: [{ xAxis: thin.row }] } : undefined,
+        markLine: {
+          silent: true, symbol: "none", label: { show: false },
+          data: [
+            ...(thin ? [{ xAxis: thin.row, lineStyle: { color: t.muted, type: "dashed" } }] : []),
+            ...(marks?.mean?.on === "axial" ? [{ yAxis: marks.mean.mm, lineStyle: { color: colourOf(marks.colour), type: "dashed", width: 1.5 }, label: { show: true, position: "insideEndTop", color: t.text, fontSize: 10, formatter: marks.mean.label } }] : []),
+          ],
+        },
       },
       {
         type: "line", xAxisIndex: 2, yAxisIndex: 2, data: view.circumferential_profile.map((v, j) => [v, j]), color: t.series, lineStyle: { width: 2 },
         symbolSize: 4, connectNulls: false,
-        markLine: thin ? { silent: true, symbol: "none", lineStyle: { color: t.muted, type: "dashed" }, label: { show: false }, data: [{ yAxis: thin.col }] } : undefined,
+        markLine: {
+          silent: true, symbol: "none", label: { show: false },
+          data: [
+            ...(thin ? [{ yAxis: thin.col, lineStyle: { color: t.muted, type: "dashed" } }] : []),
+            ...(marks?.mean?.on === "circumferential" ? [{ xAxis: marks.mean.mm, lineStyle: { color: colourOf(marks.colour), type: "dashed", width: 1.5 }, label: { show: true, position: "end", color: t.text, fontSize: 10, formatter: marks.mean.label } }] : []),
+          ],
+        },
       },
     ],
   };
 }
 
-export default function WindowMap({ view }: { view: WindowView }) {
+/** A CSS colour (a token, say) as the canvas takes it. */
+function colourOf(css: string): string {
+  const probe = document.createElement("span");
+  probe.style.color = css;
+  document.body.appendChild(probe);
+  const value = getComputedStyle(probe).color;
+  probe.remove();
+  return value;
+}
+
+export default function WindowMap({ view, marks = null, onPick }: { view: WindowView; marks?: Marks | null; onPick?: (row: number, col: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const pick = useRef(onPick);
+  pick.current = onPick;
   const height = mapHeight(view);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const chart = echarts.init(el, undefined, { renderer: "canvas" });
-    const draw = () => chart.setOption(option(view, height), { notMerge: true });
+    const draw = () => chart.setOption(option(view, height, marks), { notMerge: true });
     draw();
+    // a reading clicked is picked (to edit it)
+    chart.on("click", (p: { seriesIndex?: number; data?: unknown }) => {
+      if (p.seriesIndex !== 0 || !pick.current) return;
+      const [i, j] = p.data as [number, number];
+      pick.current(i, j);
+    });
     const resized = new ResizeObserver(() => chart.resize());
     resized.observe(el);
     const stopWatching = onSchemeChange(draw);
@@ -128,7 +180,7 @@ export default function WindowMap({ view }: { view: WindowView }) {
       resized.disconnect();
       chart.dispose();
     };
-  }, [view, height]);
+  }, [view, height, marks]);
   return (
     <div
       ref={box}

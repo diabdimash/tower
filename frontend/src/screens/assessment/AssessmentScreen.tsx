@@ -190,6 +190,11 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
             openWindow={openWindow}
             onOpenWindow={(w) => show("results", chosen, w)}
             onShowInGrid={(assessmentId, w) => void leave(withWalk(`/scans/${scanId}?assessment=${assessmentId}&window=${formatWindow(w)}`, walk))}
+            scanFingerprint={scan?.fingerprint ?? null}
+            onReadingsSaved={() => {
+              void loadScan();
+              bumpStored();
+            }}
           />
         </main>
       </div>
