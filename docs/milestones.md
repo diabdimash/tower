@@ -461,7 +461,12 @@ Slices, in order, each verifiable on its own:
       - folded, the inputs only reported (years in service, pipe type, the hydrostatics) and those no check of a global assessment reads (internal design pressure, loss, the design Mx), traced in the engine; M5 had listed the last three as used.
 
       A test keeps every input placed once.
-   2. **The check tabs** — Overview (every check on one chart) and a tab per check with its lowest windows and its life along the pipe.
+   2. **The check tabs** (done) — Overview (every check on one chart) and a tab per check with its lowest windows and its life along the pipe. Done as:
+      - tabs: Overview, then each check with its lowest remaining life in its level's colour; the scan's assessments move into a list behind "n assessments";
+      - Overview: every check on one plot in its series colour (collapse, burst, CF bottom, CF top), the levels shaded behind and each lowest dotted, then each check's card as before. This reverses M5's strips, at the engineer's asking: the tabs give each check its own plot;
+      - a check's tab: its lowest, where, its values and sensitivity, its five lowest windows, and its own taller plot;
+      - a click opens the window there: in Overview, on the check lowest at that window;
+      - the stale note folds to one line, "What changed" opening its detail.
    3. **The window** — its readings with both profiles and where the check governs, its values now and in the year it fails, editing a reading, and the year-by-year tables.
 5. **A scan's readings tab.**
 6. **A batch's inputs side by side.**
