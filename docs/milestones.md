@@ -410,3 +410,41 @@ Slices, in order, each verifiable on its own:
       - flaw batches imported from v1 came out in id order, not v1's;
       - the Summary's water depth was text;
       - the last year on the chart axes was unrounded.
+
+## M9 — The new interface (in progress)
+
+Every screen redesigned to the "Tower Screens" design canvas, built on the "Tower" design system (Twenty CRM's record layout and Gecko Cantilever's density): the same backend and API, the screens changed, not what they do, except where noted. Each slice is checked against its board on the canvas.
+
+Decided:
+- **Look:** the Tower design system: warm neutrals, Geist and Geist Mono, mono upper-case labels, the remaining life levels and thickness bands as now, series colours 1 to 4 for the four corrosion checks in a fixed order.
+- **Navigation:**
+  - Home;
+  - Corrosion: Scans, with each batch listed under it;
+  - Fatigue: Flaws, with each flaw batch listed under it;
+  - Open package and Settings at the foot.
+
+  Presets, fatigue presets, histogram sources and the data folder are settings. The 3D view is a tab of a scan, not a module.
+- **Home:** start actions, the running job, one panel per module (how its scans or flaws split by remaining life, what needs assessing, its batches) and recent work. A module added later gets a panel.
+- **A scan's assessment is one page:**
+  - inputs on the left: the checks to run, the preset, the readings and their quality (collapsed), then the inputs by what they feed, marked when only some checks use them;
+  - results on the right as tabs: Overview (all checks on one chart) and one per check.
+  - Each check's tab: its lowest life and lowest windows, its life along the pipe, and the window picked:
+    - its readings with both profiles and where the check governs (engine 2.0.1);
+    - its values now and in the year it fails;
+    - editing a reading;
+    - the year-by-year tables.
+- **A flaw's assessment is one page** the same way.
+- **The scan and flaw lists are grouped by batch.**
+
+Slices, in order, each verifiable on its own:
+
+1. **Look and navigation** — the tokens and fonts, the sidebar as above with batches and flaw batches under their module, every screen restyled through the tokens.
+2. **Home.**
+3. **Scans grouped by batch** — with a preview panel; a batch's screen opens from its group.
+4. **The scan's assessment page** — inputs and results together, the check tabs, the window detail with where each check governs, and editing a reading.
+5. **A scan's readings tab.**
+6. **A batch's inputs side by side.**
+7. **Flaws grouped by flaw batch, and a flaw's assessment page.**
+8. **Settings** — presets, fatigue presets, histogram sources, the data folder.
+9. **Open package and Go to restyled.**
+10. **Review.**

@@ -66,8 +66,8 @@ export function useDrop(onFiles: (files: File[]) => void) {
 
 export function DropHint({ text }: { text: string }) {
   return (
-    <div className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/5">
-      <p className="font-medium text-primary">{text}</p>
+    <div className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-link bg-link/5">
+      <p className="font-medium text-link">{text}</p>
     </div>
   );
 }
@@ -108,7 +108,7 @@ export function Uploads({ uploads, busy, onClose }: { uploads: Upload[]; busy: b
 
 function UploadIcon({ state }: { state: Upload["state"] }) {
   const base = "mt-0.5 size-4 shrink-0";
-  if (state === "importing") return <Loader2 className={cn(base, "animate-spin text-primary")} />;
+  if (state === "importing") return <Loader2 className={cn(base, "animate-spin text-link")} />;
   if (state === "added") return <CheckCircle2 className={cn(base, "text-emerald-600")} />;
   if (state === "failed") return <AlertCircle className={cn(base, "text-destructive")} />;
   return <span className={cn(base, "rounded-full border")} />;

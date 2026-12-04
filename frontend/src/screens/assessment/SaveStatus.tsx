@@ -23,7 +23,7 @@ export function SaveStatus({ status, onRetry }: { status: InputsStatus; onRetry:
     case "saving":
       return (
         <span className="flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground [&_svg]:size-4">
-          <Loader2 className="animate-spin text-primary" />
+          <Loader2 className="animate-spin text-link" />
           Saving {plural(status.count, "input")}…
         </span>
       );

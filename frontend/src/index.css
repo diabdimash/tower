@@ -1,30 +1,42 @@
-/* Tower's design tokens. Components use these through Tailwind (bg-background,
-   text-muted-foreground, border-border, ...), never raw colours, so light and
-   dark follow the system and one change restyles everything. Names follow
-   shadcn/ui's, so its components drop in unchanged. */
+/* Tower's design tokens: the "Tower" design system (warm neutrals, Geist and Geist Mono, near-square
+   corners). Components use these through Tailwind (bg-background, text-muted-foreground, border-border,
+   ...), never raw colours, so light and dark follow the system and one change restyles everything.
+   Names follow shadcn/ui's, so its components drop in unchanged; the design system's own names that
+   shadcn lacks (sidebar, hover, line-strong, ink-2, link, ok) are added alongside. */
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.21 0.006 286);
-  --surface: oklch(1 0 0);
-  --muted: oklch(0.967 0.001 286);
-  --muted-foreground: oklch(0.52 0.014 286);
-  --border: oklch(0.92 0.004 286);
-  --input: oklch(0.92 0.004 286);
-  --ring: oklch(0.62 0.17 255);
-  --primary: oklch(0.55 0.2 262);
-  --primary-foreground: oklch(0.985 0 0);
-  --accent: oklch(0.955 0.006 262);
-  --accent-foreground: oklch(0.32 0.1 262);
-  --destructive: oklch(0.58 0.22 27);
-  --destructive-foreground: oklch(0.985 0 0);
-  --warning: oklch(0.93 0.07 85);
-  --warning-foreground: oklch(0.42 0.1 65);
-  --radius: 0.5rem;
+  --background: #f6f5f2;          /* canvas */
+  --foreground: #1a1917;          /* ink */
+  --surface: #ffffff;             /* panel */
+  --sidebar: #f1f0ec;
+  --muted: #faf9f7;               /* raised */
+  --muted-foreground: #6f6b63;    /* ink-3 */
+  --ink-2: #4f4c46;
+  --hover: #ebe9e4;
+  --border: #e4e2dc;              /* line */
+  --line-strong: #cfccc4;
+  --input: #cfccc4;
+  --ring: #2f5bea;
+  --primary: #1a1917;
+  --primary-foreground: #f6f5f2;
+  --accent: #ebe9e4;
+  --accent-foreground: #1a1917;
+  --link: #2f5bea;                /* the design system's accent: links, focus, running work, marks */
+  --link-soft: #e9eefd;
+  --destructive: #c23a1e;
+  --destructive-foreground: #ffffff;
+  --warning: #fbf0d9;
+  --warning-foreground: #8f5a00;
+  --ok: #1d7550;
+  --ok-soft: #e3f2ea;
+  --mod-corrosion: #b4532a;
+  --mod-fatigue: #3b6e8f;
+  --radius: 0.25rem;
 
   /* Thickness bands (engine/corrosion/bands.py), thinnest first, and excluded readings */
   --band-0: oklch(0.83 0.11 22);
@@ -34,36 +46,49 @@
   --band-4: oklch(0.92 0.12 125);
   --band-5: oklch(0.9 0.1 150);
   --band-6: oklch(0.88 0.08 170);
-  --excluded: oklch(0.9 0.004 286);
+  --excluded: #e6e4df;
 
-  /* Remaining life levels (backend/domain/results.py decides which), and the chart's one series */
-  --rl-red: oklch(0.55 0.2 27);
-  --rl-red-soft: oklch(0.95 0.035 27);
-  --rl-amber: oklch(0.55 0.12 65);
-  --rl-amber-soft: oklch(0.96 0.055 85);
-  --rl-ok: oklch(0.52 0.13 155);
+  /* Remaining life levels (backend/domain/results.py decides which), and the four corrosion checks'
+     series in a fixed order: collapse, burst, CF bottom, CF top */
+  --rl-red: #c23a1e;
+  --rl-red-soft: #fbeae6;
+  --rl-amber: #8f5a00;
+  --rl-amber-soft: #fbf0d9;
+  --rl-ok: #1d7550;
   --series-1: #2a78d6;
-  --series-2: #eb6834;   /* categorical slot 2: a CF check's sensitivity study, dashed */
+  --series-2: #eb6834;
+  --series-3: #16946a;
+  --series-4: #7c4fd0;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --background: oklch(0.16 0.004 286);
-    --foreground: oklch(0.94 0.003 286);
-    --surface: oklch(0.2 0.005 286);
-    --muted: oklch(0.24 0.006 286);
-    --muted-foreground: oklch(0.68 0.012 286);
-    --border: oklch(0.29 0.006 286);
-    --input: oklch(0.31 0.006 286);
-    --ring: oklch(0.66 0.15 255);
-    --primary: oklch(0.65 0.17 262);
-    --primary-foreground: oklch(0.16 0.004 286);
-    --accent: oklch(0.27 0.03 262);
-    --accent-foreground: oklch(0.88 0.06 262);
-    --destructive: oklch(0.65 0.2 27);
-    --destructive-foreground: oklch(0.16 0.004 286);
-    --warning: oklch(0.32 0.06 75);
-    --warning-foreground: oklch(0.88 0.11 85);
+    --background: #0e0e0d;
+    --foreground: #edeae3;
+    --surface: #161614;
+    --sidebar: #121211;
+    --muted: #1d1c1a;
+    --muted-foreground: #8c8880;
+    --ink-2: #b4b0a7;
+    --hover: #24231f;
+    --border: #2a2926;
+    --line-strong: #3b3a36;
+    --input: #3b3a36;
+    --ring: #7d97ff;
+    --primary: #edeae3;
+    --primary-foreground: #0e0e0d;
+    --accent: #24231f;
+    --accent-foreground: #edeae3;
+    --link: #7d97ff;
+    --link-soft: #1c2340;
+    --destructive: #ff7a5c;
+    --destructive-foreground: #0e0e0d;
+    --warning: #2e2210;
+    --warning-foreground: #f0b44a;
+    --ok: #4cc38a;
+    --ok-soft: #12271d;
+    --mod-corrosion: #e0855c;
+    --mod-fatigue: #7fb2d4;
     --band-0: oklch(0.42 0.12 22);
     --band-1: oklch(0.44 0.1 50);
     --band-2: oklch(0.46 0.09 80);
@@ -71,19 +96,22 @@
     --band-4: oklch(0.45 0.09 125);
     --band-5: oklch(0.42 0.08 150);
     --band-6: oklch(0.4 0.06 170);
-    --excluded: oklch(0.3 0.006 286);
-    --rl-red: oklch(0.72 0.16 25);
-    --rl-red-soft: oklch(0.26 0.045 27);
-    --rl-amber: oklch(0.8 0.13 80);
-    --rl-amber-soft: oklch(0.27 0.04 75);
-    --rl-ok: oklch(0.74 0.14 155);
+    --excluded: #2b2a27;
+    --rl-red: #ff7a5c;
+    --rl-red-soft: #331812;
+    --rl-amber: #f0b44a;
+    --rl-amber-soft: #2e2210;
+    --rl-ok: #4cc38a;
     --series-1: #3987e5;
     --series-2: #d95926;
+    --series-3: #2fbf8a;
+    --series-4: #a581f0;
   }
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", Consolas, ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -128,6 +156,21 @@
 /* Grid cells by reading class code: rc-10..16 the bands, rc-1..3 excluded (negative, above the
    upper limit, below min real). No reading (0) and unbanded valid readings (9) stay plain. */
 @layer components {
+  /* The design system's type styles that Tailwind lacks: mono upper-case labels and key caps */
+  .t-label {
+    font: 500 11px/16px var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  .t-kbd {
+    font: 500 11px/16px var(--font-mono);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 0 4px;
+    background: var(--muted);
+  }
   .rc-10 { background: var(--band-0); }
   .rc-11 { background: var(--band-1); }
   .rc-12 { background: var(--band-2); }

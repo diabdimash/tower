@@ -195,7 +195,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
         <>
           <div className="min-h-0 flex-1 overflow-auto">
             {!sheet.is_set && (
-              <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-primary/30 bg-accent px-3 py-2 text-sm text-accent-foreground">
+              <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-link/30 bg-link-soft px-3 py-2 text-sm text-foreground">
                 <CircleAlert className="size-4 shrink-0" />
                 <span>
                   This scan has no inputs yet: these are the defaults. Change any, or fill them from a preset, and they're

@@ -41,7 +41,7 @@ READING_FORMAT = '0.000'
 
 # The light theme's --band-0..6 and --excluded (frontend/src/index.css) as hex; a test keeps them equal
 BAND_COLOURS = ('#FFAAA7', '#FFBE96', '#FFD384', '#FAEA89', '#D2F399', '#AEF1BB', '#A2E9CF')
-EXCLUDED_COLOUR = '#DEDEE0'
+EXCLUDED_COLOUR = '#E6E4DF'
 EXCLUDED_PATTERN = 14  # Excel's 'light up' diagonal stripes, like the grid's
 
 

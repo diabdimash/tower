@@ -74,7 +74,7 @@ export function WindowDetail({ assessmentId, open, along, limits, onOpen, onShow
             {shown && shown.check === open.check ? <span className="font-normal text-muted-foreground"> of {shown.window_count}</span> : null}
           </h2>
           {shown && !loading && <span className="truncate text-sm text-muted-foreground tabular-nums">at {mm(shown.position_mm)}</span>}
-          {loading && <Loader2 className="size-4 animate-spin text-primary" aria-label="Rebuilding" />}
+          {loading && <Loader2 className="size-4 animate-spin text-link" aria-label="Rebuilding" />}
           <div className="ml-auto flex items-center gap-1">
             <Button variant="outline" size="sm" title="The window's readings in the scan's grid, outlined" onClick={() => onShowInGrid(open)}>
               <Grid3x3 />

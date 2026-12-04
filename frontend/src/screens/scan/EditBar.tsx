@@ -50,7 +50,7 @@ function Saved({ scanId, status, onRetry }: { scanId: string; status: SaveStatus
   const label = {
     saved: <><Check className="text-emerald-600" />Saved{"version" in status && <span className="text-muted-foreground">· v{status.version}</span>}</>,
     unsaved: <><History className="text-muted-foreground" />{"count" in status && plural(status.count, "unsaved edit")}</>,
-    saving: <><Loader2 className="animate-spin text-primary" />Saving…</>,
+    saving: <><Loader2 className="animate-spin text-link" />Saving…</>,
     retrying: <><CloudOff className="text-destructive" />Not saved · retrying</>,
     refused: <><CloudOff className="text-destructive" />Not saved</>,
   }[status.state];

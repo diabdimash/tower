@@ -164,7 +164,7 @@ export function BatchTable(props: Props) {
                 {showState && (
                   <td className="px-2 py-1.5 whitespace-nowrap">
                     {running.has(id) ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-primary">
+                      <span className="inline-flex items-center gap-1 text-xs text-link">
                         <Loader2 className="size-3 animate-spin" />
                         Assessing{running.get(id) != null ? ` ${Math.round((running.get(id) ?? 0) * 100)}%` : ""}
                       </span>

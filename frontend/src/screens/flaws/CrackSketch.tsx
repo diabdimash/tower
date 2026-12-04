@@ -57,7 +57,7 @@ export function CrackSketch({ shape }: { shape: CrackShape }) {
       <figcaption className="flex flex-wrap gap-x-4 text-xs text-muted-foreground tabular-nums">
         <span title="Crack depth over wall thickness">a/B {s.aOverB === null ? "–" : r3.format(s.aOverB)}</span>
         <span title="Crack depth over crack length">a/2c {s.aOver2c === null ? "–" : r3.format(s.aOver2c)}</span>
-        {s.embedded && <span className="text-primary">p {f.format(shape.p)} mm, dashed</span>}
+        {s.embedded && <span className="text-link">p {f.format(shape.p)} mm, dashed</span>}
       </figcaption>
       {s.problems.map((p) => (
         <p key={p} className="flex items-start gap-1 text-xs text-destructive">

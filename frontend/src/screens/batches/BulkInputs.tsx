@@ -218,7 +218,7 @@ function Row(props: { field: Field; sheet: BulkSheet; typed: Typed; problem?: st
         <label htmlFor={id} className="flex min-w-0 items-center gap-1 text-sm" title={field.help}>
           <span className="truncate">{field.label}</span>
           {field.unit && <span className="shrink-0 text-xs text-muted-foreground">{field.unit}</span>}
-          {isTyped && <Dot className="-mx-1 size-5 shrink-0 text-primary" aria-label="typed" />}
+          {isTyped && <Dot className="-mx-1 size-5 shrink-0 text-link" aria-label="typed" />}
         </label>
         {control}
         {isTyped ? (

@@ -296,7 +296,7 @@ export function FlawScreen({ flawId }: { flawId: string }) {
             </div>
           )}
           {!sheet.is_set && (
-            <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-primary/30 bg-accent px-3 py-2 text-sm text-accent-foreground">
+            <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-link/30 bg-link-soft px-3 py-2 text-sm text-foreground">
               <CircleAlert className="size-4 shrink-0" />
               <span>This flaw has no inputs yet: these are the defaults. Change any, or fill them from a preset, and they're saved as the flaw's.</span>
               <Button size="sm" variant="outline" className="ml-auto" onClick={() => void inputs.keepDefaults()}>

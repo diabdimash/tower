@@ -31,7 +31,7 @@ export function RunStrip({ view, run, onCancel, onAgain, onDismiss, action }: Pr
       <Icon
         className={cn(
           "size-4 shrink-0",
-          working && "animate-spin text-primary",
+          working && "animate-spin text-link",
           view.tone === "done" && "text-emerald-600",
           view.tone === "problem" && "text-destructive",
           view.tone === "quiet" && "text-muted-foreground",

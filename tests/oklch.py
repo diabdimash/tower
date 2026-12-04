@@ -31,8 +31,11 @@ def light_tokens() -> Dict[str, str]:
     css = INDEX_CSS.read_text(encoding='utf-8')
     root = css[css.index(':root'):]
     root = root[:root.index('}')]
-    return {name: oklch_to_hex(float(l), float(c), float(h))
-            for name, l, c, h in re.findall(r'--([\w-]+):\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)', root)}
+    tokens = {name: oklch_to_hex(float(l), float(c), float(h))
+              for name, l, c, h in re.findall(r'--([\w-]+):\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)', root)}
+    tokens.update((name, '#' + value.upper())
+                  for name, value in re.findall(r'--([\w-]+):\s*#([0-9a-fA-F]{6})\b', root))
+    return tokens
 
 
 if __name__ == '__main__':

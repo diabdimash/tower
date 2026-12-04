@@ -392,7 +392,7 @@ function FocusLine(props: {
       <span className="font-medium">
         {value === undefined || Number.isNaN(value) ? "no reading" : `${readingFormat.format(value)} mm`}
       </span>
-      {state === "unsaved" && <span className="text-primary">edited · saving</span>}
+      {state === "unsaved" && <span className="text-link">edited · saving</span>}
       {state === "conflict" && <span className="text-destructive">conflicts with a save made elsewhere</span>}
       {state === null && code !== undefined && <span className="text-muted-foreground">{names[String(code)] ?? ""}</span>}
       {noticeLine}

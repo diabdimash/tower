@@ -35,7 +35,7 @@ export function InputRow(props: {
       >
         <span className={cn("truncate", notUsed && "line-through decoration-muted-foreground/50")}>{field.label}</span>
         {fromPreset && (
-          <span title="Changed from the preset" className="text-primary">
+          <span title="Changed from the preset" className="text-link">
             <Dot className="-mx-1.5 size-5" />
           </span>
         )}
@@ -66,7 +66,7 @@ export function InputRow(props: {
               onBlur={onCommit}
               onKeyDown={(e) => e.key === "Enter" && onCommit()}
               style={field.unit ? { paddingRight: `${1.1 + field.unit.length * 0.45}rem` } : undefined}
-              className={cn("text-right", state.state !== "saved" && !refused && "border-primary/60", notUsed && "text-muted-foreground")}
+              className={cn("text-right", state.state !== "saved" && !refused && "border-link/60", notUsed && "text-muted-foreground")}
             />
             {field.unit && (
               <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">
