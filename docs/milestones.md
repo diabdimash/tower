@@ -571,3 +571,66 @@ Done as:
   - "View from inside" stands the camera in the bore near one end, looking along it;
   - from inside, or through an open end, the cell under the pointer is found where the ray meets the bore, so hovering and picking work there as outside.
 
+
+## M11 — Ship v2 (planned)
+
+v2 as an installed desktop app that engineers use in place of v1: one installer, their v1 work brought across on request, `.corr` and `.flaw` files opening in it, and updates through the channel v1 already reads. ADR 0005 holds v2's release until its screens cover the main workflows; with M9 and M10 they do.
+
+Decided (2026-12-05):
+- **Side by side.**
+  - v2 installs as its own app, "Tower 2" (a new installer id), next to v1, which stays as a fallback until a later release retires it.
+  - `.corr` and `.flaw` files open in v2.
+  - Each app keeps its own data folder: v1 `%LOCALAPPDATA%\Tower`, v2 `%LOCALAPPDATA%\Tower2` (ADR 0004).
+- **v1's work is offered, never taken.**
+  - When v2 finds a v1 data folder, it says what would come across and imports only when asked.
+  - Running it again picks up work done in v1 since. The import already skips what came across before.
+- **One update channel.**
+  - v2 is published in the same `latest.json` on the shared drive that v1 checks, in the same format.
+  - v1 users see a banner leading to v2's installer, and v2 checks the same file for its own updates.
+- **2.0.0.** The app's version is 2.0.0; the engine keeps its own number (now 2.0.1), shown beside it.
+
+What exists:
+- the desktop window (`api/desktop.py`: the API and the built frontend on a free port in pywebview, a package path opening its dialog);
+- the v1 import as a service and a job (M3), with no screen yet;
+- v1's build pipeline (`build/`: Cython, PyInstaller, Inno Setup, versioning) and update client (`update/`), both still building and checking v1.
+
+Slices, in order, each verifiable on its own:
+
+1. **Version and identity.**
+   - `version.json` at 2.0.0, read by the backend and shown in the status bar and Settings · Data folder with the engine's version.
+   - The app's name, "Tower 2", in the window title and the installer.
+   - When installed, a log file per day in the data folder's `logs`, ASCII only, as v1's frozen builds need.
+   - A failure at start is shown in a plain error window rather than nothing.
+2. **Bring in v1's work.**
+   - An API over the existing import: whether a v1 folder is found, its plan (scans, batches, presets, flaws, flaw batches, fatigue presets; new and already here), start, and follow the job.
+   - Home shows it when a v1 folder is found and anything in it is not here yet. Settings · Data folder offers it always, with another v1 folder chosen by Browse.
+   - The plan is shown before anything is written; progress while it runs; at the end, what came across and what couldn't, each named.
+   - Checked on a copy of v1's own data folder. Its counts match the inspect folder made from the same data by script, and running it again adds nothing.
+3. **Updates.**
+   - `/api/update` reads `latest.json` from the shared drive (unreachable is not an error, just no news), compared with 2.0.0.
+   - A banner in the app's shell: the new version, its notes, and the installer's link opened in Explorer.
+   - The file's format stays exactly what v1's client reads, so the same entry tells v1 users about v2. A test reads it with v1's own parser.
+4. **The bundle.**
+   - PyInstaller builds from `api/desktop.py`: the built frontend, the database migrations, `version.json` and `CHANGELOG.json`. Every job task module is declared, since workers import them by name.
+   - It leaves out v1's `app/` with NiceGUI, PyVista and VTK, which v2 doesn't use.
+   - `build/cython_modules.txt` lists v2's business logic: the engine as now, and `backend/` services and domain with calculations or file formats. The API, migrations and `__init__` files stay Python, by its own rule.
+   - `python build/build.py dev` and `release` build v2; v1's build is kept as is, under its own command, while v1 is supported.
+   - Checked:
+     - the built app opens, assesses a scan through the job runner (spawned workers);
+     - it exports, shares and opens a package;
+     - it opens the 466k scan in 3D, all without Python installed.
+5. **The installer.**
+   - Inno Setup for "Tower 2": its own id and install folder, Start-menu and desktop shortcuts, and `.corr` and `.flaw` associated with v2, which opens a package given on its command line (M7).
+   - Installing over an older v2 closes it first and keeps its data. Uninstalling leaves the data folder.
+   - v1's installer and data are not touched.
+6. **Release review** — a side-by-side checklist in `docs/reviews/`.
+   - A clean Windows machine, or a virtual one, with v1 1.0.7 installed and used.
+   - Install v2, open it, bring in v1's work, assess, export, open a `.corr` and a `.flaw` by double-click.
+   - The update banner from a test `latest.json`, both in v1 and in v2.
+   - Install over itself, uninstall.
+   - Opening times and memory on the largest scans measured against M4's figures.
+   - Anything found fixed before release.
+7. **Release.**
+   - Build the installer.
+   - With the engineer's go-ahead: copy it to the shared drive and add its entry to `latest.json`.
+   - Tag the commit `v2.0.0` and push.
