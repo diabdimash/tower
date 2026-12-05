@@ -30,23 +30,32 @@ test("the thinnest valid reading in a section", () => {
   assert.equal(thinnestIn(values, [1, 1, 1, 1, 1, 1], 2, { first: 0, end: 3 }), null);
 });
 
-test("the surface is closed round the pipe and its corners take the mean of the cells meeting there", () => {
+test("each cell is a flat block at its own radius, walls where neighbours differ, the wall's thickness at the ends", () => {
   const values = [20, 20, 20, 20, 10, 20, 20, 20];   // 2 rows of 4; one thin reading
   const codes = values.map(() => 12);
   const s = pipeSurface(values, codes, 4, { first: 0, end: 2 }, sizes, 1);
-  assert.equal(s.cells, 8);
-  assert.equal(s.positions.length, 8 * 12);
-  assert.equal(s.indices.length, 8 * 6);
+  const radiusAt = (quad: number, corner: number) => Math.hypot(s.positions[quad * 12 + corner * 3 + 1]!, s.positions[quad * 12 + corner * 3 + 2]!);
+  // the thin cell (1,0)'s top: all four corners at 110
+  const top = Array.from({ length: s.quads }, (_, q) => q).find((q) => s.quadCell[q] === 4 && [0, 1, 2, 3].every((k) => Math.abs(radiusAt(q, k) - 110) < 1e-4))!;
+  assert.ok(top !== undefined);
+  // walls: the thin cell differs from 3 neighbours (round both ways, along one way), each wall the higher cell's colour
+  const walls = s.quads - s.cells - 2 * 4;
+  assert.equal(walls, 3);
+  assert.equal(s.walls, true);
   assert.equal(s.lengthMm, 20);
-  const radiusAt = (cell: number, corner: number) => Math.hypot(s.positions[cell * 12 + corner * 3 + 1]!, s.positions[cell * 12 + corner * 3 + 2]!);
-  // cell (0,0)'s corner (1,0) is shared by (0,3), (0,0), (1,3), (1,0) = the thin one: (120+120+120+110)/4
-  assert.ok(Math.abs(radiusAt(0, 3) - 117.5) < 1e-4);
-  // the last column's far corner is the first column's near corner: the sheet closes
-  const last = 3;   // cell (0,3), corner (0,4) is index 1
-  assert.ok(Math.abs(s.positions[last * 12 + 1 * 3 + 1]! - s.positions[0 * 12 + 1]!) < 1e-3);
-  // centred along the pipe
-  assert.equal(s.positions[0], -10);
-  assert.equal(s.positions[1 * 12 + 2 * 3], 0);
+  assert.equal(s.indices.length, s.quads * 6);
+  // the ends: from the inner wall (100) to the cell
+  const ends = Array.from({ length: s.quads }, (_, q) => q).filter((q) => Math.abs(radiusAt(q, 0) - 100) < 1e-4);
+  assert.equal(ends.length, 8);
+});
+
+test("very large sections are drawn as tops only", () => {
+  const cols = 600;
+  const rows = 500;   // 300,000 cells
+  const values = new Float64Array(rows * cols).map((_, i) => 20 + (i % 3));
+  const s = pipeSurface(values, new Uint8Array(rows * cols).fill(12), cols, { first: 0, end: rows }, sizes, 10);
+  assert.equal(s.walls, false);
+  assert.equal(s.quads, rows * cols + 2 * cols);
 });
 
 test("rows are as far apart as the scan's own positions say, else as the inputs' s", () => {

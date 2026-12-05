@@ -1,10 +1,10 @@
 // The 3D view's geometry, apart from three.js and React: a section of the scan drawn as the pipe's
 // wall, each reading a cell out from the inner wall by its thickness (the loss below nominal
 // exaggerated on request), its band's colour, and the thinnest valid reading in view. Rows run along
-// the pipe (x, centred on the section), columns round it (column j at angle j/nCols of a turn). The
-// surface is closed: a cell's corners take the mean radius of the cells meeting there, so steps
-// between readings show as slopes rather than gaps. Nothing here judges a reading: valid readings are
-// those the backend banded (codes 10 and up); the rest sit at the nominal wall, drawn as excluded.
+// the pipe (x, centred on the section), columns round it (column j at angle j/nCols of a turn). Each
+// cell is a flat block at its own radius, as v1 drew them. Nothing here judges a reading: valid
+// readings are those the backend banded (codes 10 and up); the rest sit at the nominal wall, drawn as
+// excluded.
 
 export type PipeSizes = {
   innerRadiusMm: number;   // the internal diameter's half
@@ -15,9 +15,12 @@ export type PipeSizes = {
 export type Section = { first: number; end: number };   // rows [first, end)
 
 export type PipeSurface = {
-  positions: Float32Array;   // 4 corners a cell, xyz each
-  corners: Uint8Array;       // each corner's place in its cell (0 or 1, along then round), for drawing cell edges
-  indices: Uint32Array;      // 2 triangles a cell
+  positions: Float32Array;   // 4 corners a quad (a block's top, a wall between blocks, an end), xyz each
+  corners: Uint8Array;       // each corner's place in its quad (0 or 1 each way), for drawing edges
+  indices: Uint32Array;      // 2 triangles a quad
+  quadCell: Uint32Array;     // the cell whose colour each quad takes
+  quads: number;
+  walls: boolean;            // whether the walls between blocks are drawn (not for very large sections)
   cellCodes: Uint8Array;     // each cell's reading class, in section order (row-major)
   radius: Float32Array;      // each cell's radius as drawn
   cells: number;
@@ -55,7 +58,15 @@ export function cellRadius(value: number, code: number, sizes: PipeSizes, depth:
   return Math.max(sizes.innerRadiusMm + 0.05 * sizes.nominalMm, r);   // never through the inner wall
 }
 
-/** The section's outer surface: a closed sheet of cells round the pipe and along it (one pass, no allocation a cell). */
+/** Above this many cells a section is drawn without the walls between blocks: its cells are too small on screen for them to show. */
+export const MAX_WALLED_CELLS = 250_000;
+const WALL_EPS_MM = 0.01;
+
+/**
+ * The section as blocks, as v1 drew them: each cell flat at its own radius, a wall between neighbours
+ * where they differ (coloured as the higher one, its side), and at the section's two ends the wall's
+ * thickness from the inner wall out. Built in one pass with no allocation a cell.
+ */
 export function pipeSurface(values: ArrayLike<number>, codes: ArrayLike<number>, nCols: number, section: Section, sizes: PipeSizes, depth: number): PipeSurface {
   const rows = section.end - section.first;
   const cells = rows * nCols;
@@ -67,24 +78,12 @@ export function pipeSurface(values: ArrayLike<number>, codes: ArrayLike<number>,
     cellCodes[c] = code;
     radius[c] = cellRadius(values[at] ?? NaN, code, sizes, depth);
   }
-  // Each corner's radius once: the mean of the cells meeting there (two at the section's ends)
-  const cornerR = new Float32Array((rows + 1) * nCols);
-  for (let ci = 0; ci <= rows; ci++) {
-    for (let cj = 0; cj < nCols; cj++) {
-      const left = (cj - 1 + nCols) % nCols;
-      let sum = 0;
-      let n = 0;
-      if (ci > 0) {
-        sum += radius[(ci - 1) * nCols + left]! + radius[(ci - 1) * nCols + cj]!;
-        n += 2;
-      }
-      if (ci < rows) {
-        sum += radius[ci * nCols + left]! + radius[ci * nCols + cj]!;
-        n += 2;
-      }
-      cornerR[ci * nCols + cj] = sum / n;
-    }
-  }
+  const walls = cells <= MAX_WALLED_CELLS;
+  // Room for every quad there could be: tops, a wall round and along each cell, the two end rings
+  const most = cells + (walls ? 2 * cells : 0) + 2 * nCols;
+  const positions = new Float32Array(most * 12);
+  const corners = new Uint8Array(most * 8);
+  const quadCell = new Uint32Array(most);
   const cos = new Float32Array(nCols + 1);
   const sin = new Float32Array(nCols + 1);
   for (let j = 0; j <= nCols; j++) {
@@ -92,41 +91,60 @@ export function pipeSurface(values: ArrayLike<number>, codes: ArrayLike<number>,
     sin[j] = Math.sin((j / nCols) * 2 * Math.PI);
   }
   const lengthMm = rows * sizes.spacingMm;
-  const positions = new Float32Array(cells * 12);
-  const corners = new Uint8Array(cells * 8);
-  const indices = new Uint32Array(cells * 6);
-  const DI = [0, 0, 1, 1];   // the quad's corners: (i, j), (i, j+1), (i+1, j+1), (i+1, j)
-  const DJ = [0, 1, 1, 0];
+  const xOf = (i: number) => i * sizes.spacingMm - lengthMm / 2;
+  let q = 0;
+  // A quad from four (x, r, angle index) corners, in order round its edge; (u, v) for the edge lines
+  const quad = (cell: number, x0: number, x1: number, r00: number, r01: number, r10: number, r11: number, j0: number, j1: number) => {
+    const p = q * 12;
+    const pts: [number, number, number][] = [[x0, r00, j0], [x0, r01, j1], [x1, r11, j1], [x1, r10, j0]];
+    for (let k = 0; k < 4; k++) {
+      const [x, r, j] = pts[k]!;
+      positions[p + k * 3] = x;
+      positions[p + k * 3 + 1] = r * cos[j]!;
+      positions[p + k * 3 + 2] = r * sin[j]!;
+    }
+    corners.set([0, 0, 0, 1, 1, 1, 1, 0], q * 8);
+    quadCell[q] = cell;
+    q += 1;
+  };
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < nCols; j++) {
       const c = i * nCols + j;
-      for (let k = 0; k < 4; k++) {
-        const ci = i + DI[k]!;
-        const cj = j + DJ[k]!;
-        const r = cornerR[ci * nCols + (cj % nCols)]!;
-        const p = c * 12 + k * 3;
-        positions[p] = ci * sizes.spacingMm - lengthMm / 2;
-        positions[p + 1] = r * cos[cj]!;
-        positions[p + 2] = r * sin[cj]!;
-        corners[c * 8 + k * 2] = DI[k]!;
-        corners[c * 8 + k * 2 + 1] = DJ[k]!;
+      const r = radius[c]!;
+      quad(c, xOf(i), xOf(i + 1), r, r, r, r, j, j + 1);   // its top
+      if (!walls) continue;
+      const round = i * nCols + ((j + 1) % nCols);        // the next cell round: a wall at angle j+1
+      const rr = radius[round]!;
+      if (Math.abs(rr - r) > WALL_EPS_MM) quad(rr > r ? round : c, xOf(i), xOf(i + 1), r, rr, r, rr, j + 1, j + 1);
+      if (i + 1 < rows) {                                  // the next cell along: a wall at row i+1
+        const along = c + nCols;
+        const ra = radius[along]!;
+        if (Math.abs(ra - r) > WALL_EPS_MM) quad(ra > r ? along : c, xOf(i + 1), xOf(i + 1), r, r, ra, ra, j, j + 1);
       }
-      const v = c * 4;
-      const t = c * 6;
-      indices[t] = v;
-      indices[t + 1] = v + 2;
-      indices[t + 2] = v + 1;
-      indices[t + 3] = v;
-      indices[t + 4] = v + 3;
-      indices[t + 5] = v + 2;
     }
   }
-  return { positions, corners, indices, cellCodes, radius, cells, rows, cols: nCols, spacingMm: sizes.spacingMm, lengthMm, outerRadiusMm: sizes.innerRadiusMm + sizes.nominalMm };
+  // The ends: the wall's thickness from the inner wall to each end cell
+  const rIn = sizes.innerRadiusMm;
+  for (let j = 0; j < nCols; j++) {
+    const first = j;
+    const last = (rows - 1) * nCols + j;
+    quad(first, xOf(0), xOf(0), rIn, rIn, radius[first]!, radius[first]!, j, j + 1);
+    quad(last, xOf(rows), xOf(rows), rIn, rIn, radius[last]!, radius[last]!, j, j + 1);
+  }
+  const indices = new Uint32Array(q * 6);
+  for (let k = 0; k < q; k++) {
+    const v = k * 4;
+    indices.set([v, v + 2, v + 1, v, v + 3, v + 2], k * 6);
+  }
+  return {
+    positions: positions.subarray(0, q * 12), corners: corners.subarray(0, q * 8), indices, quadCell: quadCell.subarray(0, q), quads: q,
+    cellCodes, radius, cells, rows, cols: nCols, walls, spacingMm: sizes.spacingMm, lengthMm, outerRadiusMm: sizes.innerRadiusMm + sizes.nominalMm,
+  };
 }
 
 /**
  * The cell a ray (in the pipe's own coordinates) meets first, or null: where it crosses the cylinder
- * at the nominal outer radius, then again at that cell's own radius, so a deep dent is picked right.
+ * at the nominal outer radius, then again at that cell's own radius, so a block in a deep dent is picked right.
  * No triangle is tested, so it stays quick at hundreds of thousands of cells.
  */
 export function cellUnderRay(origin: [number, number, number], dir: [number, number, number], surface: PipeSurface): number | null {

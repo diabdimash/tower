@@ -3,8 +3,9 @@
 // thickness and in its band's colour, as the grid colours it. The loss below nominal can be
 // exaggerated so it shows. The whole scan's strip above picks the section (click or drag); the
 // newest assessment's lowest windows are boxed on it, and the view opens on the thinnest reading.
-// Hovering a cell says what it is; a click opens it in the Readings tab.
-import { RotateCcw } from "lucide-react";
+// Hovering a cell says what it is; a click picks it: outlined, with its angle round from 0° and its
+// place along on the ruler, as v1 showed them, and a card to open it in the Readings tab.
+import { Grid3x3, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -30,6 +31,7 @@ const DEPTHS = [1, 5, 10, 20];
 const IN = 25.4;
 const mm3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const metres = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
+const one = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
 type Opened = { scan: Scan; readings: Readings; sheet: ScanInputs };
 
@@ -45,6 +47,14 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
   const [centre, setCentre] = useState<number | null>(null);
   const [reset, setReset] = useState(0);
   const [hover, setHover] = useState<{ cell: number; x: number; y: number } | null>(null);
+  const [picked, setPicked] = useState<[number, number] | null>(null);   // [row, col] in the scan
+
+  // Esc lets the picked cell go
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPicked(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const colours = useBandColours();
 
   useEffect(() => {
@@ -98,8 +108,12 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
     return cellCentre(thinnest[0], thinnest[1], section, nCols, sizes, cellRadius(ready.readings.values[i]!, classes.codes[i]!, sizes, depth));
   }, [thinnest?.[0], thinnest?.[1], section, depth]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The picked cell in this section (none when it lies outside), and where the section starts along the scan
+  const pickedCell = picked && section && picked[0] >= section.first && picked[0] < section.end ? (picked[0] - section.first) * nCols + picked[1] : null;
+  const startLabel = section && ready ? Number.parseFloat(ready.readings.rowLabels[section.first] ?? "") : NaN;
+  const startMm = section && sizes ? (Number.isFinite(startLabel) ? startLabel : section.first * sizes.spacingMm) : 0;
   const where = (row: number, col: number) => `${shownLabel(ready!.readings.rowLabels[row] ?? "")} along, ${shownLabel(ready!.readings.columnLabels[col] ?? "")} round`;
-  const cellOf = (cell: number) => (section ? ([section.first + Math.floor(cell / nCols), cell % nCols] as const) : null);
+  const cellOf = (cell: number): [number, number] | null => (section ? [section.first + Math.floor(cell / nCols), cell % nCols] : null);
   const bandName = (code: number) => classes?.summary.bands.find((b) => b.code === code)?.name;
 
   return (
@@ -111,7 +125,7 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
           go={leave}
         />
         {ready && (
-          <span className="truncate text-muted-foreground tabular-nums">
+          <span className="min-w-0 truncate text-muted-foreground tabular-nums">
             {ready.readings.nRows} × {ready.readings.nCols} · Ø {metres.format(ready.sheet.inputs.external_diameter_in * IN)} mm outside · wall {mm3.format(ready.sheet.inputs.nominal_wall_in * IN)} mm
           </span>
         )}
@@ -141,7 +155,7 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
             endLabel={lastLabel(ready.readings.rowLabels)}
             onJump={setCentre}
           />
-          <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-surface px-4 text-[13px]">
+          <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-surface px-4 py-1.5 text-[13px]">
             <span className="t-label">Section</span>
             <Segmented options={LENGTHS.map(([label, v]) => [label, v])} value={lengthMm} onChange={setLengthMm} />
             <span className="t-label ml-2 whitespace-nowrap" title="How much the loss below nominal is drawn larger than it is, so it shows">
@@ -152,8 +166,8 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
               <RotateCcw />
               Reset view
             </Button>
-            <span className="flex-1" />
-            <span className="truncate text-xs text-muted-foreground tabular-nums">
+            <span className="hidden flex-1 xl:block" />
+            <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
               {shownLabel(ready.readings.rowLabels[section.first] ?? "")} – {lastLabel(ready.readings.rowLabels.slice(0, section.end))} · {metres.format(surface.lengthMm / 1000)} m
               {spacing && !spacing.fromScan ? ` (rows ${metres.format(spacing.mm)} mm apart, the inputs' s)` : ""}
               {thinnest && (
@@ -181,12 +195,43 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
                 fitKey={`${surface.lengthMm}-${reset}`}
                 faceAngle={thinnest ? ((thinnest[1] + 0.5) / nCols) * 2 * Math.PI : Math.PI / 2}
                 onHover={(cell, x, y) => setHover(cell === null ? null : { cell, x, y })}
-                onPick={(cell) => {
-                  const at = cellOf(cell);
-                  if (at) leave(withWalk(`/scans/${scanId}?at=${at[0]}-${at[1]}`, walk));
-                }}
+                selected={pickedCell}
+                startMm={startMm}
+                onPick={(cell) => setPicked(cell === null ? null : cellOf(cell))}
               />
             )}
+            {picked && (() => {
+              const [row, col] = picked;
+              const i = row * nCols + col;
+              const code = classes.codes[i]!;
+              const v = ready.readings.values[i]!;
+              return (
+                <div className="absolute top-3 right-3 z-10 w-64 rounded-md border bg-surface p-3 text-xs shadow-lg">
+                  <div className="flex items-start">
+                    <p className="t-label flex-1">Reading picked</p>
+                    <Button variant="ghost" size="icon" className="-mt-1 -mr-1 size-6" title="Let it go (Esc)" onClick={() => setPicked(null)}>
+                      <X />
+                    </Button>
+                  </div>
+                  <p className="font-mono text-[15px] font-semibold">{Number.isFinite(v) ? `${mm3.format(v)} mm` : "No reading"}</p>
+                  <p className="text-muted-foreground">{code >= 10 ? `${bandName(code)} of nominal` : Number.isFinite(v) ? "excluded by the limits" : ""}</p>
+                  <dl className="mt-2 grid grid-cols-[72px_1fr] gap-y-1">
+                    <dt className="text-muted-foreground">Along</dt>
+                    <dd className="font-mono" style={{ color: "#ef4444" }}>{shownLabel(ready.readings.rowLabels[row] ?? "")}</dd>
+                    <dt className="text-muted-foreground">Round</dt>
+                    <dd className="font-mono" style={{ color: "#3b82f6" }}>
+                      {one.format((col / nCols) * 360)}° · {shownLabel(ready.readings.columnLabels[col] ?? "")}
+                    </dd>
+                    <dt className="text-muted-foreground">Row, col</dt>
+                    <dd className="font-mono">{row + 1}, {col + 1}</dd>
+                  </dl>
+                  <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => leave(withWalk(`/scans/${scanId}?at=${row}-${col}`, walk))}>
+                    <Grid3x3 />
+                    Open in Readings
+                  </Button>
+                </div>
+              );
+            })()}
             {hover && cellOf(hover.cell) && (
               <HoverCard x={hover.x} y={hover.y}>
                 {(() => {
@@ -199,7 +244,7 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
                       <p className="font-mono text-[13px] font-semibold">{Number.isFinite(v) ? `${mm3.format(v)} mm` : "No reading"}</p>
                       <p className="text-muted-foreground">{code >= 10 ? bandName(code) : Number.isFinite(v) ? "excluded by the limits" : ""}</p>
                       <p className="text-muted-foreground">{where(row, col)}</p>
-                      <p className="mt-0.5 text-link">Click to open it in Readings</p>
+                      <p className="mt-0.5 text-link">Click to pick it</p>
                     </>
                   );
                 })()}

@@ -557,4 +557,12 @@ Done as:
   - the whole scan's surface (about 930k triangles) builds in 37 ms and shows in one 173 ms task;
   - it redraws in 1.6 ms median, 3.5 ms at worst, GPU included;
   - the cell under the pointer is found from where the ray crosses the wall, not by testing triangles, so hover stays immediate.
+- Then, as v1 drew them (the engineer preferred sharp blocks to the smoothed surface, and asked for v1's indicators):
+  - each cell a flat block at its own radius, with a wall where neighbours differ, coloured as the higher one, and the wall's thickness shown at the section's two ends. Sections over 250,000 cells (the whole of a large scan) are drawn as tops only, as walls there would be under a pixel;
+  - a ruler under the pipe, the section's length in ten ticks labelled with their place along the scan;
+  - a click picks a cell rather than leaving for Readings:
+    - its outline;
+    - its angle round from 0°: a reference line, a line to the cell and the arc between, labelled in degrees (blue);
+    - where it is along: a ring round the pipe dropping to a marker on the ruler, labelled in mm (red);
+    - a card with its reading, band, place along and round, row and column, and Open in Readings. Esc lets it go.
 
