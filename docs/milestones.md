@@ -666,10 +666,31 @@ Slices, in order, each verifiable on its own:
        - Exported: the readings as Excel (1.7 MB, 3.6 s), a batch as v1's 7-sheet workbook, the batch as a .corr and the flaws as a .flaw.
        - Closing the window stopped every process; the log had no warnings.
      - Python was taken off the PATH, not uninstalled; slice 6 runs it on a clean machine.
-5. **The installer.**
+5. **The installer** (done).
    - Inno Setup for "Tower 2": its own id and install folder, Start-menu and desktop shortcuts, and `.corr` and `.flaw` associated with v2, which opens a package given on its command line (M7).
    - Installing over an older v2 closes it first and keeps its data. Uninstalling leaves the data folder.
    - v1's installer and data are not touched.
+   Done as:
+   - `python build/build.py release` now ends with the installer, and `installer` builds it alone from `dist/Tower2`. The output is `dist/installer/Setup_Tower2_2.0.0.exe` (54 MB). `build/tower2.py` writes its Inno Setup script (`dist/installer/Tower2.iss`).
+   - Tower 2 has its own AppId (`687EF55F-...`, kept for good), name and folder (`Program Files\Tower 2`), so it installs beside v1.
+     - It installs for everyone by default, as v1 does. "Just for me" can be chosen in its first dialog (or `/CURRENTUSER`); it needs no administrator and installs to `%LOCALAPPDATA%\Programs\Tower 2`.
+     - There is one Start-menu shortcut (no folder), and a desktop shortcut unless unticked.
+   - `.corr` and `.flaw` open `Tower2.exe "<file>"`, so a double-click opens the window on the package's dialog (M7).
+     - Where .corr has been opened with v1 before, Windows asks once which app to use, listing Tower and Tower 2, and remembers the answer. That is Windows' rule when a second app takes a file type; an installer can't choose for the engineer. .flaw, which only Tower 2 opens, opens directly.
+     - Uninstalling removes Tower 2's file types and gives .corr back to v1 when v1 is still installed.
+   - Installing (or uninstalling) closes a running Tower 2 first:
+     - first as its window's close button does, so its server and jobs stop cleanly, and an interrupted job resumes at the next start;
+     - then forced only for what is still running after 10 s.
+     - The old version's program files (`_internal`) are removed before the new ones go in, so nothing of an older version outlives an update. The data folder is never the installer's: uninstalling leaves it.
+   - Checked on this machine, "just for me" (installing for everyone needs an administrator's approval, which slice 6 covers on a clean machine):
+     - Installed in 15 s, with the shortcuts, file types and an entry in Apps.
+     - A .corr opened through its registered command and its 3 scans imported. Then, with Tower 2 running, the installer ran over it: Tower 2 closed itself cleanly (its log ends "closed"), the program files were replaced, and the data was kept.
+     - A .flaw double-clicked in Windows then opened the installed Tower 2 on its package, with the 3 scans still there.
+     - Uninstalled while running: Tower 2 closed cleanly, and the program folder, shortcuts, file types and Apps entry went. .corr went back to v1 and the data folder stayed.
+     - v1's install (6,566 files), its .corr type and its data folder (560 files) were compared before and after and are unchanged.
+   - Found for slice 6:
+     - In the window, anything the frontend keeps in the browser's storage lasts only until Tower 2 closes. The window runs WebView2 in private mode, on a new port each time. So Home's "Not now" on the v1 offer, for one, is forgotten at the next start.
+     - A package double-clicked while Tower 2 is open starts a second Tower 2 on the same data folder, rather than opening it in the first.
 6. **Release review** — a side-by-side checklist in `docs/reviews/`.
    - A clean Windows machine, or a virtual one, with v1 1.0.7 installed and used.
    - Install v2, open it, bring in v1's work, assess, export, open a `.corr` and a `.flaw` by double-click.

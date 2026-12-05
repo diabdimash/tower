@@ -82,3 +82,54 @@ def test_the_exe_carries_tower_2s_version(tmp_path):
     info = versioninfo.load_version_info_from_text_file(str(f))
     assert info.ffi.fileVersionMS == (2 << 16) and info.ffi.fileVersionLS == 7
     assert "'ProductName', 'Tower 2'" in str(info) and "'ProductVersion', '2.0.0'" in str(info)
+
+
+# ---------------------------------------------------------------------------
+# The installer (M11 slice 5)
+
+V1_APP_ID = '07e39a81-c1b0-4537-b13d-951340aa4452'   # build/installer_build.py
+
+
+@pytest.fixture
+def iss(tmp_path):
+    return tower2.installer_script({'name': 'Tower 2', 'version': '2.0.0', 'build': 3}, tmp_path / 'Tower2')
+
+
+def test_tower_2_installs_beside_v1(iss):
+    assert f'AppId={{{{{tower2.APP_ID}}}' in iss and V1_APP_ID.lower() not in iss.lower()
+    assert 'AppName=Tower 2' in iss and r'DefaultDirName={autopf}\Tower 2' in iss
+    assert 'OutputBaseFilename=Setup_Tower2_2.0.0' in iss and 'VersionInfoVersion=2.0.0.3' in iss
+    assert r'Name: "{autoprograms}\Tower 2"' in iss and r'Name: "{autodesktop}\Tower 2"' in iss
+
+
+def test_packages_open_in_tower_2(iss):
+    """Double-clicked, a package is given to Tower2.exe as its one argument, as api/desktop.py takes it."""
+    for ext, file_type, _ in tower2.FILE_TYPES:
+        assert rf'Subkey: "Software\Classes\{ext}"; ValueType: string; ValueName: ""; ValueData: "{file_type}"' in iss
+        assert (rf'Subkey: "Software\Classes\{file_type}\shell\open\command"; ValueType: string; ValueName: ""; '
+                r'ValueData: """{app}\Tower2.exe"" ""%1"""') in iss
+    assert {ext for ext, _, _ in tower2.FILE_TYPES} == {'.corr', '.flaw'}
+    assert r"RegWriteStringValue(HKA, 'Software\Classes\.corr', '', 'Tower.Package')" in iss   # back to v1
+
+
+def test_an_update_closes_tower_2_and_replaces_its_program_files(iss):
+    assert 'function PrepareToInstall' in iss and 'CloseTower;' in iss
+    assert "'/im Tower2.exe'" in iss and "'/f /t /im Tower2.exe'" in iss   # asked first, forced after
+    assert r'Type: filesandordirs; Name: "{app}\_internal"' in iss
+    assert 'UninstallDelete' not in iss   # the data folder is never the installer's
+
+
+def test_the_installer_compiles(tmp_path, monkeypatch):
+    iscc = next((p for p in tower2.ISCC_PLACES if p.is_file()), None)
+    if iscc is None:
+        pytest.skip('Inno Setup 6 is not installed')
+    import subprocess
+    dist = tmp_path / 'Tower2'
+    dist.mkdir()
+    (dist / 'Tower2.exe').write_bytes(b'MZ')
+    monkeypatch.setattr(tower2, 'INSTALLER_DIR', tmp_path / 'out')
+    iss = tmp_path / 'Tower2.iss'
+    iss.write_text(tower2.installer_script({'name': 'Tower 2', 'version': '2.0.0', 'build': 0}, dist), encoding='utf-8')
+    result = subprocess.run([str(iscc), '/Q', str(iss)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / 'out' / 'Setup_Tower2_2.0.0.exe').is_file()

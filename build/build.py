@@ -5,7 +5,8 @@ build is kept as it was, under v1-, while v1 is supported.
 
 Usage:
     python build/build.py dev             # Tower 2: frontend + PyInstaller (fast, no protection)
-    python build/build.py release         # Tower 2: frontend + Cython + PyInstaller
+    python build/build.py release         # Tower 2: frontend + Cython + PyInstaller + installer
+    python build/build.py installer       # Tower 2: the installer, from dist/Tower2 as it is
     python build/build.py cython          # Tower 2: compile and check protected modules only
     python build/build.py clean           # Tower 2: remove its build output
 
@@ -34,9 +35,15 @@ def cmd_tower2_dev():
 
 
 def cmd_tower2_release():
-    """Tower 2: frontend + Cython + PyInstaller."""
+    """Tower 2: frontend + Cython + PyInstaller + installer."""
     from build import tower2
     tower2.release()
+
+
+def cmd_tower2_installer():
+    """Tower 2: the installer, from dist/Tower2 as it is."""
+    from build import tower2
+    tower2.build_installer()
 
 
 def cmd_tower2_cython():
@@ -191,6 +198,7 @@ def _check_deps():
 COMMANDS = {
     'dev': cmd_tower2_dev,
     'release': cmd_tower2_release,
+    'installer': cmd_tower2_installer,
     'cython': cmd_tower2_cython,
     'clean': cmd_tower2_clean,
     'v1-dev': cmd_dev,
