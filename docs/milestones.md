@@ -623,10 +623,18 @@ Slices, in order, each verifiable on its own:
      - the readings of 25 sampled scans the same, value for value.
      - The import took 2 min 19 s with none failed.
      - Run again, it brought nothing: all 2,239 were here already, the counts didn't change, and v1's folder was left as it was, byte for byte, with no files added.
-3. **Updates.**
+3. **Updates** (done).
    - `/api/update` reads `latest.json` from the shared drive (unreachable is not an error, just no news), compared with 2.0.0.
    - A banner in the app's shell: the new version, its notes, and the installer's link opened in Explorer.
    - The file's format stays exactly what v1's client reads, so the same entry tells v1 users about v2. A test reads it with v1's own parser.
+   Done as:
+   - `backend/services/updates.py` reads the shared `latest.json` (or `TOWER2_UPDATE_FILE`, to try a release before it is shared), in v1's format: version, `download_url`, `release_notes` (a list or one text), `size_mb`.
+     - Versions compare as v1 compares them: the first four dotted numbers.
+     - A file that is missing, unreadable, not JSON or slower than 5 s (a drive mounted but offline) is no news.
+     - `entry()` writes a release's entry in that format; slice 7 uses it. A test reads such an entry with v1's own `UpdateChecker`: v1 at 1.0.7 sees 2.0.0, with its installer, notes and size.
+   - `GET /api/update` gives the version running and the newer one, if any. `POST /api/update/installer` selects the installer in Explorer, or opens a web address in the browser. It only ever opens the one the file names, read again when pressed, and gives 409 when there is none or the file isn't where the entry says.
+   - The banner, over the top right of the shell, asks once when the window opens. It shows the new version, its size, and up to four notes (more on request), with Later and Show installer.
+   - Checked against a test file naming 2.0.1: the banner showed it, and Show installer opened Explorer on the installer's folder. Naming 2.0.0, or no file at all, showed nothing. The real shared file is read too: it names 1.0.7, so v2 has no news from it.
 4. **The bundle.**
    - PyInstaller builds from `api/desktop.py`: the built frontend, the database migrations, `version.json` and `CHANGELOG.json`. Every job task module is declared, since workers import them by name.
    - It leaves out v1's `app/` with NiceGUI, PyVista and VTK, which v2 doesn't use.

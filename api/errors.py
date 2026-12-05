@@ -44,6 +44,7 @@ from backend.services.joint_lists import JointListRefused
 from backend.store.jobs import JobBusy, JobFinished, JobNotFound
 from backend.store.presets import PresetNameTaken, PresetNotFound
 from backend.services.package_import import PackageNotReady
+from backend.services.updates import NoUpdate
 from backend.services.v1_import import V1FolderRefused, V1ImportRunning
 from backend.store.scans import ReadingsVersionNotFound, ScanNotFound
 
@@ -58,7 +59,8 @@ CONFLICTS = (PackageNotReady, NoScanInputs, NoFlawInputs, NoHistogram, DetailUna
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
              NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken,
              HistogramSourceTaken, FlawBusy, FatiguePresetNameTaken,
-             ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible, V1ImportRunning)
+             ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible, V1ImportRunning,
+             NoUpdate)
 
 
 class Problem(BaseModel):

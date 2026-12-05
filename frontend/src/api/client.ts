@@ -758,3 +758,16 @@ export function startV1Import(folder?: string | null) {
 export function fetchV1Import(jobId: string) {
   return data(api.GET("/api/v1-import/{job_id}", { params: { path: { job_id: jobId } } }));
 }
+
+export type UpdateNews = Schemas["UpdateNews"];
+export type Update = Schemas["Update"];
+
+/** Whether the shared update file names a newer version than this one. An unreachable file is no news. */
+export function fetchUpdate() {
+  return data(api.GET("/api/update"));
+}
+
+/** Show the newer version's installer in Explorer (a web address opens in the browser). */
+export function showInstaller() {
+  return data(api.POST("/api/update/installer"));
+}

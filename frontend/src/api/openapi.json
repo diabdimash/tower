@@ -7454,6 +7454,67 @@
         "title": "StressHistogram",
         "type": "object"
       },
+      "Update": {
+        "properties": {
+          "installer": {
+            "title": "Installer",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "size_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Mb"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "notes",
+          "installer"
+        ],
+        "title": "Update",
+        "type": "object"
+      },
+      "UpdateNews": {
+        "description": "What the update file says, against the version running.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Update"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current"
+        ],
+        "title": "UpdateNews",
+        "type": "object"
+      },
       "V1HistogramChoice": {
         "description": "The stress histogram a v1 session or result was for: its source folder, depth and zone.",
         "properties": {
@@ -15939,6 +16000,110 @@
         "summary": "Cancel Single Run",
         "tags": [
           "single runs"
+        ]
+      }
+    },
+    "/api/update": {
+      "get": {
+        "description": "The version running and, when the update file names a newer one, that one. An unreachable file is no news.",
+        "operationId": "check",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateNews"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "update"
+        ]
+      }
+    },
+    "/api/update/installer": {
+      "post": {
+        "description": "Show the newer version's installer in Explorer (or a web address in the browser); 409 when there is none.",
+        "operationId": "show_installer",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Update"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Show Installer",
+        "tags": [
+          "update"
         ]
       }
     },

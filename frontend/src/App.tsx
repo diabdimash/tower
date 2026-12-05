@@ -1,5 +1,6 @@
 // The app shell: navigation on the left, the current screen on the right, and
-// a status bar saying which engine and data folder this window is working on.
+// a status bar saying which engine and data folder this window is working on, and a newer version when
+// there is one (M11).
 // Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
 // the batches (/batches) and one batch (/batches/<id>), and the settings (/settings/…: the data folder,
 // for fatigue, the flaw list (/flaws), one flaw (/flaws/<id>), the flaw batches (/flaw-batches) and one
@@ -12,6 +13,7 @@ import { Redirect, Route, Switch } from "wouter";
 import { api, data } from "@/api/client";
 import { CommandPalette } from "@/components/CommandPalette";
 import { Sidebar } from "@/components/Sidebar";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { isPackage, onOpenPackage, openPackage, type PackageToOpen } from "@/lib/openPackage";
 import { BatchList } from "@/screens/batches/BatchList";
 import { FatiguePresetsScreen } from "@/screens/fatiguePresets/FatiguePresetsScreen";
@@ -142,6 +144,7 @@ export function App() {
         </main>
       </div>
       <CommandPalette />
+      <UpdateBanner />
       {opening && <PackageDialog what={opening} onClose={() => setOpening(null)} onImported={() => setImported((n) => n + 1)} />}
       <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-surface px-3 text-xs text-muted-foreground">
         {health.state === "ready" && (
