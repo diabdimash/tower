@@ -534,3 +534,19 @@ Slices, in order, each verifiable on its own:
       - the strip's windows didn't follow the engine's slicing.
     - A batch, a flaw batch and their lists took the crumbs header the other pages have.
     - Backend 450 and frontend 133 tests pass; the regression corpus is identical.
+
+## M10 — The 3D viewer (done)
+
+The scan's third tab, carried forward since M4: the pipe's wall in 3D in the browser, where v1 opened a separate PyVista window.
+
+Done as:
+- `/scans/<id>/3d`, beside Assessment and Readings. It loads three.js in its own chunk (143 KB gzipped), only when opened.
+- **What is drawn.** A section of the scan at true scale round and along. Each reading is a cell standing out from the inner wall by its thickness, in its band's colour as the grid colours it; excluded readings sit at the nominal wall. The inner wall is drawn too.
+  - Corners take the mean of the cells meeting there, so the surface is closed.
+  - The loss below nominal can be drawn true or ×5, ×10 (the default) or ×20, so it shows.
+  - Rows are as far apart as the scan's own positions say (the Readings tab's), or the inputs' s when its positions aren't numbers.
+- **Choosing the section.** The whole-scan strip of the Readings tab picks it by click or drag, the newest assessment's lowest windows boxed on it (shared with Readings, `scan/lowWindows.ts`). The section can be 1 m, 3 m, 10 m or the whole scan.
+- **Opening.** The view opens on the scan's thinnest valid reading, turned to face it, with a pin on the thinnest reading in view.
+- **Using it.** Drag turns it, the wheel zooms, a right drag moves it, and it is drawn only when something changes. Hovering a cell gives its reading, band and position. A click opens that reading in the Readings tab (`?at=row-col`).
+- Its geometry (`scan/pipe3d.ts`) is tested apart from three.js.
+

@@ -1,0 +1,283 @@
+// A scan's 3D view (/scans/<id>/3d), the third tab beside Assessment and Readings: a section of the
+// pipe's wall drawn to scale round and along, each reading a cell out from the inner wall by its
+// thickness and in its band's colour, as the grid colours it. The loss below nominal can be
+// exaggerated so it shows. The whole scan's strip above picks the section (click or drag); the
+// newest assessment's lowest windows are boxed on it, and the view opens on the thinnest reading.
+// Hovering a cell says what it is; a click opens it in the Readings tab.
+import { RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useSearch } from "wouter";
+
+import { api, data, fetchAssessmentStates, fetchInputSheet, fetchReadings, type Readings, type Scan, type ScanInputs } from "@/api/client";
+import { Crumbs } from "@/components/Crumbs";
+import { Button } from "@/components/ui/button";
+import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
+import { leaveTo } from "@/lib/leaving";
+import { cn } from "@/lib/utils";
+
+import { Legend } from "./Legend";
+import { lowWindowsOf, type LowWindows } from "./lowWindows";
+import { cellCentre, cellRadius, pipeSurface, rowSpacing, sectionAround, thinnestIn, type PipeSizes } from "./pipe3d";
+import { PipeView, type Rgb } from "./PipeView";
+import { shownLabel } from "./ReadingsGrid";
+import { ScanStrip } from "./ScanStrip";
+import { ScanTabs } from "./ScanTabs";
+import { useReadingClasses } from "./useReadingClasses";
+
+const LENGTHS: [string, number][] = [["1 m", 1000], ["3 m", 3000], ["10 m", 10000], ["Whole", Infinity]];
+const DEPTHS = [1, 5, 10, 20];
+const IN = 25.4;
+const mm3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const metres = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
+
+type Opened = { scan: Scan; readings: Readings; sheet: ScanInputs };
+
+export function Pipe3DScreen({ scanId }: { scanId: string }) {
+  const [, navigate] = useLocation();
+  const walk = walkOf(useSearch());
+  const leave = useCallback((to: string) => void leaveTo(navigate, to), [navigate]);
+  const [opened, setOpened] = useState<Opened | { failed: string } | null>(null);
+  const { classes, failed: classesFailed } = useReadingClasses(scanId, null, undefined);
+  const [low, setLow] = useState<LowWindows>({ windows: [], note: null });
+  const [lengthMm, setLengthMm] = useState(3000);
+  const [depth, setDepth] = useState(10);
+  const [centre, setCentre] = useState<number | null>(null);
+  const [reset, setReset] = useState(0);
+  const [hover, setHover] = useState<{ cell: number; x: number; y: number } | null>(null);
+  const colours = useBandColours();
+
+  useEffect(() => {
+    const abort = new AbortController();
+    Promise.all([data(api.GET("/api/scans/{scan_id}", { params: { path: { scan_id: scanId } } })), fetchReadings(scanId, abort.signal), fetchInputSheet(scanId)]).then(
+      ([scan, readings, sheet]) => setOpened({ scan, readings, sheet }),
+      (e: unknown) => !abort.signal.aborted && setOpened({ failed: e instanceof Error ? e.message : String(e) }),
+    );
+    return () => abort.abort();
+  }, [scanId]);
+
+  const ready = opened && "scan" in opened ? opened : null;
+  const nRows = ready?.readings.nRows ?? 0;
+  const nCols = ready?.readings.nCols ?? 0;
+
+  useEffect(() => {
+    if (!nRows) return;
+    let current = true;
+    fetchAssessmentStates(scanId)
+      .then((states) => lowWindowsOf(states[0], nRows))
+      .then((w) => current && setLow(w), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [scanId, nRows]);
+
+  const spacing = useMemo(() => (ready ? rowSpacing(ready.readings.rowLabels, ready.sheet.inputs.s_mm) : null), [ready]);
+  const sizes: PipeSizes | null = ready && spacing
+    ? { innerRadiusMm: (ready.sheet.inputs.internal_diameter_in * IN) / 2, nominalMm: ready.sheet.inputs.nominal_wall_in * IN, spacingMm: spacing.mm }
+    : null;
+
+  // It opens on the scan's thinnest valid reading
+  useEffect(() => {
+    if (!ready || !classes || centre !== null) return;
+    const t = thinnestIn(ready.readings.values, classes.codes, nCols, { first: 0, end: nRows });
+    setCentre(t ? t[0] : Math.floor(nRows / 2));
+  }, [ready, classes, centre, nCols, nRows]);
+
+  const section = useMemo(
+    () => (sizes && centre !== null ? sectionAround(nRows, centre, lengthMm === Infinity ? nRows * sizes.spacingMm : lengthMm, sizes.spacingMm) : null),
+    [sizes?.spacingMm, centre, lengthMm, nRows],   // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const surface = useMemo(
+    () => (ready && classes && section && sizes ? pipeSurface(ready.readings.values, classes.codes, nCols, section, sizes, depth) : null),
+    [ready, classes, section, depth, sizes?.innerRadiusMm, sizes?.nominalMm],   // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const thinnest = ready && classes && section ? thinnestIn(ready.readings.values, classes.codes, nCols, section) : null;
+  const marker = useMemo(() => {
+    if (!thinnest || !ready || !classes || !section || !sizes) return null;
+    const i = thinnest[0] * nCols + thinnest[1];
+    return cellCentre(thinnest[0], thinnest[1], section, nCols, sizes, cellRadius(ready.readings.values[i]!, classes.codes[i]!, sizes, depth));
+  }, [thinnest?.[0], thinnest?.[1], section, depth]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const where = (row: number, col: number) => `${shownLabel(ready!.readings.rowLabels[row] ?? "")} along, ${shownLabel(ready!.readings.columnLabels[col] ?? "")} round`;
+  const cellOf = (cell: number) => (section ? ([section.first + Math.floor(cell / nCols), cell % nCols] as const) : null);
+  const bandName = (code: number) => classes?.summary.bands.find((b) => b.code === code)?.name;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+        <Crumbs
+          trail={[[walk ? "Batch" : "Scans", walk ? backToBatch(walk) : "/scans"]]}
+          current={ready?.scan.name ?? "Opening…"}
+          go={leave}
+        />
+        {ready && (
+          <span className="truncate text-muted-foreground tabular-nums">
+            {ready.readings.nRows} × {ready.readings.nCols} · Ø {metres.format(ready.sheet.inputs.external_diameter_in * IN)} mm outside · wall {mm3.format(ready.sheet.inputs.nominal_wall_in * IN)} mm
+          </span>
+        )}
+      </header>
+      <ScanTabs
+        current="3d"
+        version={ready?.scan.version ?? null}
+        onAssessment={() => leave(withWalk(`/scans/${scanId}/assessment`, walk))}
+        onReadings={() => leave(withWalk(`/scans/${scanId}`, walk))}
+        on3d={() => undefined}
+      />
+
+      {opened && "failed" in opened && <p className="p-6 text-destructive">Couldn't open the scan: {opened.failed}</p>}
+      {classesFailed && <p className="p-6 text-destructive">Couldn't class the readings: {classesFailed}</p>}
+      {(!ready || !classes) && !(opened && "failed" in opened) && !classesFailed && <p className="p-6 text-muted-foreground">Opening the readings…</p>}
+
+      {ready && classes && section && surface && sizes && (
+        <>
+          <ScanStrip
+            classes={classes.codes}
+            rows={nRows}
+            cols={nCols}
+            shown={{ first: section.first, last: section.end - 1 }}
+            windows={low.windows}
+            windowsNote={low.note}
+            startLabel={shownLabel(ready.readings.rowLabels[0] ?? "")}
+            endLabel={lastLabel(ready.readings.rowLabels)}
+            onJump={setCentre}
+          />
+          <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-surface px-4 text-[13px]">
+            <span className="t-label">Section</span>
+            <Segmented options={LENGTHS.map(([label, v]) => [label, v])} value={lengthMm} onChange={setLengthMm} />
+            <span className="t-label ml-2 whitespace-nowrap" title="How much the loss below nominal is drawn larger than it is, so it shows">
+              Loss drawn
+            </span>
+            <Segmented options={DEPTHS.map((d) => [d === 1 ? "true" : `×${d}`, d])} value={depth} onChange={setDepth} />
+            <Button variant="ghost" size="sm" title="Frame the section again" onClick={() => setReset((n) => n + 1)}>
+              <RotateCcw />
+              Reset view
+            </Button>
+            <span className="flex-1" />
+            <span className="truncate text-xs text-muted-foreground tabular-nums">
+              {shownLabel(ready.readings.rowLabels[section.first] ?? "")} – {lastLabel(ready.readings.rowLabels.slice(0, section.end))} · {metres.format(surface.lengthMm / 1000)} m
+              {spacing && !spacing.fromScan ? ` (rows ${metres.format(spacing.mm)} mm apart, the inputs' s)` : ""}
+              {thinnest && (
+                <>
+                  {" "}
+                  · thinnest here <b className="text-foreground">{mm3.format(ready.readings.values[thinnest[0] * nCols + thinnest[1]]!)} mm</b>, {where(thinnest[0], thinnest[1])} (marked)
+                </>
+              )}
+            </span>
+          </div>
+          <Legend summary={classes.summary} />
+          {!ready.sheet.is_set && (
+            <p className="shrink-0 border-b bg-link-soft px-4 py-1.5 text-xs">This scan has no inputs yet: its pipe is drawn at the default sizes. Set its inputs to draw it as it is.</p>
+          )}
+
+          <div className="relative min-h-[320px] flex-1">
+            {colours && (
+              <PipeView
+                surface={surface}
+                colourOf={colours.of}
+                background={colours.background}
+                markerColour={colours.ink}
+                innerRadiusMm={sizes.innerRadiusMm}
+                marker={marker}
+                fitKey={`${surface.lengthMm}-${reset}`}
+                faceAngle={thinnest ? ((thinnest[1] + 0.5) / nCols) * 2 * Math.PI : Math.PI / 2}
+                onHover={(cell, x, y) => setHover(cell === null ? null : { cell, x, y })}
+                onPick={(cell) => {
+                  const at = cellOf(cell);
+                  if (at) leave(withWalk(`/scans/${scanId}?at=${at[0]}-${at[1]}`, walk));
+                }}
+              />
+            )}
+            {hover && cellOf(hover.cell) && (
+              <HoverCard x={hover.x} y={hover.y}>
+                {(() => {
+                  const [row, col] = cellOf(hover.cell)!;
+                  const i = row * nCols + col;
+                  const code = classes.codes[i]!;
+                  const v = ready.readings.values[i]!;
+                  return (
+                    <>
+                      <p className="font-mono text-[13px] font-semibold">{Number.isFinite(v) ? `${mm3.format(v)} mm` : "No reading"}</p>
+                      <p className="text-muted-foreground">{code >= 10 ? bandName(code) : Number.isFinite(v) ? "excluded by the limits" : ""}</p>
+                      <p className="text-muted-foreground">{where(row, col)}</p>
+                      <p className="mt-0.5 text-link">Click to open it in Readings</p>
+                    </>
+                  );
+                })()}
+              </HoverCard>
+            )}
+            <p className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-muted-foreground">Drag to turn · wheel to zoom · right-drag to move</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The last row label that is one (a scan's last rows can carry none). */
+function lastLabel(labels: string[]): string {
+  for (let i = labels.length - 1; i >= 0; i--) {
+    const shown = shownLabel(labels[i] ?? "");
+    if (shown && shown.toLowerCase() !== "nan") return shown;
+  }
+  return "";
+}
+
+function Segmented<T extends number>({ options, value, onChange }: { options: [string, T][]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div role="group" className="flex h-7 overflow-hidden rounded-[4px] border text-xs">
+      {options.map(([label, v]) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={v === value}
+          onClick={() => onChange(v)}
+          className={cn("px-2.5 whitespace-nowrap", v === value ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function HoverCard({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
+  return (
+    <div className="pointer-events-none absolute z-10 rounded-md border bg-surface px-2.5 py-1.5 text-xs shadow-lg" style={{ left: x + 14, top: y + 14 }}>
+      {children}
+    </div>
+  );
+}
+
+/** The grid's reading-class colours (from the design tokens), the page background and ink, as three.js wants them; again when the scheme changes. */
+function useBandColours(): { of: (code: number) => Rgb; background: Rgb; ink: Rgb } | null {
+  const [colours, setColours] = useState<{ of: (code: number) => Rgb; background: Rgb; ink: Rgb } | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      const root = getComputedStyle(document.documentElement);
+      const rgb = (token: string): Rgb => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = "#888";
+        ctx.fillStyle = root.getPropertyValue(token).trim() || "#888";
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r! / 255, g! / 255, b! / 255];
+      };
+      // As the grid colours them (index.css): codes 10-16 the bands, 1-3 excluded by the limits, 0 no reading
+      const bands = Array.from({ length: 7 }, (_, i) => rgb(`--band-${i}`));
+      const excluded = rgb("--excluded");
+      const none = rgb("--line-strong");
+      setColours({
+        of: (code) => (code >= 10 ? (bands[code - 10] ?? excluded) : code === 0 ? none : excluded),
+        background: rgb("--background"),
+        ink: rgb("--foreground"),
+      });
+    };
+    read();
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", read);
+    return () => scheme.removeEventListener("change", read);
+  }, []);
+  return colours;
+}

@@ -141,7 +141,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
           {going ? "Assessing…" : "Assess"}
         </Button>
       </header>
-      <ScanTabs current="assessment" version={scan?.version ?? null} onAssessment={() => undefined} onReadings={() => void leave(withWalk(`/scans/${scanId}`, walk))} />
+      <ScanTabs current="assessment" version={scan?.version ?? null} onAssessment={() => undefined} onReadings={() => void leave(withWalk(`/scans/${scanId}`, walk))} on3d={() => void leave(withWalk(`/scans/${scanId}/3d`, walk))} />
       {sharing && scan && (
         <ShareDialog what={{ scan_ids: [scanId] }} sharing={{ batchName: null, scanName: scan.name, count: 1, selection: true }} onClose={() => setSharing(false)} />
       )}

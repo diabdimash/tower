@@ -13,7 +13,6 @@ import {
   ApiFailure,
   api,
   data,
-  fetchAssessmentResults,
   fetchAssessmentStates,
   fetchReadings,
   type AssessmentState,
@@ -53,7 +52,7 @@ import { formatWindow, parseWindow } from "../assessment/windows";
 import { useReadingClasses } from "./useReadingClasses";
 import { ScanStrip, type StripWindow } from "./ScanStrip";
 import { ScanTabs } from "./ScanTabs";
-import { windowRows } from "./windowRows";
+import { lowWindowsOf } from "./lowWindows";
 
 type Opened = { scan: Scan; readings: Readings; hasInputs: boolean };
 
@@ -104,6 +103,14 @@ export function ScanScreen({ scanId }: { scanId: string }) {
     if (found.thinnest) focusReading(grid.current, found.thinnest.row, found.thinnest.col);
     else grid.current.ensureIndexVisible(found.first, "top");
   }, [gridReady, found]);
+
+  // A reading asked for by the address (?at=row-col, from the 3D view): selected once the grid is up
+  const at = /^(\d+)-(\d+)$/.exec(search.get("at") ?? "");
+  const atRow = at ? Number(at[1]) : null;
+  const atCol = at ? Number(at[2]) : null;
+  useEffect(() => {
+    if (gridReady && grid.current && atRow !== null && atCol !== null) focusReading(grid.current, atRow, atCol);
+  }, [gridReady, atRow, atCol]);
 
   useEffect(() => {
     const api = grid.current;
@@ -165,34 +172,8 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   }, [scanId, scan?.fingerprint]);
 
   useEffect(() => {
-    const newest = states?.[0];
-    if (!newest || newest.readings_changed) {
-      setLowWindows({ windows: [], note: newest ? "the newest assessment is of other readings" : null });
-      return;
-    }
     let current = true;
-    fetchAssessmentResults(newest.assessment_id).then((r) => {
-      if (!current) return;
-      const sizes = { width: Number(r.inputs.global_window_points), step: Number(r.inputs.global_window_step_points), offset: Number(r.inputs.global_start_col_points) };
-      const nRows = scan?.n_rows ?? 0;
-      const lowest = new Map<number, { years: number; check: string }>();
-      for (const a of r.along) {
-        a.window_num.forEach((k, i) => {
-          const y = a.remaining_life_years[i];
-          if (y === null || y === undefined || y >= r.limits.red_below) return;
-          const was = lowest.get(k);
-          if (!was || y < was.years) lowest.set(k, { years: y, check: a.check });
-        });
-      }
-      const worst = [...lowest].sort((x, y) => x[1].years - y[1].years).slice(0, LOW_WINDOWS);
-      setLowWindows({
-        windows: worst.flatMap(([k, w]) => {
-          const rows = windowRows(nRows, sizes, k);   // as the engine slices them
-          return rows ? [{ first: rows[0], end: rows[1], title: `Window ${k}: ${w.years.toFixed(1)} years (${w.check.replace("_", " ")})` }] : [];
-        }),
-        note: worst.length ? `boxed: the ${worst.length === LOW_WINDOWS ? `${LOW_WINDOWS} lowest windows` : `${worst.length} windows`} under ${r.limits.red_below} years` : null,
-      });
-    }, () => current && setLowWindows({ windows: [], note: null }));
+    lowWindowsOf(states?.[0], scan?.n_rows ?? 0).then((w) => current && setLowWindows(w), () => current && setLowWindows({ windows: [], note: null }));
     return () => {
       current = false;
     };
@@ -336,6 +317,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
         version={scan?.version ?? null}
         onAssessment={() => leave(withWalk(`/scans/${scanId}/assessment`, walk))}
         onReadings={() => undefined}
+        on3d={() => leave(withWalk(`/scans/${scanId}/3d`, walk))}
       />
       {walk && <BatchStrip scanId={scanId} walk={walk} kind="readings" onGo={(path) => leave(path)} />}
       {sharing && scan && (
@@ -510,7 +492,6 @@ function FocusLine(props: {
   );
 }
 
-const LOW_WINDOWS = 12;   // the newest assessment's windows boxed on the strip, lowest first
 
 /** The index of the thinnest valid (banded) reading, or null. */
 function thinnest(values: Float32Array | Float64Array | number[], codes: Uint8Array): number | null {

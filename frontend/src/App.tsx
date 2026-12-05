@@ -34,6 +34,8 @@ const BatchScreen = lazy(() => import("@/screens/batches/BatchScreen").then((m) 
 const AssessmentScreen = lazy(() =>
   import("@/screens/assessment/AssessmentScreen").then((m) => ({ default: m.AssessmentScreen })),
 );
+// The 3D view brings three.js: its own chunk, fetched only when the tab is opened
+const Pipe3DScreen = lazy(() => import("@/screens/scan/Pipe3DScreen").then((m) => ({ default: m.Pipe3DScreen })));
 import { useApi } from "@/lib/use-api";
 
 export function App() {
@@ -109,6 +111,13 @@ export function App() {
               {(params) => (
                 <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
                   <BatchScreen key={params.id} batchId={params.id} />
+                </Suspense>
+              )}
+            </Route>
+            <Route path="/scans/:id/3d">
+              {(params) => (
+                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                  <Pipe3DScreen key={params.id} scanId={params.id} />
                 </Suspense>
               )}
             </Route>
