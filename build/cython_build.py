@@ -18,25 +18,27 @@ from typing import List, Optional
 
 PROJECT_ROOT = Path(__file__).parent.parent
 BUILD_DIR = PROJECT_ROOT / 'build'
-MODULES_FILE = BUILD_DIR / 'cython_modules.txt'
+MODULES_FILE = BUILD_DIR / 'cython_modules_v1.txt'   # v1's; v2's is cython_modules.txt (build/tower2.py)
 DIST_DIR = BUILD_DIR / 'dist_source'
 
 
-def load_module_list() -> List[str]:
-    """Load module paths from cython_modules.txt."""
-    if not MODULES_FILE.exists():
-        print(f"ERROR: {MODULES_FILE} not found")
+def load_module_list(modules_file: Optional[Path] = None) -> List[str]:
+    """Load module paths from a module list (v1's by default)."""
+    modules_file = modules_file or MODULES_FILE
+    if not modules_file.exists():
+        print(f"ERROR: {modules_file} not found")
         sys.exit(1)
     modules = []
-    for line in MODULES_FILE.read_text(encoding='utf-8').splitlines():
+    for line in modules_file.read_text(encoding='utf-8').splitlines():
         line = line.strip()
         if line and not line.startswith('#'):
             modules.append(line)
     return modules
 
 
-def compile_modules(modules: Optional[List[str]] = None, clean: bool = True) -> bool:
-    """Compile Python modules to Cython extensions (.pyd/.so)."""
+def compile_modules(modules: Optional[List[str]] = None, clean: bool = True,
+                    directives: Optional[dict] = None) -> bool:
+    """Compile Python modules to Cython extensions (.pyd/.so); `directives` are added to Cython's."""
     if modules is None:
         modules = load_module_list()
 
@@ -88,7 +90,7 @@ setup(
             'boundscheck': True,
             'wraparound': True,
             'embedsignature': False,
-            'emit_code_comments': False,
+            'emit_code_comments': False,{''.join(f'{chr(10)}            {k!r}: {v!r},' for k, v in (directives or {}).items())}
         }},
         annotate=False,
     ),

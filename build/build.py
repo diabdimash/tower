@@ -1,14 +1,20 @@
 # build/build.py
 """
-Build orchestrator.
+Build orchestrator. The plain commands build Tower 2 (build/tower2.py); v1's
+build is kept as it was, under v1-, while v1 is supported.
 
 Usage:
-    python build/build.py dev          # PyInstaller only (fast, no protection)
-    python build/build.py release      # Cython + PyInstaller + Installer
-    python build/build.py cython       # Compile protected modules only
-    python build/build.py bundle       # PyInstaller from dist_source
-    python build/build.py installer    # Create installer from existing dist
-    python build/build.py clean        # Remove all build artifacts
+    python build/build.py dev             # Tower 2: frontend + PyInstaller (fast, no protection)
+    python build/build.py release         # Tower 2: frontend + Cython + PyInstaller
+    python build/build.py cython          # Tower 2: compile and check protected modules only
+    python build/build.py clean           # Tower 2: remove its build output
+
+    python build/build.py v1-dev          # v1: PyInstaller only (fast, no protection)
+    python build/build.py v1-release      # v1: Cython + PyInstaller + Installer
+    python build/build.py v1-cython       # v1: Compile protected modules only
+    python build/build.py v1-bundle       # v1: PyInstaller from dist_source
+    python build/build.py v1-installer    # v1: Create installer from existing dist
+    python build/build.py v1-clean        # v1: Remove all build artifacts
 """
 
 import sys
@@ -21,8 +27,32 @@ PROJECT_ROOT = BUILD_DIR.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 
+def cmd_tower2_dev():
+    """Tower 2: frontend + PyInstaller from the sources, no code protection."""
+    from build import tower2
+    tower2.dev()
+
+
+def cmd_tower2_release():
+    """Tower 2: frontend + Cython + PyInstaller."""
+    from build import tower2
+    tower2.release()
+
+
+def cmd_tower2_cython():
+    """Tower 2: compile the protected modules, check they import, remove them."""
+    from build import tower2
+    tower2.cython()
+
+
+def cmd_tower2_clean():
+    """Tower 2: remove its build output and compiled modules."""
+    from build import tower2
+    tower2.clean()
+
+
 def cmd_dev():
-    """Quick dev build - PyInstaller only, no Cython protection."""
+    """v1: quick dev build - PyInstaller only, no Cython protection."""
     print("\n" + "=" * 60)
     print("  DEV BUILD (no code protection)")
     print("=" * 60)
@@ -39,7 +69,7 @@ def cmd_dev():
 
 
 def cmd_release():
-    """Full release - Cython + PyInstaller + Installer."""
+    """v1: full release - Cython + PyInstaller + Installer."""
     start = time.time()
 
     print("\n" + "=" * 60)
@@ -79,19 +109,19 @@ def cmd_release():
 
 
 def cmd_cython():
-    """Compile protected modules only."""
+    """v1: compile protected modules only."""
     from build.cython_build import compile_modules
     compile_modules()
 
 
 def cmd_bundle():
-    """PyInstaller from dist_source."""
+    """v1: PyInstaller from dist_source."""
     from build.pyinstaller_build import build
     build(from_dist=True)
 
 
 def cmd_installer():
-    """Create installer from existing dist."""
+    """v1: create installer from existing dist."""
     from build.version import Version
     from build.installer_build import create_installer
     v = Version.load()
@@ -103,7 +133,7 @@ def cmd_installer():
 
 
 def cmd_clean():
-    """Remove all build artifacts."""
+    """v1: remove all build artifacts."""
     dirs = [
         PROJECT_ROOT / 'dist',
         BUILD_DIR / 'dist_source',
@@ -159,18 +189,22 @@ def _check_deps():
 
 
 COMMANDS = {
-    'dev': cmd_dev,
-    'release': cmd_release,
-    'cython': cmd_cython,
-    'bundle': cmd_bundle,
-    'installer': cmd_installer,
-    'clean': cmd_clean,
+    'dev': cmd_tower2_dev,
+    'release': cmd_tower2_release,
+    'cython': cmd_tower2_cython,
+    'clean': cmd_tower2_clean,
+    'v1-dev': cmd_dev,
+    'v1-release': cmd_release,
+    'v1-cython': cmd_cython,
+    'v1-bundle': cmd_bundle,
+    'v1-installer': cmd_installer,
+    'v1-clean': cmd_clean,
 }
 
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
         print(f"Usage: python build/build.py [{' | '.join(COMMANDS)}]")
         for name, fn in COMMANDS.items():
-            print(f"  {name:12s}  {fn.__doc__.strip()}")
+            print(f"  {name:13s}  {fn.__doc__.strip()}")
         sys.exit(1)
     COMMANDS[sys.argv[1]]()

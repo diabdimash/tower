@@ -1,14 +1,26 @@
 # build/cython_modules.txt
 #
-# Modules to compile with Cython for code protection.
-# One path per line, relative to project root.
+# Tower 2's modules compiled with Cython for code protection (build/tower2.py).
+# One path per line, relative to the project root. v1's list is
+# cython_modules_v1.txt.
 #
 # Rule: If it contains algorithms, formulas, or business logic -> protect it.
 #       If it's UI, config, migrations, or __init__.py -> leave as Python.
+# So the API (api/), the migrations and the stores of plain SQL stay Python.
 #
+# And a module whose Pydantic models have plain methods stays Python: compiled,
+# a method is a Cython function, which Pydantic takes for a field without a type
+# and refuses (backend/domain/remaining_life.py, domain/flaw_package.py).
+# Validators are fine. tests/test_build.py checks this.
+#
+# A release build imports each one compiled before bundling (build/tower2.py).
+# A module added here should also pass the tests compiled:
+#     python build/tower2.py cython --keep   (then)   python -m pytest tests
+# with the .pyd files beside the sources, which Python prefers; then
+#     python build/build.py clean
 
 # ===========================================================================
-# CORROSION MODULE - Core Calculations
+# ENGINE - corrosion
 # ===========================================================================
 
 engine/corrosion/calc_engine.py
@@ -17,11 +29,8 @@ engine/corrosion/hydrostatics.py
 engine/corrosion/assessment.py
 engine/corrosion/bands.py
 engine/corrosion/grid_compression.py
-app/analyses/corrosion_lml.py
-
-# ===========================================================================
-# CORROSION MODULE - Pipeline Analysis Engine
-# ===========================================================================
+engine/corrosion/window_stats.py
+engine/corrosion/cleanliness.py
 
 engine/corrosion/pipeline_analysis/constants.py
 engine/corrosion/pipeline_analysis/data_structures.py
@@ -33,27 +42,17 @@ engine/corrosion/pipeline_analysis/mode_runners.py
 engine/corrosion/pipeline_analysis/parameter_builders.py
 
 # ===========================================================================
-# FATIGUE MODULE - Core Calculations
+# ENGINE - fatigue (BS7910)
 # ===========================================================================
 
-app/services/fatigue/fatigue_service.py
-app/services/fatigue/fatigue_runner.py
 engine/fatigue/assessment.py
 engine/fatigue/crack_growth_calculator.py
 engine/fatigue/types.py
 engine/fatigue/constants.py
 engine/fatigue/fad_constants.py
 engine/fatigue/validators.py
-app/services/fatigue/preset_utils.py
-app/services/fatigue/histogram_loader.py
-app/services/fatigue/histogram_storage.py
-app/services/fatigue/joint_loader.py
-
-# ===========================================================================
-# FATIGUE MODULE - BS7910 Engineering Formulas
-# ===========================================================================
-
 engine/fatigue/bs7910/fad_curve.py
+# As in v1's list: left as Python
 # engine/fatigue/bs7910/geometry_limits.py
 # engine/fatigue/bs7910/misalignment.py
 # engine/fatigue/bs7910/reference_stress.py
@@ -61,38 +60,26 @@ engine/fatigue/bs7910/fad_curve.py
 # engine/fatigue/bs7910/weld_factors.py
 
 # ===========================================================================
-# SHARED CORE SERVICES
+# BACKEND - calculations and rules
 # ===========================================================================
 
-app/services/core/analysis_service.py
-app/services/core/session_service.py
-app/services/core/input_service.py
-app/services/core/analysis_registry.py
+backend/domain/flaw_fields.py
+backend/domain/v1_import.py
+backend/services/compress.py
+backend/services/v1_import.py
 
 # ===========================================================================
-# SHARED BUSINESS LOGIC SERVICES
+# BACKEND - file formats
 # ===========================================================================
 
-app/services/batch_service.py
-app/services/dataset_store.py
-app/services/window_storage.py
-engine/corrosion/window_stats.py
-app/services/parallel_calc_executor.py
-app/services/grid_compression.py
-app/services/export_service.py
-app/services/preset_service.py
-app/services/cleanliness_cache.py
-app/services/sharing_service.py
-
-# ===========================================================================
-# 3D VISUALIZATION SERVICES
-# ===========================================================================
-
-
-# ===========================================================================
-# SHARED UTILITIES
-# ===========================================================================
-
-engine/corrosion/cleanliness.py
-app/utils/grid_parser.py
-app/utils/csv_read.py
+backend/store/measurement_files.py
+backend/store/histogram_source.py
+backend/store/joint_list.py
+backend/store/v1_folder.py
+backend/domain/package.py
+backend/services/packages.py
+backend/services/flaw_packages.py
+backend/services/v1_packages.py
+backend/services/batch_export.py
+backend/services/flaw_batch_export.py
+backend/services/readings_export.py

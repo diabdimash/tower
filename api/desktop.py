@@ -184,6 +184,7 @@ def main(argv: Optional[list] = None) -> int:
         logger.info('%s %s (build %s), engine %s, data folder %s', version.name, version.version, version.build,
                     backend.engine_version, backend.data_root)
         server, url = serve(backend, args)
+        logger.info('serving %s', url)
     except CannotStart as e:
         logger.error("couldn't start: %s", e)
         show_failure(str(e), log)

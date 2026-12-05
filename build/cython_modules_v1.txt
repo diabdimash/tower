@@ -1,0 +1,98 @@
+# build/cython_modules.txt
+#
+# Modules to compile with Cython for code protection.
+# One path per line, relative to project root.
+#
+# Rule: If it contains algorithms, formulas, or business logic -> protect it.
+#       If it's UI, config, migrations, or __init__.py -> leave as Python.
+#
+
+# ===========================================================================
+# CORROSION MODULE - Core Calculations
+# ===========================================================================
+
+engine/corrosion/calc_engine.py
+engine/corrosion/corrosion_rate.py
+engine/corrosion/hydrostatics.py
+engine/corrosion/assessment.py
+engine/corrosion/bands.py
+engine/corrosion/grid_compression.py
+app/analyses/corrosion_lml.py
+
+# ===========================================================================
+# CORROSION MODULE - Pipeline Analysis Engine
+# ===========================================================================
+
+engine/corrosion/pipeline_analysis/constants.py
+engine/corrosion/pipeline_analysis/data_structures.py
+engine/corrosion/pipeline_analysis/global_analysis.py
+engine/corrosion/pipeline_analysis/grid_operations.py
+engine/corrosion/pipeline_analysis/local_analysis.py
+engine/corrosion/pipeline_analysis/main.py
+engine/corrosion/pipeline_analysis/mode_runners.py
+engine/corrosion/pipeline_analysis/parameter_builders.py
+
+# ===========================================================================
+# FATIGUE MODULE - Core Calculations
+# ===========================================================================
+
+app/services/fatigue/fatigue_service.py
+app/services/fatigue/fatigue_runner.py
+engine/fatigue/assessment.py
+engine/fatigue/crack_growth_calculator.py
+engine/fatigue/types.py
+engine/fatigue/constants.py
+engine/fatigue/fad_constants.py
+engine/fatigue/validators.py
+app/services/fatigue/preset_utils.py
+app/services/fatigue/histogram_loader.py
+app/services/fatigue/histogram_storage.py
+app/services/fatigue/joint_loader.py
+
+# ===========================================================================
+# FATIGUE MODULE - BS7910 Engineering Formulas
+# ===========================================================================
+
+engine/fatigue/bs7910/fad_curve.py
+# engine/fatigue/bs7910/geometry_limits.py
+# engine/fatigue/bs7910/misalignment.py
+# engine/fatigue/bs7910/reference_stress.py
+# engine/fatigue/bs7910/stress_intensity.py
+# engine/fatigue/bs7910/weld_factors.py
+
+# ===========================================================================
+# SHARED CORE SERVICES
+# ===========================================================================
+
+app/services/core/analysis_service.py
+app/services/core/session_service.py
+app/services/core/input_service.py
+app/services/core/analysis_registry.py
+
+# ===========================================================================
+# SHARED BUSINESS LOGIC SERVICES
+# ===========================================================================
+
+app/services/batch_service.py
+app/services/dataset_store.py
+app/services/window_storage.py
+engine/corrosion/window_stats.py
+app/services/parallel_calc_executor.py
+app/services/grid_compression.py
+app/services/export_service.py
+app/services/preset_service.py
+app/services/cleanliness_cache.py
+app/services/sharing_service.py
+
+# ===========================================================================
+# 3D VISUALIZATION SERVICES
+# ===========================================================================
+
+
+# ===========================================================================
+# SHARED UTILITIES
+# ===========================================================================
+
+engine/corrosion/cleanliness.py
+app/utils/grid_parser.py
+app/utils/csv_read.py

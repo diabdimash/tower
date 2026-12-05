@@ -635,7 +635,7 @@ Slices, in order, each verifiable on its own:
    - `GET /api/update` gives the version running and the newer one, if any. `POST /api/update/installer` selects the installer in Explorer, or opens a web address in the browser. It only ever opens the one the file names, read again when pressed, and gives 409 when there is none or the file isn't where the entry says.
    - The banner, over the top right of the shell, asks once when the window opens. It shows the new version, its size, and up to four notes (more on request), with Later and Show installer.
    - Checked against a test file naming 2.0.1: the banner showed it, and Show installer opened Explorer on the installer's folder. Naming 2.0.0, or no file at all, showed nothing. The real shared file is read too: it names 1.0.7, so v2 has no news from it.
-4. **The bundle.**
+4. **The bundle** (done).
    - PyInstaller builds from `api/desktop.py`: the built frontend, the database migrations, `version.json` and `CHANGELOG.json`. Every job task module is declared, since workers import them by name.
    - It leaves out v1's `app/` with NiceGUI, PyVista and VTK, which v2 doesn't use.
    - `build/cython_modules.txt` lists v2's business logic: the engine as now, and `backend/` services and domain with calculations or file formats. The API, migrations and `__init__` files stay Python, by its own rule.
@@ -644,6 +644,28 @@ Slices, in order, each verifiable on its own:
      - the built app opens, assesses a scan through the job runner (spawned workers);
      - it exports, shares and opens a package;
      - it opens the 466k scan in 3D, all without Python installed.
+   Done as:
+   - `build/tower2.py` builds Tower 2; `python build/build.py dev`, `release`, `cython` and `clean` run it. v1's build is unchanged under `v1-dev`, `v1-release` and the rest, with its list renamed `build/cython_modules_v1.txt`.
+     - Both builds run `npm run build` first, so the bundle carries the frontend of the sources it was built from. Each bumps `version2.json`'s `build`, which is also the `.exe`'s fourth version number (2.0.0.3 in its properties).
+     - The app is `dist/Tower2/Tower2.exe` (185 MB), a folder build. It bundles `api/desktop.py` with all of `api`, `backend` and `engine` declared, so every job task module is in, whatever it is named. The data files are `frontend/dist`, `version2.json`, `CHANGELOG.json` and `assets`. There is no schema file to carry: the migrations are code.
+     - Left out: v1's `app/`, `update/`, NiceGUI, PyVista, VTK, matplotlib, SciPy, Qt, Cython and setuptools.
+   - `build/cython_modules.txt` is v2's list: the engine as v1's list had it, and 15 backend modules with rules or file formats (the v1 import, compress, flaw fields, the measurement-file, histogram and joint-list readers, packages, and the workbooks).
+     - A release compiles them and copies the tree to `build/dist_source_v2` with each `.py` replaced. It removes the `.pyd` from the sources, where Python would otherwise run them instead of an edited `.py`. It then imports each one compiled before bundling.
+   - Two things don't survive Cython as it was set up for v1, both found here:
+     - **Cython's reading of annotations changes what code does.** With `value: Optional[float]`, `float(value)` was taken as a no-op, so `cleanliness._limit_factor(None)` failed on `None > 0` instead of falling back to the default. Every scan without an upper reading limit would have failed to assess. Tower 2's build compiles with `annotation_typing=False`.
+       - v1's build keeps its own settings. v1 1.0.7 isn't affected, since that function is v2's, but a v1 build made from this repository would be.
+     - **A Pydantic model's plain method, compiled, is taken for a field without a type.** So `domain/remaining_life.py` and `domain/flaw_package.py` stay Python (validators are fine).
+     - The list's header says both. `tests/test_build.py` checks them, the list's rule, the job task modules, the spec and the version resource.
+   - Checked:
+     - The whole backend suite ran against the compiled modules (483 passed); the first failure above was found only that way.
+     - Then the dev build and the release build each ran on a fresh folder, started with Python off the PATH and the v1 folder pointed elsewhere:
+       - A .corr given on the command line opened the window on its dialog (as a double-click will) and imported 3 scans, among them the 466k-reading one.
+       - Assessing ran in spawned `Tower2.exe` workers: 4.2 s for the 466k scan, its 748 window rows and results identical between the two builds.
+       - The 3D view showed it, a 3 m section and the whole scan.
+       - A .flaw written by the dev build opened in the release build, and its flaw assessed as v1 did (20.0 years, FAD exceeded).
+       - Exported: the readings as Excel (1.7 MB, 3.6 s), a batch as v1's 7-sheet workbook, the batch as a .corr and the flaws as a .flaw.
+       - Closing the window stopped every process; the log had no warnings.
+     - Python was taken off the PATH, not uninstalled; slice 6 runs it on a clean machine.
 5. **The installer.**
    - Inno Setup for "Tower 2": its own id and install folder, Start-menu and desktop shortcuts, and `.corr` and `.flaw` associated with v2, which opens a package given on its command line (M7).
    - Installing over an older v2 closes it first and keeps its data. Uninstalling leaves the data folder.
