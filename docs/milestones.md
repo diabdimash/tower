@@ -508,6 +508,12 @@ Slices, in order, each verifiable on its own:
       - the inputs column: how many inputs changed since the newest answer, the fatigue preset (fill, save as), the stress histogram with its bins drawn small and its source checked, then v1's groups. Each input changed since the answer says what it was assessed with, and the crack is drawn under its inputs;
       - the answer: why it is stale, the assessments to choose from, the remaining life in its level's colour (now from the backend with each answer), final a and 2c, Lr and Kr at failure, v1's life; v1's comparison as before; then the crack in the wall as assessed and at failure (dashed, to scale), the FAD, the crack's growth and ΔK;
       - a flaw not ready says what it lacks where its answer would be.
-8. **Settings** — presets, fatigue presets, histogram sources, the data folder.
+8. **Settings** — presets, fatigue presets, histogram sources, the data folder (done). Done as:
+   - Settings is one place (`/settings/…`) with its own list down the left: Data folder; Corrosion: Presets; Fatigue: Fatigue presets, Histogram sources, each with how many. The sidebar's Settings opens it; `/presets` and `/fatigue-presets` lead there;
+   - Data folder: the folder this window works on (copied with a click), what it holds (scans, batches, flaws, flaw batches), the engine and data format, and how another folder is chosen (when Tower starts);
+   - Corrosion presets: grouped by where they came from (made here; riser models from v1; v1's migrated sessions, folded, as no scan is offered them), with pipe type, joint, values, scans and how many differ. A preset opens beside the list: what it is offered under, only the values it sets (each removable, others added from a list), how many scans use it and differ, Save and Delete. The dialog stays for saving a scan's or batch's inputs as a preset;
+   - Fatigue presets: the same, with the water depth, and the flaws filled from one shown in the flaw list;
+   - Histogram sources (new): each folder added on this machine with what it offers, how many flaws hold a histogram from it (named under it, or read from its folder) and whether it can be read. Beside it: its depths by zone with the flaws using each, a cell's bins drawn from a flaw that holds them, every flaw checked against the folder, Rename and Remove, and the flaws whose histogram came from no source added here;
+   - checked on a copy of the inspect folder, with v1's Fracture folder added as a source: 23 flaws, 5,000 ft by zones A to E, all holding the bins the folder gives now.
 9. **Open package and Go to restyled.**
 10. **Review.**

@@ -128,7 +128,7 @@ export function HistogramPanel({ flawId, sheet, onSheet, bare }: { flawId: strin
 }
 
 /** The histogram's bins drawn small: cycles a year by stress range, on a log scale, empty bins left out. */
-function MiniBins({ fingerprint }: { fingerprint: string }) {
+export function MiniBins({ fingerprint }: { fingerprint: string }) {
   const [bins, setBins] = useState<HistogramBins | null>(null);
   useEffect(() => {
     let current = true;

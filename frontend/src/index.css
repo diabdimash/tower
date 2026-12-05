@@ -225,3 +225,12 @@
     box-shadow: inset 0 0 0 2px var(--destructive);
   }
 }
+
+/* A panel that scrolls on its own (a settings side panel): its scrollbar shows, thin, only while the pointer is over it */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.scroll-quiet:hover {
+  scrollbar-color: var(--line-strong) transparent;
+}

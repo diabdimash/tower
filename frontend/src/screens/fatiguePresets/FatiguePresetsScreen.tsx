@@ -1,137 +1,147 @@
-// Every fatigue preset (/fatigue-presets), with what it holds, its water depth,
-// and how many flaws were last filled from it (and how many of those differ
-// from it now), opening the flaw list on those flaws. A row opens the preset to
-// edit or delete; "New preset" makes one from v2's defaults.
+// Settings · Fatigue presets (M9 slice 8): every fatigue preset, made here or imported from v1, with
+// how many values it sets, its water depth, and how many flaws were last filled from it and how many
+// of those differ now. Clicking one opens it beside the list to edit or delete (?id= keeps it in the
+// address); New preset makes one there; a preset's flaws open in the flaw list.
 import { Plus, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 
 import { fetchFatiguePresetsOverview, type FatiguePresetUse } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { leaveTo } from "@/lib/leaving";
 import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
 
-import { PresetDialog } from "./PresetDialog";
+import { SettingsShell } from "../settings/SettingsShell";
+import { FatiguePresetPanel } from "./FatiguePresetPanel";
 import { formFrom, formOf } from "./presetForm";
 
 const depthFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
 export function FatiguePresetsScreen() {
   const overview = useApi(fetchFatiguePresetsOverview);
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
+  const openId = new URLSearchParams(useSearch()).get("id");
   const [find, setFind] = useState("");
-  const [open, setOpen] = useState<FatiguePresetUse | "new" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [stamp, setStamp] = useState(0);
+  const open = (id: string | null) => navigate(`${location}${id ? `?id=${id}` : ""}`, { replace: true });
 
   const all = overview.state === "ready" ? overview.value : [];
-  const shown = useMemo(() => {
+  const groups = useMemo(() => {
     const words = find.toLowerCase().split(/\s+/).filter(Boolean);
-    return all
+    const kept = all
       .filter((u) => words.every((w) => `${u.preset.name} ${u.preset.description ?? ""}`.toLowerCase().includes(w)))
       .sort((a, b) => a.preset.name.localeCompare(b.preset.name, undefined, { numeric: true }));
+    return [
+      { title: "Made here", uses: kept.filter((u) => !u.from_v1) },
+      { title: "From v1", uses: kept.filter((u) => u.from_v1) },
+    ].filter((g) => g.uses.length > 0);
   }, [all, find]);
+  const chosen = openId && openId !== "new" ? (all.find((u) => u.preset.id === openId) ?? null) : null;
 
-  const done = (text: string) => {
-    setOpen(null);
+  const done = (text: string, id: string | null) => {
     setNotice(text);
+    setStamp((n) => n + 1);
     overview.reload();
+    open(id);
   };
 
   return (
-    <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-5">
-      <header className="flex items-center gap-3">
-        <h1 className="text-base font-semibold tracking-tight">Fatigue presets</h1>
-        {overview.state === "ready" && <span className="text-muted-foreground tabular-nums">{all.length}</span>}
-        <label className="relative ml-4 w-64">
-          <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
-          <Input aria-label="Find a fatigue preset" placeholder="Find a preset…" value={find} onChange={(e) => setFind(e.target.value)} className="pl-8" />
-        </label>
-        <Button className="ml-auto" onClick={() => setOpen("new")} disabled={overview.state !== "ready"}>
+    <SettingsShell
+      page="fatigue-presets"
+      count={overview.state === "ready" ? all.length : undefined}
+      stamp={stamp}
+      actions={
+        <Button size="sm" onClick={() => open("new")} disabled={overview.state !== "ready"}>
           <Plus />
           New preset
         </Button>
-      </header>
-      <p className="text-xs text-muted-foreground">
-        A fatigue preset fills the inputs it holds when chosen on a flaw's inputs; with a water depth, it also chooses the flaw's histogram at that depth. Editing one changes
-        no flaw: those filled from it then show where they differ, and can be filled from it again.
-      </p>
-      {notice && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          {notice}
-          <Button variant="ghost" size="icon" className="size-6" title="Dismiss" onClick={() => setNotice(null)}>
-            <X />
-          </Button>
-        </p>
-      )}
-      {overview.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
-      {overview.state === "failed" && <p className="text-destructive">Couldn't load the fatigue presets: {overview.error.message}</p>}
-      {overview.state === "ready" && all.length === 0 && <p className="text-muted-foreground">No fatigue presets yet. Make one here, or save a flaw's inputs as one.</p>}
-      {shown.length > 0 && (
-        <div className="overflow-hidden rounded-lg border bg-surface">
-          <table className="w-full table-fixed text-sm">
+      }
+    >
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b bg-surface px-4">
+          <span className="truncate text-xs text-muted-foreground">Filling a flaw from a fatigue preset sets the values it holds; with a water depth, it chooses the flaw's histogram too.</span>
+          <span className="flex-1" />
+          <label className="flex h-7 w-56 shrink-0 items-center gap-2 rounded-[4px] border bg-surface px-2 text-muted-foreground focus-within:border-ring [&_svg]:size-3.5">
+            <Search />
+            <input aria-label="Find a fatigue preset" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a preset" className="min-w-0 flex-1 bg-transparent text-foreground outline-none" />
+          </label>
+        </div>
+        {notice && (
+          <p role="status" className="flex items-center gap-2 border-b bg-ok-soft px-4 py-1.5 text-[13px]">
+            {notice}
+            <Button variant="ghost" size="icon" className="ml-auto size-6" title="Dismiss" onClick={() => setNotice(null)}>
+              <X />
+            </Button>
+          </p>
+        )}
+        {overview.state === "loading" && <p className="p-4 text-muted-foreground">Loading…</p>}
+        {overview.state === "failed" && <p className="p-4 text-destructive">Couldn't load the fatigue presets: {overview.error.message}</p>}
+        {overview.state === "ready" && all.length === 0 && <p className="p-4 text-muted-foreground">No fatigue presets yet. Make one here, or save a flaw's inputs as one.</p>}
+        {groups.length > 0 && (
+          <table className="w-full table-fixed text-[13px]">
             <colgroup>
               <col />
-              <col className="w-24" />
-              <col className="w-28" />
-              <col className="w-48" />
+              <col className="w-[72px]" />
+              <col className="w-[104px]" />
+              <col className="w-[64px]" />
+              <col className="w-[64px]" />
             </colgroup>
-            <thead className="text-left text-xs text-muted-foreground">
+            <thead>
               <tr className="border-b">
-                <th className="px-3 py-2 font-medium">Name</th>
-                <th className="px-3 py-2 text-right font-medium">Holds</th>
-                <th className="px-3 py-2 text-right font-medium">Water depth</th>
-                <th className="px-3 py-2 text-right font-medium">Flaws filled from it</th>
+                <th className="t-label px-3 py-2 text-left">Preset</th>
+                <th className="t-label px-2 py-2 text-right">Values</th>
+                <th className="t-label px-2 py-2 text-right">Water depth</th>
+                <th className="t-label px-2 py-2 text-right" title="Flaws last filled from it">
+                  Flaws
+                </th>
+                <th className="t-label px-3 py-2 text-right" title="Of those, how many differ from it now">
+                  Differ
+                </th>
               </tr>
             </thead>
-            <tbody>
-              {shown.map((u) => (
-                <tr key={u.preset.id} className="cursor-pointer border-b last:border-0 hover:bg-muted/60" onClick={() => setOpen(u)}>
-                  <td className="px-3 py-1.5" title={u.preset.description ?? u.preset.name}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="max-w-[60%] shrink-0 truncate">{u.preset.name}</span>
-                      {u.from_v1 && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">from v1</span>}
-                      {u.preset.description && <span className="min-w-0 truncate text-xs text-muted-foreground">{u.preset.description}</span>}
-                    </span>
-                  </td>
-                  <td className="px-3 py-1.5 text-right text-muted-foreground tabular-nums">{Object.keys(u.preset.inputs).length} inputs</td>
-                  <td className="px-3 py-1.5 text-right text-muted-foreground tabular-nums">
-                    {u.preset.water_depth_ft == null ? "–" : `${depthFormat.format(u.preset.water_depth_ft)} ft`}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {u.flaws ? (
-                      <a
-                        href={`/flaws?preset=${u.preset.id}`}
-                        title="Show these flaws in the flaw list"
-                        className="hover:underline"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          navigate(`/flaws?preset=${u.preset.id}`);
-                        }}
-                      >
-                        {u.flaws} flaw{u.flaws === 1 ? "" : "s"}
-                        {u.differ > 0 && <span className="text-muted-foreground"> · {u.differ} differ now</span>}
-                      </a>
-                    ) : (
-                      <span className="text-muted-foreground">no flaws</span>
-                    )}
+            {groups.map((g) => (
+              <tbody key={g.title}>
+                <tr className="border-b bg-muted">
+                  <td colSpan={5} className="px-3 py-1.5">
+                    <b className="font-semibold">{g.title}</b> <span className="font-mono text-xs text-muted-foreground">{g.uses.length}</span>
                   </td>
                 </tr>
-              ))}
-            </tbody>
+                {g.uses.map((u: FatiguePresetUse) => (
+                  <tr
+                    key={u.preset.id}
+                    aria-selected={chosen?.preset.id === u.preset.id}
+                    onClick={() => open(u.preset.id)}
+                    className={cn("cursor-pointer border-b hover:bg-muted", chosen?.preset.id === u.preset.id && "bg-link-soft hover:bg-link-soft")}
+                  >
+                    <td className="truncate px-3 py-1.5" title={u.preset.description ?? u.preset.name}>
+                      <span className="font-medium">{u.preset.name}</span>
+                      {u.preset.description && <span className="ml-2 text-xs text-muted-foreground">{u.preset.description}</span>}
+                    </td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{Object.keys(u.preset.inputs).length}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{u.preset.water_depth_ft == null ? "–" : `${depthFormat.format(u.preset.water_depth_ft)} ft`}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{u.flaws}</td>
+                    <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", u.differ ? "text-rl-amber" : "text-muted-foreground")}>{u.differ || "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
           </table>
-        </div>
-      )}
-      {open && (
-        <PresetDialog
-          title={open === "new" ? "New fatigue preset" : `Edit ${open.preset.name}`}
-          start={open === "new" ? formFrom({}) : formOf(open.preset)}
-          editing={open === "new" ? undefined : open}
-          onClose={() => setOpen(null)}
-          onSaved={(p) => done(open === "new" ? `${p.name} made.` : `${p.name} saved.`)}
-          onDeleted={done}
+        )}
+      </div>
+
+      {overview.state === "ready" && (openId === "new" || chosen) && (
+        <FatiguePresetPanel
+          key={openId}
+          start={chosen ? formOf(chosen.preset) : formFrom({})}
+          editing={chosen ?? undefined}
+          onClose={() => open(null)}
+          onSaved={(p, text) => done(text, p.id)}
+          onDeleted={(text) => done(text, null)}
+          onShowFlaws={(id) => void leaveTo(navigate, `/flaws?preset=${id}`)}
         />
       )}
-    </div>
+    </SettingsShell>
   );
 }

@@ -20,7 +20,7 @@ test("the scan a location belongs to", () => {
 
 test("with nothing typed: this scan's screens, then every scan once", () => {
   const shown = narrow(entriesFor(scans, "/scans/c3/assessment"), "");
-  assert.deepEqual(shown.map((e) => e.id), ["here-readings", "here-inputs", "here-results", "home", "scans", "batches", "presets", "flaws", "flaw-batches", "fatigue-presets", "a1-readings", "b2-readings", "c3-readings"]);
+  assert.deepEqual(shown.map((e) => e.id), ["here-readings", "here-inputs", "here-results", "home", "scans", "batches", "presets", "flaws", "flaw-batches", "fatigue-presets", "sources", "settings", "a1-readings", "b2-readings", "c3-readings"]);
   assert.equal(shown.find((e) => e.id === "c3-readings")?.hint, "readings · 40 × 164 · 22.0 y · stale · in Brava master");
   assert.equal(shown.find((e) => e.id === "b2-readings")?.hint, "readings · 600 × 64 · not assessed");
   assert.deepEqual(narrow(entriesFor(scans, "/"), "").map((e) => e.id).slice(0, 4), ["home", "scans", "batches", "presets"]);

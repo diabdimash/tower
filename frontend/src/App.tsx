@@ -1,13 +1,13 @@
 // The app shell: navigation on the left, the current screen on the right, and
 // a status bar saying which engine and data folder this window is working on.
 // Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
-// the batches (/batches) and one batch (/batches/<id>), and the presets (/presets);
+// the batches (/batches) and one batch (/batches/<id>), and the settings (/settings/…: the data folder,
 // for fatigue, the flaw list (/flaws), one flaw (/flaws/<id>), the flaw batches (/flaw-batches) and one
-// flaw batch (/flaw-batches/<id>), and the fatigue presets (/fatigue-presets). The sidebar
+// flaw batch (/flaw-batches/<id>); the presets, fatigue presets and histogram sources are settings. The sidebar
 // groups them as Corrosion and Fatigue. Ctrl+K finds any scan or screen from anywhere.
 import { FolderOpen } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch } from "wouter";
 
 import { api, data } from "@/api/client";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -21,6 +21,8 @@ import { FlawList } from "@/screens/flaws/FlawList";
 import { FlawScreen } from "@/screens/flaws/FlawScreen";
 import { PackageDialog } from "@/screens/packages/PackageDialog";
 import { PresetsScreen } from "@/screens/presets/PresetsScreen";
+import { DataFolder } from "@/screens/settings/DataFolder";
+import { HistogramSources } from "@/screens/settings/HistogramSources";
 import { Home } from "@/screens/home/Home";
 import { ScanList } from "@/screens/ScanList";
 
@@ -89,9 +91,17 @@ export function App() {
             <Route path="/" component={Home} />
             <Route path="/scans" component={ScanList} />
             <Route path="/batches" component={BatchList} />
-            <Route path="/presets" component={PresetsScreen} />
+            <Route path="/settings" component={DataFolder} />
+            <Route path="/settings/presets" component={PresetsScreen} />
+            <Route path="/settings/fatigue-presets" component={FatiguePresetsScreen} />
+            <Route path="/settings/sources" component={HistogramSources} />
+            <Route path="/presets">
+              <Redirect to={`/settings/presets${window.location.search}`} replace />
+            </Route>
+            <Route path="/fatigue-presets">
+              <Redirect to={`/settings/fatigue-presets${window.location.search}`} replace />
+            </Route>
             <Route path="/flaws" component={FlawList} />
-            <Route path="/fatigue-presets" component={FatiguePresetsScreen} />
             <Route path="/flaw-batches" component={FlawBatchList} />
             <Route path="/flaw-batches/:id">{(params) => <FlawBatchScreen key={params.id} batchId={params.id} />}</Route>
             <Route path="/flaws/:id">{(params) => <FlawScreen key={params.id} flawId={params.id} />}</Route>

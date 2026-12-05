@@ -1,7 +1,7 @@
 // The sidebar: Go to, then one group per module, each with its list and the batches inside it
 // (scans and batches are one thing, as are flaws and flaw batches), then Open package and Settings.
-// Presets, fatigue presets and the rest are settings, listed under Settings while one is open.
-import { BookMarked, BookOpen, CircleDot, House, Layers, Package, ScanLine, Search, Settings, Spline } from "lucide-react";
+// Presets, fatigue presets, histogram sources and the data folder are settings, with their own list.
+import { CircleDot, House, Layers, Package, ScanLine, Search, Settings, Spline } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
@@ -55,7 +55,7 @@ export function Sidebar() {
   const batchOfScan = location.startsWith("/scans") ? new URLSearchParams(search).get("batch") : null;
   const openBatch = location.match(/^\/batches\/([^/]+)/)?.[1] ?? batchOfScan;
   const openFlawBatch = location.match(/^\/flaw-batches\/([^/]+)/)?.[1] ?? null;
-  const inSettings = location.startsWith("/presets") || location.startsWith("/fatigue-presets");
+  const inSettings = location.startsWith("/settings");
 
   return (
     <nav aria-label="Tower" className="flex w-[232px] shrink-0 flex-col gap-0.5 border-r bg-sidebar p-2">
@@ -98,13 +98,7 @@ export function Sidebar() {
 
       <div className="flex-1" />
       <Row icon={<Package />} label="Open package…" onClick={pickPackage} />
-      <Row icon={<Settings />} label="Settings" active={inSettings} onClick={go("/presets")} />
-      {inSettings && (
-        <>
-          <Row nested icon={<BookMarked />} label="Corrosion presets" active={location.startsWith("/presets")} onClick={go("/presets")} />
-          <Row nested icon={<BookOpen />} label="Fatigue presets" active={location.startsWith("/fatigue-presets")} onClick={go("/fatigue-presets")} />
-        </>
-      )}
+      <Row icon={<Settings />} label="Settings" active={inSettings} onClick={go("/settings")} />
     </nav>
   );
 }

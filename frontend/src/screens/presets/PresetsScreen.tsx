@@ -1,127 +1,181 @@
-// Every preset, by the riser model it is offered under (those without one,
-// like v1's "Migrated" presets, aren't offered and are listed last), with how
-// many scans were filled from it and how many differ from it now. A row opens
-// the preset to edit or delete; "New preset" makes one.
-import { Plus, Search, X } from "lucide-react";
+// Settings · Corrosion presets (M9 slice 8): every preset, grouped by where it came from (made here;
+// imported from v1 under a riser model; migrated from v1's own sessions, folded, since no riser model
+// offers them), with what each is offered under, how many values it sets, how many scans were filled
+// from it and how many of those differ now. Clicking one opens it beside the list to edit or delete
+// (?id= keeps it in the address); New preset makes one there.
+import { ChevronDown, ChevronRight, Plus, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useLocation, useSearch } from "wouter";
 
 import { fetchPresetsOverview, type PresetUse } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
 
-import { PresetDialog } from "./PresetDialog";
+import { SettingsShell } from "../settings/SettingsShell";
+import { PresetPanel } from "./PresetPanel";
 import { formFrom, formOf } from "./presetForm";
 
-const NOT_OFFERED = "Not offered (no riser model)";
+type Group = { key: string; title: string; note?: string; folded: boolean; uses: PresetUse[] };
 
 export function PresetsScreen() {
   const overview = useApi(fetchPresetsOverview);
+  const [location, navigate] = useLocation();
+  const openId = new URLSearchParams(useSearch()).get("id");
   const [find, setFind] = useState("");
-  const [open, setOpen] = useState<PresetUse | "new" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [stamp, setStamp] = useState(0);
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const open = (id: string | null) => navigate(`${location}${id ? `?id=${id}` : ""}`, { replace: true });
 
   const all = overview.state === "ready" ? overview.value.presets : [];
   const models = useMemo(() => [...new Set(all.map((u) => u.preset.manufacturer).filter((m): m is string => !!m))].sort(), [all]);
-  const groups = useMemo(() => {
-    const words = find.toLowerCase().split(/\s+/).filter(Boolean);
-    const kept = all.filter((u) => words.every((w) => `${u.preset.name} ${u.preset.manufacturer ?? ""} ${u.preset.pipe_type ?? ""}`.toLowerCase().includes(w)));
-    const by = new Map<string, PresetUse[]>();
-    for (const u of kept) {
-      const g = u.preset.manufacturer || NOT_OFFERED;
-      by.set(g, [...(by.get(g) ?? []), u]);
-    }
-    return [...by.entries()].sort(([a], [b]) => (a === NOT_OFFERED ? 1 : b === NOT_OFFERED ? -1 : a.localeCompare(b)));
-  }, [all, find]);
+  const groups = useMemo(() => groupsOf(all, find), [all, find]);
+  const chosen = openId && openId !== "new" ? (all.find((u) => u.preset.id === openId) ?? null) : null;
 
-  const done = (text: string) => {
-    setOpen(null);
+  const done = (text: string, id: string | null) => {
     setNotice(text);
+    setStamp((n) => n + 1);
     overview.reload();
+    open(id);
   };
 
   return (
-    <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-5">
-      <header className="flex items-center gap-3">
-        <h1 className="text-base font-semibold tracking-tight">Presets</h1>
-        {overview.state === "ready" && <span className="text-muted-foreground tabular-nums">{all.length}</span>}
-        <label className="relative ml-4 w-64">
-          <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
-          <Input aria-label="Find a preset" placeholder="Find a preset…" value={find} onChange={(e) => setFind(e.target.value)} className="pl-8" />
-        </label>
-        <Button className="ml-auto" onClick={() => setOpen("new")} disabled={overview.state !== "ready"}>
+    <SettingsShell
+      page="presets"
+      count={overview.state === "ready" ? all.length : undefined}
+      stamp={stamp}
+      actions={
+        <Button size="sm" onClick={() => open("new")} disabled={overview.state !== "ready"}>
           <Plus />
           New preset
         </Button>
-      </header>
-      <p className="text-xs text-muted-foreground">
-        A preset fills the inputs it holds when chosen on a scan's inputs, or for many scans in a batch's Inputs panel. Editing one changes no scan: those filled from it then
-        show where they differ, and can be filled from it again.
-      </p>
-      {notice && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          {notice}
-          <Button variant="ghost" size="icon" className="size-6" title="Dismiss" onClick={() => setNotice(null)}>
-            <X />
-          </Button>
-        </p>
-      )}
-      {overview.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
-      {overview.state === "failed" && <p className="text-destructive">Couldn't load the presets: {overview.error.message}</p>}
-      {overview.state === "ready" && all.length === 0 && <p className="text-muted-foreground">No presets yet. Make one here, or save a scan's inputs as one.</p>}
-      {groups.map(([group, uses]) => (
-        <section key={group} className="overflow-hidden rounded-lg border bg-surface">
-          <h2 className="border-b bg-muted/40 px-3 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            {group} · {uses.length}
-          </h2>
-          <table className="w-full table-fixed text-sm">
+      }
+    >
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b bg-surface px-4">
+          <span className="font-medium">Grouped by where it came from</span>
+          <span className="text-muted-foreground">·</span>
+          <span className="font-mono text-xs text-muted-foreground">{all.length}</span>
+          <span className="flex-1" />
+          <label className="flex h-7 w-56 items-center gap-2 rounded-[4px] border bg-surface px-2 text-muted-foreground focus-within:border-ring [&_svg]:size-3.5">
+            <Search />
+            <input aria-label="Find a preset" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a preset" className="min-w-0 flex-1 bg-transparent text-foreground outline-none" />
+          </label>
+        </div>
+        {notice && (
+          <p role="status" className="flex items-center gap-2 border-b bg-ok-soft px-4 py-1.5 text-[13px]">
+            {notice}
+            <Button variant="ghost" size="icon" className="ml-auto size-6" title="Dismiss" onClick={() => setNotice(null)}>
+              <X />
+            </Button>
+          </p>
+        )}
+        {overview.state === "loading" && <p className="p-4 text-muted-foreground">Loading…</p>}
+        {overview.state === "failed" && <p className="p-4 text-destructive">Couldn't load the presets: {overview.error.message}</p>}
+        {overview.state === "ready" && all.length === 0 && <p className="p-4 text-muted-foreground">No presets yet. Make one here, or save a scan's inputs as one.</p>}
+        {groups.length > 0 && (
+          <table className="w-full table-fixed text-[13px]">
             <colgroup>
               <col />
-              <col className="w-36" />
-              <col className="w-28" />
-              <col className="w-24" />
-              <col className="w-44" />
+              <col className="w-[130px]" />
+              <col className="w-[96px]" />
+              <col className="w-[72px]" />
+              <col className="w-[64px]" />
+              <col className="w-[64px]" />
             </colgroup>
-            <tbody>
-              {uses.map((u) => (
-                <tr key={u.preset.id} className="cursor-pointer border-b last:border-0 hover:bg-muted/60" onClick={() => setOpen(u)}>
-                  <td className="px-3 py-1.5" title={u.preset.description ?? u.preset.name}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="min-w-0 truncate">{u.preset.name}</span>
-                      {u.from_v1 && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">from v1</span>}
-                    </span>
-                  </td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{u.preset.pipe_type ?? "–"}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{u.preset.joint_type ?? "–"}</td>
-                  <td className="px-3 py-1.5 text-right text-muted-foreground tabular-nums">{Object.keys(u.preset.inputs).length} inputs</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {u.scans ? (
-                      <>
-                        {u.scans} scan{u.scans === 1 ? "" : "s"}
-                        {u.differ > 0 && <span className="text-muted-foreground"> · {u.differ} differ now</span>}
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">no scans</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            <thead>
+              <tr className="border-b">
+                <th className="t-label px-3 py-2 text-left">Preset</th>
+                <th className="t-label px-2 py-2 text-left">Pipe type</th>
+                <th className="t-label px-2 py-2 text-left">Joint</th>
+                <th className="t-label px-2 py-2 text-right" title="How many inputs it sets">
+                  Values
+                </th>
+                <th className="t-label px-2 py-2 text-right" title="Scans last filled from it">
+                  Scans
+                </th>
+                <th className="t-label px-3 py-2 text-right" title="Of those, how many differ from it now">
+                  Differ
+                </th>
+              </tr>
+            </thead>
+            {groups.map((g) => {
+              const shown = !g.folded || unfolded.has(g.key) || find.trim() !== "";
+              return (
+                <tbody key={g.key}>
+                  <tr className="border-b bg-muted">
+                    <td colSpan={6} className="px-3 py-1.5">
+                      <button
+                        type="button"
+                        aria-expanded={shown}
+                        onClick={() => setUnfolded((u) => new Set(u.has(g.key) ? [...u].filter((k) => k !== g.key) : [...u, g.key]))}
+                        className="flex items-center gap-1.5 [&_svg]:size-3.5"
+                      >
+                        {shown ? <ChevronDown className="text-muted-foreground" /> : <ChevronRight className="text-muted-foreground" />}
+                        <b className="font-semibold">{g.title}</b>
+                        <span className="font-mono text-xs text-muted-foreground">{g.uses.length}</span>
+                        {g.note && <span className="ml-2 text-xs text-muted-foreground">{g.note}</span>}
+                      </button>
+                    </td>
+                  </tr>
+                  {shown &&
+                    g.uses.map((u) => (
+                      <tr
+                        key={u.preset.id}
+                        aria-selected={chosen?.preset.id === u.preset.id}
+                        onClick={() => open(u.preset.id)}
+                        className={cn("cursor-pointer border-b hover:bg-muted", chosen?.preset.id === u.preset.id && "bg-link-soft hover:bg-link-soft")}
+                      >
+                        <td className="truncate px-3 py-1.5 font-medium" title={u.preset.description ?? u.preset.name}>
+                          {u.preset.name}
+                        </td>
+                        <td className="truncate px-2 py-1.5 text-ink-2">{u.preset.pipe_type ?? "–"}</td>
+                        <td className="truncate px-2 py-1.5 text-ink-2">{u.preset.joint_type ?? "–"}</td>
+                        <td className="px-2 py-1.5 text-right font-mono tabular-nums">{Object.keys(u.preset.inputs).length}</td>
+                        <td className="px-2 py-1.5 text-right font-mono tabular-nums">{u.scans}</td>
+                        <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", u.differ ? "text-rl-amber" : "text-muted-foreground")}>{u.differ || "–"}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              );
+            })}
           </table>
-        </section>
-      ))}
-      {open && overview.state === "ready" && (
-        <PresetDialog
-          title={open === "new" ? "New preset" : `Edit ${open.preset.name}`}
-          start={open === "new" ? formFrom({}) : formOf(open.preset)}
-          editing={open === "new" ? undefined : open}
+        )}
+      </div>
+
+      {overview.state === "ready" && (openId === "new" || chosen) && (
+        <PresetPanel
+          key={openId}
+          start={chosen ? formOf(chosen.preset) : formFrom({})}
+          editing={chosen ?? undefined}
           pipeTypes={overview.value.pipe_types}
           models={models}
-          onClose={() => setOpen(null)}
-          onSaved={(p) => done(open === "new" ? `${p.name} made.` : `${p.name} saved.`)}
-          onDeleted={done}
+          onClose={() => open(null)}
+          onSaved={(p, text) => done(text, p.id)}
+          onDeleted={(text) => done(text, null)}
         />
       )}
-    </div>
+    </SettingsShell>
   );
+}
+
+/** Made here, then v1's riser model presets, then v1's migrated sessions (folded): each by name, found by typed words. */
+function groupsOf(all: PresetUse[], find: string): Group[] {
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const kept = all
+    .filter((u) => words.every((w) => `${u.preset.name} ${u.preset.manufacturer ?? ""} ${u.preset.pipe_type ?? ""} ${u.preset.joint_type ?? ""}`.toLowerCase().includes(w)))
+    .sort((a, b) => a.preset.name.localeCompare(b.preset.name, undefined, { numeric: true }));
+  const groups: Group[] = [
+    { key: "here", title: "Made here", folded: false, uses: kept.filter((u) => !u.from_v1) },
+    { key: "v1", title: "Riser models, from v1", folded: false, uses: kept.filter((u) => u.from_v1 && u.preset.manufacturer) },
+    {
+      key: "migrated",
+      title: "Migrated from v1 sessions",
+      note: "no riser model, so no scan is offered them",
+      folded: true,
+      uses: kept.filter((u) => u.from_v1 && !u.preset.manufacturer),
+    },
+  ];
+  return groups.filter((g) => g.uses.length > 0);
 }

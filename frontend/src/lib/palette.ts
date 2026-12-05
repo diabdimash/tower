@@ -47,10 +47,12 @@ export function entriesFor(scans: PaletteScan[], location: string, batches: Pale
   entries.push({ id: "home", group: "Go to", title: "Home", hint: "how each module stands", to: "/" });
   entries.push({ id: "scans", group: "Go to", title: "Scans", hint: "every scan", to: "/scans" });
   entries.push({ id: "batches", group: "Go to", title: "Batches", hint: "every batch", to: "/batches" });
-  entries.push({ id: "presets", group: "Go to", title: "Presets", hint: "make and edit presets", to: "/presets" });
+  entries.push({ id: "presets", group: "Go to", title: "Presets", hint: "settings · make and edit presets", to: "/settings/presets" });
   entries.push({ id: "flaws", group: "Go to", title: "Flaws", hint: "fatigue · every flaw", to: "/flaws" });
   entries.push({ id: "flaw-batches", group: "Go to", title: "Flaw batches", hint: "fatigue · every flaw batch", to: "/flaw-batches" });
-  entries.push({ id: "fatigue-presets", group: "Go to", title: "Fatigue presets", hint: "fatigue · make and edit presets", to: "/fatigue-presets" });
+  entries.push({ id: "fatigue-presets", group: "Go to", title: "Fatigue presets", hint: "settings · make and edit fatigue presets", to: "/settings/fatigue-presets" });
+  entries.push({ id: "sources", group: "Go to", title: "Histogram sources", hint: "settings · the folders stress histograms come from", to: "/settings/sources" });
+  entries.push({ id: "settings", group: "Go to", title: "Settings", hint: "the data folder", to: "/settings" });
   for (const batch of batches) {
     entries.push({
       id: `batch-${batch.id}`, group: "Batches", title: batch.name, hint: `batch · ${batch.n_scans} scan${batch.n_scans === 1 ? "" : "s"}`,

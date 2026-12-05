@@ -93,7 +93,7 @@ export function InputsColumn(props: Props) {
         {CHECKS.some((c) => draft.stateOf(c.key).state === "refused") && <p className="mt-1 text-xs text-destructive">A check couldn't be saved; try again.</p>}
       </Section>
 
-      <Section title="Preset" end={<button type="button" className="text-xs text-link hover:underline" onClick={() => go("/presets")}>Manage presets</button>} raised>
+      <Section title="Preset" end={<button type="button" className="text-xs text-link hover:underline" onClick={() => go("/settings/presets")}>Manage presets</button>} raised>
         <div className="truncate font-medium" title={sheet.preset?.name}>
           {sheet.preset ? sheet.preset.name : <span className="font-normal text-muted-foreground">No preset</span>}
         </div>

@@ -533,6 +533,16 @@ export function addHistogramSource(name: string, folder: string) {
   return data(api.POST("/api/histogram-sources", { body: { name, folder } }));
 }
 
+/** A new name for the source here; flaws keep the name their histogram was chosen under. */
+export function renameHistogramSource(sourceId: string, name: string) {
+  return data(api.PUT("/api/histogram-sources/{source_id}", { params: { path: { source_id: sourceId } }, body: { name } }));
+}
+
+/** Forget the source on this machine; flaws keep their histograms. */
+export function removeHistogramSource(sourceId: string) {
+  return data(api.DELETE("/api/histogram-sources/{source_id}", { params: { path: { source_id: sourceId } } }));
+}
+
 /** The depths a source's files offer, shallowest first, each with its zones; 409 when it can't be read. */
 export function fetchSourceDepths(sourceId: string) {
   return data(api.GET("/api/histogram-sources/{source_id}/depths", { params: { path: { source_id: sourceId } } }));
