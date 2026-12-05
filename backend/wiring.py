@@ -64,6 +64,8 @@ from backend.store.v1_imports import V1ImportStore
 from engine import ENGINE_VERSION
 
 APP_FOLDER = 'Tower2'
+V1_APP_FOLDER = 'Tower'             # v1's, beside it
+V1_ROOT_ENV = 'TOWER2_V1_ROOT'
 DATA_ROOT_ENV = 'TOWER2_DATA_ROOT'   # not DATA_ROOT, which points the old app/ at v1-format data
 
 # v1 keeps its database here; v2 must never write into a v1 data folder (ADR 0004)
@@ -85,15 +87,31 @@ def default_data_root() -> Path:
     return _default_folder()
 
 
+def default_v1_root() -> Path:
+    """
+    v1's own data folder on this machine, where its installed app keeps it
+    (%LOCALAPPDATA%\\Tower on Windows); TOWER2_V1_ROOT when set, to try an
+    import on a copy.
+    """
+    override = os.environ.get(V1_ROOT_ENV)
+    if override:
+        return Path(override).resolve()
+    return _app_data() / V1_APP_FOLDER
+
+
 def _default_folder() -> Path:
     """The per-user app-data folder, whatever TOWER2_DATA_ROOT says."""
+    return _app_data() / APP_FOLDER
+
+
+def _app_data() -> Path:
     if sys.platform == 'win32':
         base = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local'))
     elif sys.platform == 'darwin':
         base = Path.home() / 'Library' / 'Application Support'
     else:
         base = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local' / 'share'))
-    return base / APP_FOLDER
+    return base
 
 
 @dataclass(frozen=True)

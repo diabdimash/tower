@@ -1,8 +1,8 @@
 # backend/store/v1_folder.py
 """
-Read-only access to a v1 data folder (ADR 0004). The database is opened with
-mode=ro and readings are only ever read, so v1 stays exactly as it was and
-stays usable.
+Read-only access to a v1 data folder (ADR 0004). The database is opened
+immutable (or read-only while v1 has it open) and readings are only ever
+read, so v1 stays exactly as it was and stays usable.
 """
 
 import json
@@ -36,7 +36,13 @@ class V1Folder:
 
     @contextmanager
     def _read(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect((self.root / V1_DATABASE).as_uri() + '?mode=ro', uri=True, timeout=30)
+        # v1's database is in WAL mode. Opened read-only, SQLite still makes its -wal and -shm files
+        # when they aren't there, and can't remove them after; so when they aren't (v1 isn't running,
+        # and closed cleanly), it is opened as immutable, and nothing in the folder changes. When they
+        # are, v1 may be writing: read-only then reads what v1 has written so far.
+        db = self.root / V1_DATABASE
+        live = all(db.with_name(db.name + end).exists() for end in ('-wal', '-shm'))
+        conn = sqlite3.connect(db.as_uri() + ('?mode=ro' if live else '?immutable=1'), uri=True, timeout=30)
         conn.row_factory = sqlite3.Row
         try:
             yield conn

@@ -129,6 +129,64 @@ class ImportPlan(BaseModel):
     flaw_batches: int
     fatigue_presets: int
     fatigue_preset_notes: List[str]
+    scan_names: Dict[str, str] = {}   # dataset id -> the name its scan will have
+    flaw_names: Dict[str, str] = {}   # fatigue session id -> the name its flaw will have
+
+
+class V1ImportPart(BaseModel):
+    """One kind of thing a v1 folder holds that comes across, and how much of it is here already."""
+    model_config = ConfigDict(frozen=True)
+
+    what: Literal['scans', 'batches', 'presets', 'flaws', 'flaw_batches', 'fatigue_presets']
+    count: int      # coming across
+    here: int       # of count, here already (an earlier import)
+
+
+class V1ImportOffer(BaseModel):
+    """
+    What bringing in a v1 folder's work would do (M11 slice 2), worked out
+    without writing anything; or why the folder can't be brought in.
+    """
+    model_config = ConfigDict(frozen=True)
+
+    folder: str
+    usual: bool                       # v1's own data folder on this machine, rather than one chosen
+    found: bool
+    why_not: Optional[str] = None     # when not found: no such folder, not v1's, this data folder, unreadable
+    parts: List[V1ImportPart] = []
+    new: int = 0                      # things not here yet, all parts together
+    left_out: List[str] = []          # what won't come across, each named with why
+    notes: List[str] = []             # presets' values not carried over
+
+
+class V1ImportedItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal['scan', 'flaw']
+    id: str          # here
+    name: str
+
+
+class V1ImportFailure(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal['scan', 'flaw']
+    name: str
+    error: str
+
+
+class V1ImportRun(BaseModel):
+    """An import running or run: what came across (scans and flaws, named), what was here already, and what failed."""
+    model_config = ConfigDict(frozen=True)
+
+    job_id: str
+    folder: str
+    state: Literal['working', 'finished']
+    total: int
+    done: int
+    came_across: List[V1ImportedItem] = []
+    already_here: int = 0
+    failures: List[V1ImportFailure] = []
 
 
 # ---------------------------------------------------------------- fatigue

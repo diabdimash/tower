@@ -1,11 +1,16 @@
-// Settings · Data folder (M9 slice 8): the folder this window works on, what it holds, and the engine
-// and data format reading it. The folder is chosen when Tower starts (ADR 0004), not here.
-import { Check, Copy } from "lucide-react";
+// Settings · Data folder (M9 slice 8): the folder this window works on, what it holds, bringing in
+// v1's work (M11 slice 2) from v1's own folder or another, and the versions reading it. The folder is
+// chosen when Tower starts (ADR 0004), not here.
+import { Check, Copy, FolderOpen, History } from "lucide-react";
 import { useState } from "react";
 
-import { api, data } from "@/api/client";
+import { api, data, fetchV1Offer } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { folderPicker } from "@/lib/desktop";
 import { useApi } from "@/lib/use-api";
+import { V1ImportDialog } from "@/screens/v1import/V1ImportDialog";
+import { capital, newText } from "@/screens/v1import/v1ImportText";
 
 import { SettingsShell } from "./SettingsShell";
 
@@ -15,6 +20,10 @@ export function DataFolder() {
   const health = useApi(() => data(api.GET("/api/health")));
   const home = useApi(() => data(api.GET("/api/home")));
   const [copied, setCopied] = useState(false);
+  const v1 = useApi(() => fetchV1Offer());
+  const [bringing, setBringing] = useState<{ folder: string | null } | null>(null);
+  const [typed, setTyped] = useState("");
+  const pick = folderPicker();
   const root = health.state === "ready" ? health.value.data_root : null;
   const h = home.state === "ready" ? home.value : null;
   const held: [string, number | undefined][] = h
@@ -72,6 +81,61 @@ export function DataFolder() {
         </section>
 
         <section className="flex flex-col gap-2">
+          <p className="t-label">v1's work</p>
+          <div className="flex items-center gap-3 rounded-md border bg-surface px-3 py-2.5">
+            <History className="size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-mono text-[13px]" title={v1.state === "ready" ? v1.value.folder : undefined}>
+                {v1.state === "ready" ? v1.value.folder : v1.state === "failed" ? "Couldn't ask the backend" : "…"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {v1.state !== "ready"
+                  ? "v1's data folder on this machine"
+                  : !v1.value.found
+                    ? `v1's data folder on this machine: ${v1.value.why_not}`
+                    : v1.value.new
+                      ? `${capital(newText(v1.value))} not here yet`
+                      : "Everything in it is here"}
+              </p>
+            </div>
+            <Button variant="outline" size="sm" disabled={v1.state !== "ready" || !v1.value.found} onClick={() => setBringing({ folder: null })}>
+              Bring in…
+            </Button>
+          </div>
+          {pick ? (
+            <div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  void pick().then((f) => f && setBringing({ folder: f }));
+                }}
+              >
+                <FolderOpen />
+                Another v1 folder…
+              </Button>
+            </div>
+          ) : (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (typed.trim()) setBringing({ folder: typed.trim() });
+              }}
+            >
+              <Input className="h-8 flex-1 font-mono text-[13px]" placeholder="Another v1 data folder's path" value={typed} onChange={(e) => setTyped(e.target.value)} />
+              <Button variant="outline" size="sm" type="submit" disabled={!typed.trim()}>
+                Look in it…
+              </Button>
+            </form>
+          )}
+          <p className="text-xs leading-5 text-muted-foreground">
+            Scans, batches, presets, flaws, flaw batches and fatigue presets come across from a v1 data folder, which is only read. Bringing one in again later picks up
+            only what is new since.
+          </p>
+        </section>
+
+        <section className="flex flex-col gap-2">
           <p className="t-label">Reading it</p>
           <dl className="grid grid-cols-[160px_1fr] gap-y-1.5 text-[13px]">
             <dt className="text-muted-foreground">Tower 2</dt>
@@ -84,6 +148,16 @@ export function DataFolder() {
           <p className="text-xs text-muted-foreground">An answer made by another engine version is marked "older engine" until it is assessed again.</p>
         </section>
       </div>
+      {bringing && (
+        <V1ImportDialog
+          folder={bringing.folder}
+          onClose={() => setBringing(null)}
+          onImported={() => {
+            v1.reload();
+            home.reload();
+          }}
+        />
+      )}
     </SettingsShell>
   );
 }

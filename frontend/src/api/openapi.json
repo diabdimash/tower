@@ -7485,6 +7485,233 @@
         "title": "V1HistogramChoice",
         "type": "object"
       },
+      "V1ImportFailure": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scan",
+              "flaw"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "error"
+        ],
+        "title": "V1ImportFailure",
+        "type": "object"
+      },
+      "V1ImportOffer": {
+        "description": "What bringing in a v1 folder's work would do (M11 slice 2), worked out\nwithout writing anything; or why the folder can't be brought in.",
+        "properties": {
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "found": {
+            "title": "Found",
+            "type": "boolean"
+          },
+          "left_out": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "new": {
+            "default": 0,
+            "title": "New",
+            "type": "integer"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "parts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/V1ImportPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "usual": {
+            "title": "Usual",
+            "type": "boolean"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "folder",
+          "usual",
+          "found"
+        ],
+        "title": "V1ImportOffer",
+        "type": "object"
+      },
+      "V1ImportOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          }
+        },
+        "title": "V1ImportOrder",
+        "type": "object"
+      },
+      "V1ImportPart": {
+        "description": "One kind of thing a v1 folder holds that comes across, and how much of it is here already.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "here": {
+            "title": "Here",
+            "type": "integer"
+          },
+          "what": {
+            "enum": [
+              "scans",
+              "batches",
+              "presets",
+              "flaws",
+              "flaw_batches",
+              "fatigue_presets"
+            ],
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "count",
+          "here"
+        ],
+        "title": "V1ImportPart",
+        "type": "object"
+      },
+      "V1ImportRun": {
+        "description": "An import running or run: what came across (scans and flaws, named), what was here already, and what failed.",
+        "properties": {
+          "already_here": {
+            "default": 0,
+            "title": "Already Here",
+            "type": "integer"
+          },
+          "came_across": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/V1ImportedItem"
+            },
+            "title": "Came Across",
+            "type": "array"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/V1ImportFailure"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "working",
+              "finished"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "folder",
+          "state",
+          "total",
+          "done"
+        ],
+        "title": "V1ImportRun",
+        "type": "object"
+      },
+      "V1ImportedItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scan",
+              "flaw"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "V1ImportedItem",
+        "type": "object"
+      },
       "WhatChanged": {
         "description": "Why a stale assessment no longer describes its scan.",
         "properties": {
@@ -15712,6 +15939,200 @@
         "summary": "Cancel Single Run",
         "tags": [
           "single runs"
+        ]
+      }
+    },
+    "/api/v1-import": {
+      "get": {
+        "description": "What bringing in the folder would do: each kind of thing, how many are here already, and what won't come across.",
+        "operationId": "offer",
+        "parameters": [
+          {
+            "description": "a v1 data folder; v1's own on this machine if not given",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "a v1 data folder; v1's own on this machine if not given",
+              "title": "Folder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ImportOffer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Offer",
+        "tags": [
+          "v1 import"
+        ]
+      },
+      "post": {
+        "description": "Bring the folder's work in: its presets and batches now, its scans and\nflaws in the background; follow it at /api/v1-import/{job_id}. What came\nacross before is not brought again.",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ImportOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ImportRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "v1 import"
+        ]
+      }
+    },
+    "/api/v1-import/{job_id}": {
+      "get": {
+        "operationId": "get_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ImportRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "v1 import"
         ]
       }
     }

@@ -44,6 +44,7 @@ from backend.services.joint_lists import JointListRefused
 from backend.store.jobs import JobBusy, JobFinished, JobNotFound
 from backend.store.presets import PresetNameTaken, PresetNotFound
 from backend.services.package_import import PackageNotReady
+from backend.services.v1_import import V1FolderRefused, V1ImportRunning
 from backend.store.scans import ReadingsVersionNotFound, ScanNotFound
 
 logger = logging.getLogger(__name__)
@@ -51,12 +52,13 @@ logger = logging.getLogger(__name__)
 NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, FlawNotFound,
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound,
              ReadingsVersionNotFound, ExportNotFound, HistogramSourceNotFound, HistogramNotFound)
-REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch, NotInThisFlawBatch, JointListRefused)   # a file or value the backend can't use: 422, like rejected inputs
+REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch, NotInThisFlawBatch, JointListRefused,
+            V1FolderRefused)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (PackageNotReady, NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
              NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken,
              HistogramSourceTaken, FlawBusy, FatiguePresetNameTaken,
-             ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible)
+             ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible, V1ImportRunning)
 
 
 class Problem(BaseModel):

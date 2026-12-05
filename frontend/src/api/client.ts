@@ -741,3 +741,20 @@ export function importJointList(ask: JointListAsk, batchName: string) {
 export function startFlawBatchExport(batchId: string) {
   return data(api.POST("/api/flaw-batches/{batch_id}/exports", { params: { path: { batch_id: batchId } } }));
 }
+
+export type V1ImportOffer = Schemas["V1ImportOffer"];
+export type V1ImportRun = Schemas["V1ImportRun"];
+
+/** What bringing in a v1 data folder would do (v1's own on this machine when no folder is given). Writes nothing. */
+export function fetchV1Offer(folder?: string | null) {
+  return data(api.GET("/api/v1-import", { params: { query: folder ? { folder } : {} } }));
+}
+
+/** Bring a v1 folder's work in; follow it with fetchV1Import. */
+export function startV1Import(folder?: string | null) {
+  return data(api.POST("/api/v1-import", { body: { folder: folder ?? null } }));
+}
+
+export function fetchV1Import(jobId: string) {
+  return data(api.GET("/api/v1-import/{job_id}", { params: { path: { job_id: jobId } } }));
+}

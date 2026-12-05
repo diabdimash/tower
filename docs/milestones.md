@@ -607,11 +607,22 @@ Slices, in order, each verifiable on its own:
    - The desktop window writes `logs/app_YYYYMMDD.log` in the data folder (ASCII, anything else as escapes), keeps 30 days, and logs uncaught errors on any thread and the API server's warnings. A page dropping its connection, which asyncio on Windows reports as an error, is left out. It logs in development too, so the log is the same wherever the window runs. Logging starts only once the folder is accepted, so a refused folder (v1's) is never written to.
    - A failure at start (a v1 or too-deep folder, a package that isn't there, no built frontend, the API not starting, anything else) shows an error window titled "Tower 2" naming the reason and the log, and the app exits non-zero.
    - Checked: the window opened on a fresh folder with its title, versions and log; on a v1 folder the error window showed until closed and the folder was left as it was.
-2. **Bring in v1's work.**
+2. **Bring in v1's work** (done).
    - An API over the existing import: whether a v1 folder is found, its plan (scans, batches, presets, flaws, flaw batches, fatigue presets; new and already here), start, and follow the job.
    - Home shows it when a v1 folder is found and anything in it is not here yet. Settings · Data folder offers it always, with another v1 folder chosen by Browse.
    - The plan is shown before anything is written; progress while it runs; at the end, what came across and what couldn't, each named.
    - Checked on a copy of v1's own data folder. Its counts match the inspect folder made from the same data by script, and running it again adds nothing.
+   Done as:
+   - `/api/v1-import`:
+     - GET gives the offer for v1's own folder (`%LOCALAPPDATA%\Tower`, or `TOWER2_V1_ROOT` to try a copy) or a folder given: each kind of thing with how many are here already, what won't come across and why (readings gone, a session's scan gone, presets whose values aren't valid in v2, scans nothing uses), and preset values not carried over. A folder that can't be brought in says why: not there, not v1's, this data folder, or unreadable.
+     - POST starts it (422 for such a folder, 409 while another import runs). GET `/{job_id}` follows it: done of total, what came across (scans and flaws by name), how many were here already, and what failed, with the reason.
+   - The dialog shows the offer, writing nothing; then progress; then what came across (each opening its scan or flaw) and what couldn't. Home offers it when v1's folder has anything not here yet ("Not now" hides it until that changes). Settings · Data folder offers it always, and another folder by Browse in the window or by its path in a browser.
+   - v1's database is now opened immutable when v1 doesn't have it open. Opened read-only, SQLite made empty `-wal` and `-shm` files in v1's folder, which the checks' folder digests had missed because their test databases weren't in WAL mode; a test now uses one.
+   - Checked on a copy of v1's own data folder (its database and readings, 1.4 GB), not against the inspect folder as planned: that folder wasn't made by this import (7 of its 350 scans came from it), so it can't be compared. A script counting both databases by plain SQL instead found:
+     - 2,220 scans (the same v1 ids), 45 batches with each one's scans, 89 presets, 19 flaws, 4 flaw batches with each one's flaws and 5 fatigue presets, all as in v1;
+     - the readings of 25 sampled scans the same, value for value.
+     - The import took 2 min 19 s with none failed.
+     - Run again, it brought nothing: all 2,239 were here already, the counts didn't change, and v1's folder was left as it was, byte for byte, with no files added.
 3. **Updates.**
    - `/api/update` reads `latest.json` from the shared drive (unreachable is not an error, just no news), compared with 2.0.0.
    - A banner in the app's shell: the new version, its notes, and the installer's link opened in Explorer.

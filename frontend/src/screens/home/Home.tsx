@@ -1,4 +1,4 @@
-// Home (M9 slice 2): ways to start, the job running now, one panel per module (how its scans or
+// Home (M9 slice 2): ways to start, the job running now, v1's work when there is some to bring in (M11), one panel per module (how its scans or
 // flaws stand by remaining life, what needs assessing, its batches) and the recent jobs. The counts
 // and levels come from the backend (/api/home), as a batch's summary does; a module added later
 // gets a panel of its own.
@@ -16,6 +16,7 @@ import { ImportJointList } from "@/screens/flawBatches/ImportJointList";
 import { failureLabel } from "@/screens/flaws/listState";
 import { NewFlaw } from "@/screens/flaws/NewFlaw";
 import { ACCEPT, Uploads, useImports } from "@/screens/imports";
+import { V1Offer } from "@/screens/v1import/V1Offer";
 
 type HomeData = Schemas["Home"];
 type Job = Schemas["JobActivity"];
@@ -59,6 +60,7 @@ export function Home() {
           <JobCard job={running} last={jobs?.[0] ?? null} onOpen={(j) => openJob(j, go)} />
         </section>
         {imports.uploads.length > 0 && <Uploads uploads={imports.uploads} busy={imports.busy} onClose={imports.clear} />}
+        <V1Offer onImported={home.reload} />
 
         {home.state === "failed" && <p className="text-destructive">Couldn't load how the modules stand: {home.error.message}</p>}
         {home.state === "loading" && <p className="text-muted-foreground">Loading…</p>}

@@ -12,6 +12,7 @@ import can be resumed or started over.
 """
 
 import json
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -21,9 +22,11 @@ from backend.domain.fatigue_assessment import FlawInputs
 from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.job import Job
 from backend.domain.preset import Preset
-from backend.domain.v1_import import (V1_FATIGUE_RENAMES, ImportPlan, V1FatigueResult, V1Flaw, V1Result, V1Scan,
+from backend.domain.v1_import import (V1_FATIGUE_RENAMES, ImportPlan, V1FatigueResult, V1Flaw, V1ImportedItem,
+                                      V1ImportFailure, V1ImportOffer, V1ImportPart, V1ImportRun, V1Result, V1Scan,
                                       convert_fatigue_inputs, convert_inputs, flatten_v1_fatigue_inputs,
                                       known_inputs, v2_id)
+from backend.store.jobs import STALE_AFTER, JobNotFound, is_live
 from backend.services.fatigue import FatigueService
 from backend.store.batches import BatchStore
 from backend.store.fatigue_presets import FatiguePresetNotFound, FatiguePresetStore
@@ -33,7 +36,7 @@ from backend.store.flaws import FlawStore
 from backend.store.histogram_source import HistogramUnavailable, read_histogram
 from backend.store.presets import PresetNotFound, PresetStore
 from backend.store.scans import ScanStore
-from backend.store.v1_folder import V1Folder, loads
+from backend.store.v1_folder import NotAV1DataFolder, V1Folder, loads
 from backend.store.v1_imports import V1ImportStore
 
 IMPORT_JOB = 'import_v1'
@@ -42,6 +45,14 @@ FLAW_KEY = 'flaw:'   # job items for fatigue sessions; the others are v1 dataset
 # v1 fatigue analysis columns that are about the run or its chart, not its result
 _V1_FATIGUE_NOT_RESULTS = frozenset({'id', 'session_id', 'inputs_json', 'inputs_hash', 'history_json',
                                      'calculated_at', 'calculation_time_seconds'})
+
+
+class V1FolderRefused(Exception):
+    """The folder can't be brought in: not there, not v1's, this data folder, or unreadable."""
+
+
+class V1ImportRunning(Exception):
+    """An import from v1 is running already; follow it rather than start another."""
 
 
 class V1ImportService:
@@ -79,11 +90,18 @@ class V1ImportService:
         standalone = [s for s in sessions if s['dataset_id'] in datasets and s['dataset_id'] not in in_batches]
         order += [s['dataset_id'] for s in sorted(standalone, key=lambda s: (s['updated_at'] or '', s['id']))]
         order = list(dict.fromkeys(order))
+        # each scan's name as import_scan gives it: its first batch item's file, else its latest session's name
+        names: Dict[str, str] = {}
+        for item in items:
+            names.setdefault(item['dataset_id'], item['filename'])
+        for s in sorted(sessions, key=lambda s: (s['updated_at'] or '', s['id']), reverse=True):
+            names.setdefault(s['dataset_id'], s['name'])
 
         missing = [d for d in order if not folder.has_readings(d)]
         importable = [d for d in order if d not in set(missing)]
         presets, skipped = _v1_presets(folder)
-        fatigue_ids = [s['id'] for s in folder.fatigue_sessions()]
+        fatigue = folder.fatigue_sessions()
+        fatigue_ids = [s['id'] for s in fatigue]
         fatigue_presets, fatigue_skipped = _v1_fatigue_presets(folder)
         return ImportPlan(
             v1_root=str(folder.root),
@@ -102,7 +120,95 @@ class V1ImportService:
             flaw_batches=len(folder.fatigue_batches()),
             fatigue_presets=len(fatigue_presets),
             fatigue_preset_notes=fatigue_skipped,
+            scan_names={d: names.get(d) or _label(datasets.get(d), d) for d in importable},
+            flaw_names={s['id']: s['name'] for s in fatigue},
         )
+
+    # ------------------------------------------------------------ offer (M11 slice 2)
+    def offer(self, v1_root: Path, usual: bool = False) -> V1ImportOffer:
+        """What bringing in this folder would do, new and here already; or why it can't be. Writes nothing."""
+        root = Path(v1_root)
+        refused = lambda why: V1ImportOffer(folder=str(root), usual=usual, found=False, why_not=why)
+        if not root.is_dir():
+            return refused('there is no such folder')
+        if root.resolve() == self.data_root.resolve():
+            return refused('it is this v2 data folder')
+        try:
+            plan = self.plan(root)
+            folder = self._folder(root)
+            presets = _v1_presets(folder)[0]
+            fatigue_presets = _v1_fatigue_presets(folder)[0]
+            batches, flaw_batches = folder.batches(), folder.fatigue_batches()
+        except NotAV1DataFolder:
+            return refused("it isn't a v1 data folder: it has no metadata.db")
+        except ValueError as e:
+            return refused(str(e))
+        except sqlite3.Error as e:
+            return refused(f"v1's database there couldn't be read: {e}")
+
+        def here(ids, have) -> int:
+            return len(set(ids) & have)
+
+        parts = [
+            V1ImportPart(what='scans', count=len(plan.dataset_ids), here=plan.already_imported),
+            V1ImportPart(what='batches', count=len(batches),
+                         here=here((v2_id('batch', b['id']) for b in batches), {b.id for b in self.batches.list()})),
+            V1ImportPart(what='presets', count=len(presets),
+                         here=here((p.id for p, _ in presets), {p.id for p in self.presets.list()})),
+            V1ImportPart(what='flaws', count=len(plan.fatigue_session_ids), here=plan.flaws_already_imported),
+            V1ImportPart(what='flaw_batches', count=len(flaw_batches),
+                         here=here((v2_id('flaw_batch', b['id']) for b in flaw_batches),
+                                   {b.id for b in self.flaw_batches.list()})),
+            V1ImportPart(what='fatigue_presets', count=len(fatigue_presets),
+                         here=here((p.id for p, _ in fatigue_presets), {p.id for p in self.fatigue_presets.list()})),
+        ]
+        left_out = ([f'{name}: its readings file is gone' for name in plan.missing_readings]
+                    + [f'{name}: its scan is gone from v1' for name in plan.sessions_without_scan]
+                    + [n for n in plan.preset_notes + plan.fatigue_preset_notes if _left_out(n)])
+        if plan.unused_skipped:
+            left_out.append(f'{plan.unused_skipped} v1 scan{"s" if plan.unused_skipped != 1 else ""} '
+                            'no session or batch uses')
+        return V1ImportOffer(folder=plan.v1_root, usual=usual, found=True, parts=parts,
+                             new=sum(p.count - p.here for p in parts), left_out=left_out,
+                             notes=[n for n in plan.preset_notes + plan.fatigue_preset_notes if not _left_out(n)])
+
+    def begin(self, v1_root: Path) -> V1ImportRun:
+        """Start bringing in the folder (start()), once its offer says it can be and no other import runs."""
+        offer = self.offer(v1_root)
+        if not offer.found:
+            raise V1FolderRefused(f"{offer.folder} can't be brought in: {offer.why_not}")
+        now = datetime.now(timezone.utc)
+        for job in self.jobs.store.by_kind(IMPORT_JOB, ['queued', 'running']):
+            made = job.created_at if job.created_at.tzinfo else job.created_at.replace(tzinfo=timezone.utc)
+            if is_live(job) or (job.state == 'queued' and now - made < STALE_AFTER):
+                raise V1ImportRunning(f'an import from v1 is running already ({job.name})')
+        return self.run(self.start(Path(offer.folder))[1].id)
+
+    def run(self, job_id: str) -> V1ImportRun:
+        """An import started with start(): how far it is, what came across and what failed, each named."""
+        job = self.jobs.get(job_id)
+        if job.kind != IMPORT_JOB:
+            raise JobNotFound(f'{job_id} is not an import from v1')
+        params = self.jobs.store.params(job_id)
+        names, before = params.get('names', {}), set(params.get('already_here', []))
+        items = self.jobs.items(job_id)
+
+        def kind(key: str) -> str:
+            return 'flaw' if key.startswith(FLAW_KEY) else 'scan'
+
+        def id_here(key: str) -> str:
+            return v2_id('flaw', key[len(FLAW_KEY):]) if key.startswith(FLAW_KEY) else v2_id('scan', key)
+
+        working = job.state in ('queued', 'running') or any(i.state == 'pending' for i in items)
+        return V1ImportRun(
+            job_id=job_id, folder=params['v1_root'], state='working' if working else 'finished', total=len(items),
+            done=sum(i.state == 'done' for i in items),
+            came_across=[V1ImportedItem(kind=kind(i.key), id=i.result or id_here(i.key), name=names.get(i.key, i.key))
+                         for i in items if i.state == 'done' and i.key not in before],
+            already_here=sum(i.state == 'done' and i.key in before for i in items),
+            failures=[V1ImportFailure(kind=kind(i.key), name=names.get(i.key, i.key),
+                                      error=_message(i.error or 'cancelled'))
+                      for i in items if i.state in ('failed', 'cancelled')])
 
     # ------------------------------------------------------------ start
     def start(self, v1_root: Path) -> Tuple[ImportPlan, Job]:
@@ -120,7 +226,11 @@ class V1ImportService:
             self.flaw_batches.add(batch['name'], batch['description'], batch_id=v2_id('flaw_batch', batch['id']),
                                   created_at=batch['created_at'], v1_id=batch['id'])
         keys = plan.dataset_ids + [FLAW_KEY + s for s in plan.fatigue_session_ids]
-        job = self.jobs.create(IMPORT_JOB, keys, name=f'Import from {plan.v1_root}', params={'v1_root': plan.v1_root})
+        names = {**plan.scan_names, **{FLAW_KEY + s: n for s, n in plan.flaw_names.items()}}
+        already = (sorted(self.imports.imported(plan.dataset_ids))
+                   + [FLAW_KEY + s for s in sorted(self.imports.flaws_imported(plan.fatigue_session_ids))])
+        job = self.jobs.create(IMPORT_JOB, keys, name=f'Import from {plan.v1_root}',
+                               params={'v1_root': plan.v1_root, 'names': names, 'already_here': already})
         return plan, job
 
     def import_item(self, v1_root: Path, key: str) -> str:
@@ -359,7 +469,8 @@ def _v1_presets(folder: V1Folder) -> Tuple[List[Tuple[Preset, str]], List[str]]:
                 joint_type=row['joint_type'], inputs=known,
                 created_at=row['created_at'] or datetime.now(timezone.utc)), row['id']))
         except ValueError as e:
-            skipped.append(f"{row['name']}: {e.errors()[0]['msg'] if hasattr(e, 'errors') else e}")
+            skipped.append(f"{row['name']}: left out, its values are not valid in v2 "
+                           f"({e.errors()[0]['msg'] if hasattr(e, 'errors') else e})")
             continue
         skipped += [f"{row['name']}: {n}" for n in notes]
     return presets, skipped
@@ -385,6 +496,18 @@ def _v1_fatigue_presets(folder: V1Folder) -> Tuple[List[Tuple[FatiguePreset, str
         if other:
             notes.append(f"{row['name']}: v1 values not carried over: {', '.join(other)}")
     return presets, notes
+
+
+def _left_out(note: str) -> bool:
+    """A preset's note that says it doesn't come across at all (rather than some of its values)."""
+    return ': left out' in note
+
+
+def _message(error: str) -> str:
+    """A failed item's reason without the traceback or exception name."""
+    first = error.splitlines()[0]
+    name, _, rest = first.partition(': ')
+    return rest if rest and name.isidentifier() else first
 
 
 def _label(dataset: Optional[Dict[str, Any]], dataset_id: str) -> str:
