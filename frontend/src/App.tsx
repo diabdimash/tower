@@ -146,7 +146,9 @@ export function App() {
       <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-surface px-3 text-xs text-muted-foreground">
         {health.state === "ready" && (
           <>
-            <span className="shrink-0 whitespace-nowrap">Engine {health.value.engine_version}</span>
+            <span className="shrink-0 whitespace-nowrap" title="Tower 2's version, and the engine's own">
+              Tower 2 {health.value.app_version} · engine {health.value.engine_version}
+            </span>
             <span className="flex min-w-0 items-center gap-1">
               <FolderOpen className="size-3.5 shrink-0" />
               <span className="truncate" title={health.value.data_root}>

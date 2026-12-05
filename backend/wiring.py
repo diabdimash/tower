@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from backend.app_version import app_version
 from backend.jobs.runner import JobRunner
 from backend.services.activity import ActivityService
 from backend.services.home import HomeService
@@ -144,6 +145,10 @@ class Backend:
     @property
     def engine_version(self) -> str:
         return ENGINE_VERSION
+
+    @property
+    def app_version(self) -> str:
+        return app_version().version
 
     @property
     def schema_version(self) -> int:

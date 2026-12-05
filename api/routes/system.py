@@ -14,6 +14,7 @@ class Health(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     status: str
+    app_version: str      # Tower 2's own version (M11); the engine has its own
     engine_version: str
     schema_version: int
     data_root: str
@@ -21,5 +22,5 @@ class Health(BaseModel):
 
 @router.get('/health', response_model=Health)
 def health(backend: Backend = Depends(get_backend)) -> Health:
-    return Health(status='ok', engine_version=backend.engine_version, schema_version=backend.schema_version,
-                  data_root=str(backend.data_root))
+    return Health(status='ok', app_version=backend.app_version, engine_version=backend.engine_version,
+                  schema_version=backend.schema_version, data_root=str(backend.data_root))

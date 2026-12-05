@@ -74,6 +74,8 @@ export function DataFolder() {
         <section className="flex flex-col gap-2">
           <p className="t-label">Reading it</p>
           <dl className="grid grid-cols-[160px_1fr] gap-y-1.5 text-[13px]">
+            <dt className="text-muted-foreground">Tower 2</dt>
+            <dd className="font-mono">{health.state === "ready" ? health.value.app_version : "–"}</dd>
             <dt className="text-muted-foreground">Engine</dt>
             <dd className="font-mono">{health.state === "ready" ? health.value.engine_version : "–"}</dd>
             <dt className="text-muted-foreground">Data format</dt>

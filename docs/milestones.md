@@ -596,11 +596,17 @@ What exists:
 
 Slices, in order, each verifiable on its own:
 
-1. **Version and identity.**
+1. **Version and identity** (done).
    - `version.json` at 2.0.0, read by the backend and shown in the status bar and Settings · Data folder with the engine's version.
    - The app's name, "Tower 2", in the window title and the installer.
    - When installed, a log file per day in the data folder's `logs`, ASCII only, as v1's frozen builds need.
    - A failure at start is shown in a plain error window rather than nothing.
+   Done as:
+   - The version is in its own file, `version2.json` (name "Tower 2", 2.0.0, build 0), read by `backend/app_version.py` (bundled beside the code when frozen). `version.json` stays v1's, since v1's build and update check still read it while v1 is supported.
+   - `/api/health` gives `app_version` beside `engine_version`. The status bar shows "Tower 2 2.0.0 · engine 2.0.1"; Settings · Data folder lists Tower 2, Engine and Data format. The window, the page title and the sidebar say "Tower 2". The installer's name comes with slice 5.
+   - The desktop window writes `logs/app_YYYYMMDD.log` in the data folder (ASCII, anything else as escapes), keeps 30 days, and logs uncaught errors on any thread and the API server's warnings. A page dropping its connection, which asyncio on Windows reports as an error, is left out. It logs in development too, so the log is the same wherever the window runs. Logging starts only once the folder is accepted, so a refused folder (v1's) is never written to.
+   - A failure at start (a v1 or too-deep folder, a package that isn't there, no built frontend, the API not starting, anything else) shows an error window titled "Tower 2" naming the reason and the log, and the app exits non-zero.
+   - Checked: the window opened on a fresh folder with its title, versions and log; on a v1 folder the error window showed until closed and the folder was left as it was.
 2. **Bring in v1's work.**
    - An API over the existing import: whether a v1 folder is found, its plan (scans, batches, presets, flaws, flaw batches, fatigue presets; new and already here), start, and follow the job.
    - Home shows it when a v1 folder is found and anything in it is not here yet. Settings · Data folder offers it always, with another v1 folder chosen by Browse.

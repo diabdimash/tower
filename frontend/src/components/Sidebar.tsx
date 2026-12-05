@@ -58,12 +58,12 @@ export function Sidebar() {
   const inSettings = location.startsWith("/settings");
 
   return (
-    <nav aria-label="Tower" className="flex w-[232px] shrink-0 flex-col gap-0.5 border-r bg-sidebar p-2">
+    <nav aria-label="Tower 2" className="flex w-[232px] shrink-0 flex-col gap-0.5 border-r bg-sidebar p-2">
       <div className="flex h-9 items-center gap-2 px-1.5">
         <span className="grid size-[22px] place-items-center rounded-[2px] bg-primary font-mono text-xs font-semibold text-primary-foreground">
           T
         </span>
-        <b className="font-semibold">Tower</b>
+        <b className="font-semibold">Tower 2</b>
       </div>
       <Row icon={<Search />} label="Go to…" onClick={openPalette} end={<kbd className="t-kbd">Ctrl K</kbd>} />
       <Row icon={<House />} label="Home" active={location === "/"} onClick={go("/")} />

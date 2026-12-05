@@ -4929,6 +4929,10 @@
       },
       "Health": {
         "properties": {
+          "app_version": {
+            "title": "App Version",
+            "type": "string"
+          },
           "data_root": {
             "title": "Data Root",
             "type": "string"
@@ -4948,6 +4952,7 @@
         },
         "required": [
           "status",
+          "app_version",
           "engine_version",
           "schema_version",
           "data_root"
