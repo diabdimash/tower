@@ -1,7 +1,8 @@
 // A scan's 3D view (/scans/<id>/3d), the third tab beside Assessment and Readings: a section of the
 // pipe's wall drawn to scale round and along, each reading a cell out from the inner wall by its
 // thickness and in its band's colour, as the grid colours it. The loss below nominal can be
-// exaggerated so it shows. The whole scan's strip above picks the section (click or drag); the
+// exaggerated so it shows, and drawn on the outside (the bore round, as v1 drew it) or in the bore (the
+// outside round). It is seen from outside or from inside the bore. The whole scan's strip above picks the section (click or drag); the
 // newest assessment's lowest windows are boxed on it, and the view opens on the thinnest reading.
 // Hovering a cell says what it is; a click picks it: outlined, with its angle round from 0° and its
 // place along on the ruler, as v1 showed them, and a card to open it in the Readings tab.
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { colour3d } from "./bandColours3d";
 import { Legend } from "./Legend";
 import { lowWindowsOf, type LowWindows } from "./lowWindows";
-import { cellCentre, cellRadius, pipeSurface, rowSpacing, sectionAround, thinnestIn, type PipeSizes } from "./pipe3d";
+import { cellCentre, cellRadii, pipeSurface, rowSpacing, sectionAround, thinnestIn, type PipeSizes, type Side } from "./pipe3d";
 import { PipeView, type Rgb } from "./PipeView";
 import { shownLabel } from "./ReadingsGrid";
 import { ScanStrip } from "./ScanStrip";
@@ -44,6 +45,8 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
   const [low, setLow] = useState<LowWindows>({ windows: [], note: null });
   const [lengthMm, setLengthMm] = useState(3000);
   const [depth, setDepth] = useState(10);
+  const [side, setSide] = useState<Side>("outside");
+  const [view, setView] = useState<"outside" | "inside">("outside");
   const [centre, setCentre] = useState<number | null>(null);
   const [reset, setReset] = useState(0);
   const [hover, setHover] = useState<{ cell: number; x: number; y: number } | null>(null);
@@ -98,15 +101,16 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
     [sizes?.spacingMm, centre, lengthMm, nRows],   // eslint-disable-line react-hooks/exhaustive-deps
   );
   const surface = useMemo(
-    () => (ready && classes && section && sizes ? pipeSurface(ready.readings.values, classes.codes, nCols, section, sizes, depth) : null),
-    [ready, classes, section, depth, sizes?.innerRadiusMm, sizes?.nominalMm],   // eslint-disable-line react-hooks/exhaustive-deps
+    () => (ready && classes && section && sizes ? pipeSurface(ready.readings.values, classes.codes, nCols, section, sizes, depth, side) : null),
+    [ready, classes, section, depth, side, sizes?.innerRadiusMm, sizes?.nominalMm],   // eslint-disable-line react-hooks/exhaustive-deps
   );
   const thinnest = ready && classes && section ? thinnestIn(ready.readings.values, classes.codes, nCols, section) : null;
   const marker = useMemo(() => {
     if (!thinnest || !ready || !classes || !section || !sizes) return null;
     const i = thinnest[0] * nCols + thinnest[1];
-    return cellCentre(thinnest[0], thinnest[1], section, nCols, sizes, cellRadius(ready.readings.values[i]!, classes.codes[i]!, sizes, depth));
-  }, [thinnest?.[0], thinnest?.[1], section, depth]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const [ri, ro] = cellRadii(ready.readings.values[i]!, classes.codes[i]!, sizes, depth, side);
+    return cellCentre(thinnest[0], thinnest[1], section, nCols, sizes, side === "outside" ? ro : ri);
+  }, [thinnest?.[0], thinnest?.[1], section, depth, side]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // The picked cell in this section (none when it lies outside), and where the section starts along the scan
   const pickedCell = picked && section && picked[0] >= section.first && picked[0] < section.end ? (picked[0] - section.first) * nCols + picked[1] : null;
@@ -162,6 +166,19 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
               Loss drawn
             </span>
             <Segmented options={DEPTHS.map((d) => [d === 1 ? "true" : `×${d}`, d])} value={depth} onChange={setDepth} />
+            <span className="t-label" title="Which face shows the loss: the outside (the bore stays round) or the bore (the outside stays round)">
+              on
+            </span>
+            <Segmented options={[["outside", 0], ["in the bore", 1]]} value={side === "outside" ? 0 : 1} onChange={(v) => setSide(v ? "inside" : "outside")} />
+            <span className="t-label ml-2">View</span>
+            <Segmented
+              options={[["from outside", 0], ["from inside", 1]]}
+              value={view === "outside" ? 0 : 1}
+              onChange={(v) => {
+                setView(v ? "inside" : "outside");
+                setReset((n) => n + 1);
+              }}
+            />
             <Button variant="ghost" size="sm" title="Frame the section again" onClick={() => setReset((n) => n + 1)}>
               <RotateCcw />
               Reset view
@@ -190,9 +207,9 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
                 colourOf={colour3d}
                 background={colours.background}
                 markerColour={colours.ink}
-                innerRadiusMm={sizes.innerRadiusMm}
                 marker={marker}
                 fitKey={`${surface.lengthMm}-${reset}`}
+                view={view}
                 faceAngle={thinnest ? ((thinnest[1] + 0.5) / nCols) * 2 * Math.PI : Math.PI / 2}
                 onHover={(cell, x, y) => setHover(cell === null ? null : { cell, x, y })}
                 selected={pickedCell}

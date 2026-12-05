@@ -565,4 +565,9 @@ Done as:
     - its angle round from 0°: a reference line, a line to the cell and the arc between, labelled in degrees (blue);
     - where it is along: a ring round the pipe dropping to a marker on the ruler, labelled in mm (red);
     - a card with its reading, band, place along and round, row and column, and Open in Readings. Esc lets it go.
+- The inside (the engineer found the bore neither visible nor usable):
+  - each block has an inner face too, in its band's colour, so the bore shows the readings;
+  - "Loss drawn on" picks the face that steps with the loss: the outside (the bore round, as v1 drew it) or the bore (the outside round, for internal loss); the other stays at its nominal radius;
+  - "View from inside" stands the camera in the bore near one end, looking along it;
+  - from inside, or through an open end, the cell under the pointer is found where the ray meets the bore, so hovering and picking work there as outside.
 

@@ -1,6 +1,7 @@
-// The pipe's wall in 3D (three.js): the section as blocks in their readings' band colours with each
-// face's edges drawn (fading out where they get too small to see apart), the inner wall for depth, a
-// pin on the thinnest valid reading, and a ruler along the pipe. A cell picked (a click, not a drag)
+// The pipe's wall in 3D (three.js): the section as blocks in their readings' band colours, outside and
+// in the bore, with each face's edges drawn (fading out where they get too small to see apart), a pin
+// on the thinnest valid reading, and a ruler along the pipe. It is seen from outside or from inside the
+// bore, looking along it. A cell picked (a click, not a drag)
 // is outlined with v1's indicators: its angle round from 0° (a reference line, a line at the cell and
 // an arc between, labelled in degrees) and where it is along (a ring round the pipe dropping to a
 // marker on the ruler, labelled in mm). Drag turns it, the wheel zooms, a right drag pans; hovering a
@@ -30,10 +31,10 @@ type Props = {
   surface: PipeSurface;
   colourOf: (code: number) => string;   // a reading class's colour, as CSS hex (sRGB)
   background: Rgb;
-  innerRadiusMm: number;
   marker: [number, number, number] | null;   // a point on the wall: a pin stands out from it
   markerColour: Rgb;
   fitKey: string;               // when it changes, the camera frames the section again
+  view: "outside" | "inside";   // where the camera frames it from: outside, or in the bore looking along it
   faceAngle: number;            // radians round the pipe: the camera faces this side (the thinnest reading's)
   selected: number | null;      // the cell picked, in the section
   startMm: number;              // where the section starts along the scan, for the ruler
@@ -63,7 +64,7 @@ type World = {
 };
 
 export function PipeView(props: Props) {
-  const { surface, colourOf, background, innerRadiusMm, marker, markerColour, fitKey, faceAngle, selected, startMm, onHover, onPick } = props;
+  const { surface, colourOf, background, marker, markerColour, fitKey, view, faceAngle, selected, startMm, onHover, onPick } = props;
   const box = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
   const handlers = useRef({ onHover, onPick });
@@ -210,20 +211,24 @@ export function PipeView(props: Props) {
     w.wall.geometry.dispose();
     w.wall.geometry = geometry;
 
-    const inner = new THREE.CylinderGeometry(innerRadiusMm, innerRadiusMm, surface.lengthMm, 96, 1, true);
+    // A very large section draws only the loss's face: its round face is a plain cylinder
+    const roundR = surface.side === "outside" ? surface.innerRadiusMm : surface.outerRadiusMm;
+    const inner = new THREE.CylinderGeometry(roundR, roundR, surface.lengthMm, 96, 1, true);
     inner.rotateZ(Math.PI / 2);   // its axis along x, as the wall's
     w.inner.geometry.dispose();
     w.inner.geometry = inner;
+    w.inner.visible = !surface.full;
 
-    // A pin on the thinnest reading: a stem from the wall out past the outer surface, a head on top
+    // A pin on the thinnest reading: a stem from the face that shows the loss, out past the outside
+    // (or in towards the axis, when the loss is drawn in the bore), a head on its end
     w.marker.visible = w.stem.visible = marker !== null;
     if (marker) {
       const R = surface.outerRadiusMm;
       const out = new THREE.Vector3(0, marker[1], marker[2]).normalize();
       const foot = new THREE.Vector3(...marker);
-      const head = new THREE.Vector3(marker[0], 0, 0).addScaledVector(out, R * 1.35);
+      const head = new THREE.Vector3(marker[0], 0, 0).addScaledVector(out, surface.side === "outside" ? R * 1.35 : surface.innerRadiusMm * 0.45);
       w.marker.position.copy(head);
-      w.marker.scale.setScalar(R * 0.06);
+      w.marker.scale.setScalar(R * (surface.side === "outside" ? 0.06 : 0.03));   // smaller in the bore, where the eye is close
       w.stem.position.copy(foot.clone().add(head).multiplyScalar(0.5));
       w.stem.scale.set(R * 0.012, foot.distanceTo(head), R * 0.012);
       w.stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
@@ -244,7 +249,7 @@ export function PipeView(props: Props) {
     }
     w.scene.background = new THREE.Color().setRGB(...background, THREE.SRGBColorSpace);
     w.draw();
-  }, [surface, colourOf, background, innerRadiusMm, marker, markerColour, startMm]);
+  }, [surface, colourOf, background, marker, markerColour, startMm]);
 
   // The picked cell: outlined, its angle from 0° and its place along, as v1 showed them
   useEffect(() => {
@@ -257,7 +262,7 @@ export function PipeView(props: Props) {
       const row = Math.floor(selected / surface.cols);
       const col = selected % surface.cols;
       const R = surface.outerRadiusMm;
-      const r = surface.radius[selected]! + R * 0.004;
+      const r = surface.radius[selected]! + (surface.side === "outside" ? 1 : -1) * R * 0.004;   // just off the face that shows the loss
       const x0 = row * surface.spacingMm - surface.lengthMm / 2;
       const x1 = x0 + surface.spacingMm;
       const xm = (x0 + x1) / 2;
@@ -290,10 +295,24 @@ export function PipeView(props: Props) {
     w.draw();
   }, [selected, surface, startMm]);
 
-  // The camera frames the section and the ruler under it, facing the side asked for, a little along the pipe
+  // The camera frames the section and the ruler under it, facing the side asked for, a little along the
+  // pipe; or, from inside, stands in the bore near one end looking along it to the other
   useEffect(() => {
     const w = world.current;
     if (!w) return;
+    if (view === "inside") {
+      const rIn = surface.innerRadiusMm;
+      w.pipe.rotation.x = Math.PI / 2 - faceAngle;   // the thinnest reading's side up, where the eye looks along
+      w.pipe.updateMatrixWorld();
+      w.camera.position.set(-surface.lengthMm * 0.48, -rIn * 0.25, 0);
+      w.camera.near = rIn / 200;
+      w.camera.far = surface.lengthMm * 4 + rIn * 40;
+      w.camera.updateProjectionMatrix();
+      w.controls.target.set(surface.lengthMm * 0.1, rIn * 0.15, 0);
+      w.controls.update();
+      w.draw();
+      return;
+    }
     const half = Math.hypot(surface.lengthMm / 2, surface.outerRadiusMm * 1.8);
     const vFov = THREE.MathUtils.degToRad(w.camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * w.camera.aspect);
