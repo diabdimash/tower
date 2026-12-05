@@ -19,7 +19,8 @@ import { Dialog } from "@/components/ui/dialog";
 import type { PackageToOpen } from "@/lib/openPackage";
 
 import { FlawImportDialog } from "./FlawImport";
-import { addsText, batchChoices, differenceText, importedText, originText, presetText, readingsCounts, scans } from "./packageText";
+import { addsText, batchChoices, importedText, inputCells, originText, presetText, readingsCounts, scans, settledScans } from "./packageText";
+import { DiffTable, ModeCards, PackageIcon, Section, Settled, Stats } from "./PackageParts";
 
 type State =
   | { state: "sending" }
@@ -98,7 +99,7 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
 
   const preview = "preview" in state ? state.preview : null;
   const here = preview?.scans_here ?? 0;
-  const title = preview ? `Open ${preview.filename}` : "Open a package";
+  const title = preview ? preview.filename : "Open a package";
   const busy = state.state === "sending" || state.state === "checking" || state.state === "importing";
   const doneRun = state.state === "done" ? state.run : null;
   const primary = here === 0 ? "Import" : mode === "merge" ? "Merge" : "Import copies";
@@ -106,9 +107,11 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
   return (
     <Dialog
       title={title}
+      subtitle={preview ? `Corrosion · ${scans(preview.scans.length)} · ${originText(preview)}` : undefined}
+      icon={<PackageIcon kind="corrosion" />}
       onClose={onClose}
       closable={state.state !== "importing" && state.state !== "starting"}
-      className="w-[42rem]"
+      className="w-[46rem] max-w-[calc(100vw-2rem)]"
       footer={
         doneRun ? (
           <>
@@ -121,7 +124,12 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
           </>
         ) : (
           <>
-            <Button variant="ghost" onClick={onClose} disabled={state.state === "importing" || state.state === "starting"}>
+            {preview && state.state !== "failed" && (
+              <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground" title={willDo(preview, order)}>
+                {willDo(preview, order)}
+              </span>
+            )}
+            <Button variant="outline" onClick={onClose} disabled={state.state === "importing" || state.state === "starting"}>
               {state.state === "failed" ? "Close" : "Cancel"}
             </Button>
             {state.state !== "failed" && (
@@ -134,7 +142,7 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
         )
       }
     >
-      <div className="flex max-h-[65vh] flex-col gap-3 overflow-auto text-sm">
+      <div className="flex flex-col gap-3 text-sm">
         {busy && !preview && (
           <p className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
@@ -164,7 +172,7 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
           />
         )}
         {state.state === "done" && (
-          <p role="status" className="rounded-md bg-accent/50 px-3 py-2 font-medium">
+          <p role="status" className="rounded-md bg-ok-soft px-3 py-2 font-medium">
             {state.text}
           </p>
         )}
@@ -209,94 +217,67 @@ function Preview({ preview: p, frozen, mode, onMode, inputs, onInputs, current, 
   const adds = addsText(p.scans);
   const noted = p.scans.filter((s) => s.notes.length);
   const merge = mode === "merge" || p.scans_here === 0;
+  const here = p.scans.filter((s) => s.here);
   return (
-    <fieldset disabled={frozen} className="flex flex-col gap-3">
-      <p className="text-muted-foreground">{originText(p)}</p>
-      <p>
-        {scans(p.scans.length)}
-        {p.scans_here === 0 ? ", all new here" : p.new_scans === 0 ? ", all here already" : `: ${p.new_scans} new here, ${p.scans_here} here already`}
-        {p.batch ? `, as the batch ${p.batch.name}` : ""}.
-      </p>
+    <fieldset disabled={frozen} className="flex flex-col gap-4 text-[13px]">
+      <Stats
+        items={[
+          { n: p.scans.length, label: p.scans_here === 0 ? "scans, all new here" : p.new_scans === 0 ? "scans, all here already" : `scans, ${p.new_scans} new here` },
+          { n: differing.reduce((n, s) => n + s.inputs.length, 0), label: "inputs differ", warn: true },
+          { n: here.reduce((n, s) => n + s.assessments_to_add, 0), label: "answers to add" },
+          { n: counts.both.length, label: "readings changed on both sides", warn: true },
+        ]}
+      />
 
       {p.scans_here > 0 && (
-        <div className="flex flex-col gap-2">
-          {([
-            ["merge", "Merge into them", "Adds what's new to the scans here; nothing here is overwritten. Sending the same package again changes nothing."],
-            ["copy", "Import as copies", "New scans and a new batch, unrelated to the ones here."],
-          ] as const).map(([value, label, detail]) => (
-            <label key={value} className="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-accent/40">
-              <input type="radio" name="mode" className="mt-1" checked={mode === value} onChange={() => onMode(value)} />
-              <span>
-                <span className="block font-medium">{label}</span>
-                <span className="block text-muted-foreground">{detail}</span>
-              </span>
-            </label>
-          ))}
-        </div>
+        <ModeCards
+          mode={mode}
+          onMode={onMode}
+          merge="Same scans, updated where you tick below. Nothing here is overwritten or removed."
+          copy={`New scans${p.batch ? ` in a new batch, "${p.batch.name} (copy)" if the name is taken` : ""}. Nothing here changes.`}
+        />
       )}
 
-      {merge && p.scans_here > 0 && (
-        <section className="flex flex-col gap-1">
-          <h3 className="font-medium">Readings</h3>
+      {merge && p.scans_here > 0 && (counts.theirs > 0 || counts.ours > 0 || counts.both.length > 0) && (
+        <Section title="Readings">
           {counts.theirs > 0 && <p>{scans(counts.theirs)}: newer in the package; they become current here.</p>}
           {counts.ours > 0 && <p>{scans(counts.ours)}: newer here; kept.</p>}
-          {counts.same > 0 && <p className="text-muted-foreground">{scans(counts.same)}: the same.</p>}
           {counts.both.length > 0 && (
             <>
               <p>{scans(counts.both.length)}: changed on both sides. This machine's stay current unless ticked; the other is kept as a version either way.</p>
-              <ul className="flex flex-col gap-1 pl-1">
-                {counts.both.map((s) => (
-                  <li key={s.scan_id}>
-                    <label className="flex cursor-pointer items-center gap-2">
-                      <input type="checkbox" checked={current.has(s.scan_id)} onChange={() => onCurrent(toggled(current, s.scan_id))} />
-                      Make the package's current: {s.name}
-                    </label>
-                  </li>
-                ))}
-              </ul>
+              {counts.both.map((s) => (
+                <label key={s.scan_id} className="flex cursor-pointer items-center gap-2">
+                  <input type="checkbox" className="accent-link" checked={current.has(s.scan_id)} onChange={() => onCurrent(toggled(current, s.scan_id))} />
+                  Make the package's current: <span className="font-medium">{s.name}</span>
+                </label>
+              ))}
             </>
           )}
-          {adds && <p className="text-muted-foreground">{adds}.</p>}
-        </section>
+        </Section>
       )}
 
       {merge && differing.length > 0 && (
-        <section className="flex flex-col gap-1">
-          <h3 className="font-medium">Inputs that differ</h3>
-          <p className="text-muted-foreground">Ticked scans take the package's inputs; the others keep this machine's.</p>
-          <ul className="flex flex-col gap-2 pl-1">
-            {differing.map((s) => (
-              <li key={s.scan_id}>
-                <label className="flex cursor-pointer items-start gap-2">
-                  <input type="checkbox" className="mt-1" checked={inputs.has(s.scan_id)} onChange={() => onInputs(toggled(inputs, s.scan_id))} />
-                  <span>
-                    <span className="block">{s.name}</span>
-                    {s.inputs.map((d) => (
-                      <span key={d.name} className="block text-muted-foreground">
-                        {differenceText(d)}
-                      </span>
-                    ))}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Section title="Inputs that differ · ticked ones take the package's value">
+          <DiffTable
+            item="Scan"
+            rows={differing.map((s) => ({ id: s.scan_id, name: s.name, cells: s.inputs.map(inputCells) }))}
+            ticked={inputs}
+            onToggle={(id) => onInputs(toggled(inputs, id))}
+          />
+        </Section>
       )}
 
       {merge && p.batch?.here && (p.batch.missing_here > 0 || p.batch.only_here > 0 || p.batch.order_differs) && (
-        <section className="flex flex-col gap-1">
-          <h3 className="font-medium">The batch {p.batch.here_name}</h3>
+        <Section title={`The batch ${p.batch.here_name}`}>
           {batchChoices(p).map((c) => (
             <label key={c.value} className="flex cursor-pointer items-start gap-2">
-              <input type="radio" name="batch" className="mt-1" checked={batch === c.value} onChange={() => onBatch(c.value)} />
+              <input type="radio" name="batch" className="mt-0.5 accent-foreground" checked={batch === c.value} onChange={() => onBatch(c.value)} />
               <span>
-                <span className="block">{c.label}</span>
-                <span className="block text-muted-foreground">{c.detail}</span>
+                <span className="font-medium">{c.label}</span> <span className="text-muted-foreground">{c.detail}</span>
               </span>
             </label>
           ))}
-        </section>
+        </Section>
       )}
       {merge && elsewhere.length > 0 && (
         <p className="text-muted-foreground">
@@ -305,17 +286,13 @@ function Preview({ preview: p, frozen, mode, onMode, inputs, onInputs, current, 
         </p>
       )}
 
-      {!merge && (
-        <p>
-          Makes {scans(p.scans.length)}, unrelated to the ones here
-          {p.batch ? `, in a new batch named ${p.batch.name} (or "${p.batch.name} (copy)" if a batch here has that name)` : ""}.
-        </p>
-      )}
+      {merge && adds && <p className="text-muted-foreground">{adds}.</p>}
+      {merge && <Settled lines={settledScans(p)} />}
 
       {noted.length > 0 && (
         <details className="rounded-md border px-3 py-2">
           <summary className="cursor-pointer">Notes from reading v1's package ({scans(noted.length)})</summary>
-          <ul className="mt-1 flex max-h-48 flex-col gap-1 overflow-auto text-muted-foreground">
+          <ul className="mt-1 flex flex-col gap-1 text-muted-foreground">
             {noted.map((s) => (
               <li key={s.scan_id}>
                 <span className="text-foreground">{s.name}</span>: {s.notes.join("; ")}
@@ -325,16 +302,34 @@ function Preview({ preview: p, frozen, mode, onMode, inputs, onInputs, current, 
         </details>
       )}
 
-      {p.presets.length > 0 && (
-        <section className="flex flex-col gap-1">
-          <h3 className="font-medium">Presets</h3>
-          {p.presets.map((q) => (
-            <p key={q.id} className="text-muted-foreground">
-              {presetText(q.status, q.name, p.filename)}
-            </p>
-          ))}
-        </section>
+      {p.presets.some((q) => q.status !== "here") && (
+        <Section title="Presets">
+          {p.presets
+            .filter((q) => q.status !== "here")
+            .map((q) => (
+              <p key={q.id} className="text-muted-foreground">
+                {presetText(q.status, q.name, p.filename)}
+              </p>
+            ))}
+        </Section>
       )}
     </fieldset>
   );
+}
+
+/** What a merge would do here, ticks as they stand, said beside the button. */
+function willDo(p: PackagePreview, order: ImportOrder): string {
+  if (order.mode === "copy" && p.scans_here > 0) return `Adding copies makes ${scans(p.scans.length)}${p.batch ? " in a new batch" : ""}.`;
+  if (p.scans_here === 0) return `Importing adds ${scans(p.scans.length)}${p.batch ? `, as the batch ${p.batch.name}` : ""}.`;
+  const ticked = p.scans.filter((s) => s.here && s.inputs.length && (order.inputs_from_package ?? []).includes(s.scan_id));
+  const n = ticked.reduce((k, s) => k + s.inputs.length, 0);
+  const counts = readingsCounts(p.scans);
+  const current = counts.theirs + counts.both.filter((s) => order.current_from_package?.includes(s.scan_id)).length;
+  const parts = [
+    p.new_scans ? `adds ${scans(p.new_scans)}` : null,
+    n ? `changes ${n} input${n === 1 ? "" : "s"} on ${ticked.map((s) => s.name).join(", ")}` : null,
+    current ? `makes the package's readings current on ${scans(current)}` : null,
+    addsText(p.scans)?.replace(/^Adds/, "adds") ?? null,
+  ].filter(Boolean);
+  return parts.length ? `Merging ${parts.join("; ")}.` : "Merging changes nothing here.";
 }

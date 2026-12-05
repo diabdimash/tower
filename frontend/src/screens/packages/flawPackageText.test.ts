@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { FlawImportRun, FlawPackagePreview, FlawPreview } from "../../api/client.ts";
-import { flawAddsText, flawBatchChoices, flawDifferenceText, flawImportedText, histogramDifferenceText } from "./flawPackageText.ts";
+import { flawAddsText, flawBatchChoices, flawDifferenceText, flawImportedText, flawInputCells, histogramDifferenceText, settledFlaws } from "./flawPackageText.ts";
 
 const histogram = (zone: "A" | "C") => ({
   fingerprint: zone, source: "\\\\server\\histograms\\Brava", source_name: "Brava", water_depth_ft: 5000, zone,
@@ -56,4 +56,17 @@ test("what the import did", () => {
     "Merged 4 flaws: 1 flaw added, the package's stress histogram taken on 1 flaw; its inputs taken on 1 flaw; added 1 answer.");
   assert.equal(flawImportedText(run(4), p, { mode: "copy", batch: "keep_order" }), "Imported 4 flaws as copies, in a new flaw batch.");
   assert.equal(flawImportedText(run(1), preview([flaw({ here: false })]), { mode: "merge", batch: "keep_order" }), "Imported 1 flaw.");
+});
+
+test("a flaw's difference cells, and what a merge settles without asking", () => {
+  assert.deepEqual(flawInputCells({ name: "initial_a_mm", here: 2.2, package: 2.5 }), { label: "Depth (a)", here: "2.2 mm", package: "2.5 mm" });
+  const same = settledFlaws(preview([flaw({}), flaw({ flaw_id: "j2", name: "J-2" })], { here: true, here_name: "Test Batch", name: "Test Batch", flaws: 2 }));
+  assert.deepEqual(same, [
+    'Flaw batch "Test Batch" is here with the same 2 flaws in the same order.',
+    "All 2 histograms have the same bins on both sides (5,000 ft · zone A · Brava).",
+    "No input differs.",
+    "No answers or v1 results that aren't here already.",
+  ]);
+  const differs = settledFlaws(preview([flaw({ histogram_differs: true, histogram_package: histogram("C"), inputs: [{ name: "initial_a_mm", here: 2.2, package: 2.5 }] })]));
+  assert.deepEqual(differs, ["No answers or v1 results that aren't here already."]);
 });

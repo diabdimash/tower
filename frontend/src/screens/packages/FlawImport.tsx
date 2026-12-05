@@ -12,7 +12,8 @@ import { ApiFailure, fetchFlawImport, startFlawImport, type FlawImportOrder, typ
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
-import { flawAddsText, flawBatchChoices, flawDifferenceText, flawImportedText, flaws, histogramDifferenceText, histogramsTaken } from "./flawPackageText";
+import { flawAddsText, flawBatchChoices, flawImportedText, flawInputCells, flaws, histogramDifferenceText, histogramsTaken, settledFlaws } from "./flawPackageText";
+import { DiffTable, ModeCards, PackageIcon, Section, Settled, Stats } from "./PackageParts";
 import { originText, presetText } from "./packageText";
 
 type State =
@@ -74,12 +75,32 @@ export function FlawImportDialog({ receivedId, preview: p, onClose, onImported }
   const primary = p.flaws_here === 0 ? "Import" : mode === "merge" ? "Merge" : "Import copies";
   const opened = doneRun?.batch_id ? `/flaw-batches/${doneRun.batch_id}` : doneRun?.flaw_ids.length === 1 ? `/flaws/${doneRun.flaw_ids[0]}` : null;
 
+  // What a merge of this package would do here, ticks as they stand, said beside the button
+  const tickedInputs = differing.filter((f) => inputs.has(f.flaw_id));
+  const inputCount = tickedInputs.reduce((n, f) => n + f.inputs.length, 0);
+  const tickedHistograms = histogramsDiffer.filter((f) => histograms.has(f.flaw_id));
+  const changes = [
+    p.new_flaws ? `adds ${flaws(p.new_flaws)}` : null,
+    inputCount ? `changes ${inputCount} input${inputCount === 1 ? "" : "s"} on ${tickedInputs.map((f) => f.name).join(", ")}` : null,
+    tickedHistograms.length + taken.length ? `takes the package's histogram on ${flaws(tickedHistograms.length + taken.length)}` : null,
+    adds ? adds.replace(/^Adds/, "adds") : null,
+  ].filter(Boolean);
+  const willDo = !merge
+    ? `Adding copies makes ${flaws(p.flaws.length)}${p.batch ? " in a new flaw batch" : ""}.`
+    : p.flaws_here === 0
+      ? `Importing adds ${flaws(p.flaws.length)}${p.batch ? `, as the flaw batch ${p.batch.name}` : ""}.`
+      : changes.length
+        ? `Merging ${changes.join("; ")}.`
+        : "Merging changes nothing here.";
+
   return (
     <Dialog
-      title={`Open ${p.filename}`}
+      title={p.filename}
+      subtitle={`Fatigue · ${flaws(p.flaws.length)} · ${originText(p)}`}
+      icon={<PackageIcon kind="fatigue" />}
       onClose={onClose}
       closable={!working}
-      className="w-[42rem]"
+      className="w-[46rem] max-w-[calc(100vw-2rem)]"
       footer={
         doneRun ? (
           <>
@@ -92,7 +113,10 @@ export function FlawImportDialog({ receivedId, preview: p, onClose, onImported }
           </>
         ) : (
           <>
-            <Button variant="ghost" onClick={onClose} disabled={working}>
+            <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground" title={willDo}>
+              {state.state === "failed" ? "" : willDo}
+            </span>
+            <Button variant="outline" onClick={onClose} disabled={working}>
               {state.state === "failed" ? "Close" : "Cancel"}
             </Button>
             {state.state !== "failed" && (
@@ -105,95 +129,61 @@ export function FlawImportDialog({ receivedId, preview: p, onClose, onImported }
         )
       }
     >
-      <fieldset disabled={state.state !== "ready"} className="flex max-h-[65vh] flex-col gap-3 overflow-auto text-sm">
-        <p className="text-muted-foreground">{originText(p)}</p>
-        <p>
-          A fatigue package of {flaws(p.flaws.length)}
-          {p.flaws_here === 0 ? ", all new here" : p.new_flaws === 0 ? ", all here already" : `: ${p.new_flaws} new here, ${p.flaws_here} here already`}
-          {p.batch ? `, as the flaw batch ${p.batch.name}` : ""}.
-        </p>
+      <fieldset disabled={state.state !== "ready"} className="flex flex-col gap-4 text-[13px]">
+        <Stats
+          items={[
+            { n: p.flaws.length, label: p.flaws_here === 0 ? "flaws, all new here" : p.new_flaws === 0 ? "flaws, all here already" : `flaws, ${p.new_flaws} new here` },
+            { n: differing.reduce((n, f) => n + f.inputs.length, 0), label: "inputs differ", warn: true },
+            { n: p.flaws.filter((f) => f.here).reduce((n, f) => n + f.assessments_to_add, 0), label: "answers to add" },
+            { n: histogramsDiffer.length, label: "histograms differ", warn: true },
+          ]}
+        />
 
         {p.flaws_here > 0 && (
-          <div className="flex flex-col gap-2">
-            {([
-              ["merge", "Merge into them", "Adds what's new to the flaws here; nothing here is overwritten but what you tick. Opening the same package again changes nothing."],
-              ["copy", "Import as copies", "New flaws and a new flaw batch, unrelated to the ones here."],
-            ] as const).map(([value, label, detail]) => (
-              <label key={value} className="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-accent/40">
-                <input type="radio" name="mode" className="mt-1" checked={mode === value} onChange={() => setMode(value)} />
-                <span>
-                  <span className="block font-medium">{label}</span>
-                  <span className="block text-muted-foreground">{detail}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-
-        {merge && p.flaws_here > 0 && (
-          <section className="flex flex-col gap-1">
-            <h3 className="font-medium">Stress histograms</h3>
-            {histogramsDiffer.length === 0 && taken.length === 0 && <p className="text-muted-foreground">The same on every flaw here.</p>}
-            {histogramsDiffer.length > 0 && (
-              <>
-                <p className="text-muted-foreground">Ticked flaws take the package's histogram; the others keep this machine's.</p>
-                <ul className="flex flex-col gap-2 pl-1">
-                  {histogramsDiffer.map((f) => (
-                    <li key={f.flaw_id}>
-                      <label className="flex cursor-pointer items-start gap-2">
-                        <input type="checkbox" className="mt-1" checked={histograms.has(f.flaw_id)} onChange={() => setHistograms(toggled(histograms, f.flaw_id))} />
-                        <span>
-                          <span className="block">{f.name}</span>
-                          <span className="block text-muted-foreground">{histogramDifferenceText(f)}</span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {taken.length > 0 && <p>{taken.map((f) => f.name).join(", ")}: no histogram here; {taken.length === 1 ? "takes" : "take"} the package's.</p>}
-            {adds && <p className="text-muted-foreground">{adds}.</p>}
-          </section>
+          <ModeCards
+            mode={mode}
+            onMode={setMode}
+            merge="Same flaws, updated where you tick below. Nothing here is removed."
+            copy={`New flaws${p.batch ? ` in a new flaw batch, "${p.batch.name} (copy)" if the name is taken` : ""}. Nothing here changes.`}
+          />
         )}
 
         {merge && differing.length > 0 && (
-          <section className="flex flex-col gap-1">
-            <h3 className="font-medium">Inputs that differ</h3>
-            <p className="text-muted-foreground">Ticked flaws take the package's inputs; the others keep this machine's.</p>
-            <ul className="flex flex-col gap-2 pl-1">
-              {differing.map((f) => (
-                <li key={f.flaw_id}>
-                  <label className="flex cursor-pointer items-start gap-2">
-                    <input type="checkbox" className="mt-1" checked={inputs.has(f.flaw_id)} onChange={() => setInputs(toggled(inputs, f.flaw_id))} />
-                    <span>
-                      <span className="block">{f.name}</span>
-                      {f.inputs.map((d) => (
-                        <span key={d.name} className="block text-muted-foreground">
-                          {flawDifferenceText(d)}
-                        </span>
-                      ))}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Section title="Inputs that differ · ticked ones take the package's value">
+            <DiffTable
+              item="Flaw"
+              rows={differing.map((f) => ({ id: f.flaw_id, name: f.name, cells: f.inputs.map(flawInputCells) }))}
+              ticked={inputs}
+              onToggle={(id) => setInputs(toggled(inputs, id))}
+            />
+          </Section>
         )}
 
-        {merge && p.batch?.here && (p.batch.missing_here > 0 || p.batch.only_here > 0 || p.batch.order_differs) && (
-          <section className="flex flex-col gap-1">
-            <h3 className="font-medium">The flaw batch {p.batch.here_name}</h3>
-            {flawBatchChoices(p).map((c) => (
-              <label key={c.value} className="flex cursor-pointer items-start gap-2">
-                <input type="radio" name="batch" className="mt-1" checked={batch === c.value} onChange={() => setBatch(c.value)} />
+        {merge && (histogramsDiffer.length > 0 || taken.length > 0) && (
+          <Section title="Stress histograms that differ · ticked ones take the package's">
+            {histogramsDiffer.map((f) => (
+              <label key={f.flaw_id} className="flex cursor-pointer items-start gap-2">
+                <input type="checkbox" className="mt-0.5 accent-link" checked={histograms.has(f.flaw_id)} onChange={() => setHistograms(toggled(histograms, f.flaw_id))} />
                 <span>
-                  <span className="block">{c.label}</span>
-                  <span className="block text-muted-foreground">{c.detail}</span>
+                  <span className="font-medium">{f.name}</span> <span className="text-muted-foreground">{histogramDifferenceText(f)}</span>
                 </span>
               </label>
             ))}
-          </section>
+            {taken.length > 0 && <p className="text-muted-foreground">{taken.map((f) => f.name).join(", ")}: no histogram here; {taken.length === 1 ? "takes" : "take"} the package's.</p>}
+          </Section>
+        )}
+
+        {merge && p.batch?.here && (p.batch.missing_here > 0 || p.batch.only_here > 0 || p.batch.order_differs) && (
+          <Section title={`The flaw batch ${p.batch.here_name}`}>
+            {flawBatchChoices(p).map((c) => (
+              <label key={c.value} className="flex cursor-pointer items-start gap-2">
+                <input type="radio" name="batch" className="mt-0.5 accent-foreground" checked={batch === c.value} onChange={() => setBatch(c.value)} />
+                <span>
+                  <span className="font-medium">{c.label}</span> <span className="text-muted-foreground">{c.detail}</span>
+                </span>
+              </label>
+            ))}
+          </Section>
         )}
         {merge && elsewhere.length > 0 && (
           <p className="text-muted-foreground">
@@ -202,26 +192,23 @@ export function FlawImportDialog({ receivedId, preview: p, onClose, onImported }
           </p>
         )}
 
-        {!merge && (
-          <p>
-            Makes {flaws(p.flaws.length)}, unrelated to the ones here
-            {p.batch ? `, in a new flaw batch named ${p.batch.name} (or "${p.batch.name} (copy)" if a flaw batch here has that name)` : ""}.
-          </p>
-        )}
+        {merge && adds && <p className="text-muted-foreground">{adds}.</p>}
+        {merge && <Settled lines={settledFlaws(p)} />}
 
-        {p.presets.length > 0 && (
-          <section className="flex flex-col gap-1">
-            <h3 className="font-medium">Fatigue presets</h3>
-            {p.presets.map((q) => (
-              <p key={q.id} className="text-muted-foreground">
-                {presetText(q.status, q.name, p.filename)}
-              </p>
-            ))}
-          </section>
+        {p.presets.some((q) => q.status !== "here") && (
+          <Section title="Fatigue presets">
+            {p.presets
+              .filter((q) => q.status !== "here")
+              .map((q) => (
+                <p key={q.id} className="text-muted-foreground">
+                  {presetText(q.status, q.name, p.filename)}
+                </p>
+              ))}
+          </Section>
         )}
 
         {state.state === "done" && (
-          <p role="status" className="rounded-md bg-accent/50 px-3 py-2 font-medium">
+          <p role="status" className="rounded-md bg-ok-soft px-3 py-2 font-medium">
             {state.text}
           </p>
         )}

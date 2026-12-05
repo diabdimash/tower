@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ImportRun, PackagePreview, ScanPreview } from "../../api/client.ts";
-import { addsText, batchChoices, differenceText, importedText, originText, presetText, readingsCounts, sizeText } from "./packageText.ts";
+import { addsText, batchChoices, differenceText, importedText, inputCells, originText, presetText, readingsCounts, settledScans, sizeText } from "./packageText.ts";
 
 const scan = (id: string, over: Partial<ScanPreview> = {}): ScanPreview => ({
   scan_id: id, name: id, here: true, name_here: id, here_batch: null, readings: "same", versions_to_add: 0,
@@ -62,4 +62,20 @@ test("what the import did", () => {
     "Imported 2 scans, as Riser A.");
   assert.equal(importedText(run(3, 1), preview([scan("a")]), { mode: "copy", current_from_package: [], batch: "keep_order" }), "Imported 3 scans as copies; 1 scan couldn't be imported.");
   assert.equal(importedText(run(1), preview([scan("a")]), { mode: "merge", current_from_package: [], batch: "keep_order" }), "Merged 1 scan: nothing new for the scans here.");
+});
+
+test("a difference's cells, and what a merge settles without asking", () => {
+  assert.deepEqual(inputCells({ name: "corrosion_rate_lml_mm_per_yr", here: 0.285, package: 0.315 }), { label: "Corrosion rate", here: "0.285 mm/yr", package: "0.315 mm/yr" });
+  const batch = { id: "b", name: "Real joints", here: true, here_name: "Real joints", scans: 2, missing_here: 0, only_here: 0, order_differs: false };
+  const settled = settledScans(preview([scan("a"), scan("b")], { batch, presets: [{ id: "p", name: "FT-H", status: "here" }] }));
+  assert.deepEqual(settled, [
+    'Batch "Real joints" is here with the same 2 scans in the same order.',
+    "The readings are the same on both sides for all 2 scans.",
+    "No input differs.",
+    "No readings versions, answers or v1 results that aren't here already.",
+    "Preset FT-H is here already.",
+  ]);
+  const busy = settledScans(preview([scan("a", { readings: "theirs_newer", inputs: [{ name: "rsfa", here: 0.9, package: 0.8 }], assessments_to_add: 1 })]));
+  assert.deepEqual(busy, []);
+  assert.deepEqual(settledScans(preview([scan("a", { here: false })])), []);   // nothing here to merge into
 });

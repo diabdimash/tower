@@ -84,3 +84,28 @@ export function flawImportedText(run: FlawImportRun, p: FlawPackagePreview, orde
   ].filter(Boolean);
   return `Merged ${flaws(run.done)}: ${added}${parts.length ? parts.join("; ") : "nothing new for the flaws here"}${failed}.`;
 }
+
+/** An input that differs, for the table: its label, and its value here and in the package with the unit. */
+export function flawInputCells(d: { name: string; here: unknown; package: unknown }): { label: string; here: string; package: string } {
+  const field = FIELD[d.name as FlawKey];
+  const label = Object.hasOwn(LABELS, d.name) ? LABELS[d.name as FlawKey] : d.name;
+  return { label, here: value(d.here, field?.unit), package: value(d.package, field?.unit) };
+}
+
+/** What a merge of a .flaw settles without asking: said so the dialog can show there is nothing to decide about it. */
+export function settledFlaws(p: FlawPackagePreview): string[] {
+  const here = p.flaws.filter((f) => f.here);
+  if (!here.length) return [];
+  const out: string[] = [];
+  const b = p.batch;
+  if (b?.here && !b.missing_here && !b.only_here && !b.order_differs) out.push(`Flaw batch "${b.here_name ?? b.name}" is here with the same ${flaws(b.flaws)} in the same order.`);
+  const withBoth = here.filter((f) => f.histogram_here && f.histogram_package);
+  if (withBoth.length && !withBoth.some((f) => f.histogram_differs)) {
+    const sources = [...new Set(withBoth.map((f) => histogramText(f.histogram_here)))];
+    out.push(`All ${withBoth.length === 1 ? "" : `${withBoth.length} `}histograms have the same bins on both sides${sources.length === 1 ? ` (${sources[0]})` : ""}.`);
+  }
+  if (!here.some((f) => f.inputs.length)) out.push("No input differs.");
+  if (!flawAddsText(p.flaws)) out.push("No answers or v1 results that aren't here already.");
+  for (const q of p.presets.filter((q) => q.status === "here")) out.push(`Fatigue preset ${q.name} is here already.`);
+  return out;
+}
