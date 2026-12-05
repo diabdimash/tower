@@ -2,11 +2,12 @@
 // the values it sets (each removable, others added from a list, in v1's groups), how many flaws were
 // filled from it and how many differ now, and Save or Delete. Editing one never changes a flaw.
 import { Loader2, Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiFailure, createFatiguePreset, deleteFatiguePreset, updateFatiguePreset, type FatiguePreset, type FatiguePresetUse } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { guardLeaving, mayLeave } from "@/lib/leaving";
 import { cn } from "@/lib/utils";
 
 import { FIELDS, GROUPS, type FlawField } from "../flaws/flawFields";
@@ -31,6 +32,8 @@ export function FatiguePresetPanel({ start, editing, onClose, onSaved, onDeleted
   const [deleting, setDeleting] = useState(false);
   const set = (patch: Partial<PresetForm>) => setForm((f) => ({ ...f, ...patch }));
   const dirty = JSON.stringify(form) !== JSON.stringify(start);
+  // Changes not saved are asked about before anything closes the panel: another preset, ×, another page
+  useEffect(() => (dirty ? guardLeaving(async () => window.confirm("This preset has changes not saved. Discard them?")) : undefined), [dirty]);
   const held = FIELDS.filter((f) => form.held[f.key]);
   const anyUnheld = FIELDS.some((f) => !form.held[f.key]);
 
@@ -71,7 +74,7 @@ export function FatiguePresetPanel({ start, editing, onClose, onSaved, onDeleted
             <p className="t-label">{editing ? "Fatigue preset" : "New fatigue preset"}</p>
             <p className="truncate text-[15px] font-semibold">{form.name || "Unnamed"}</p>
           </div>
-          <Button variant="ghost" size="icon" className="size-7" title="Close" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" size="icon" className="size-7" title="Close" onClick={() => void mayLeave().then((ok) => ok && onClose())} disabled={busy}>
             <X />
           </Button>
         </div>

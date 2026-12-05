@@ -14,7 +14,9 @@ import {
   ApiFailure, checkFlawSources, fetchFlawBatch, fetchFlawBatchRows, removeFlaws, startFlawBatchExport, takeSourceHistograms,
   type FlawBatch, type FlawRow, type FlawSourceCheck,
 } from "@/api/client";
+import { Crumbs } from "@/components/Crumbs";
 import { Button } from "@/components/ui/button";
+import { leaveTo } from "@/lib/leaving";
 import { cn } from "@/lib/utils";
 
 import { BatchExport } from "../batches/BatchExport";
@@ -144,13 +146,8 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title="Back to the flaw batches" onClick={() => navigate("/flaw-batches")}>
-          <ArrowLeft />
-        </Button>
-        <h1 className="min-w-24 truncate font-semibold" title={batch?.description ?? batch?.name}>
-          {batch?.name ?? "Opening…"}
-        </h1>
+      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+        <Crumbs trail={[["Flaws", "/flaws"]]} current={batch?.name ?? "Opening…"} title={batch?.description ?? batch?.name} go={(to) => void leaveTo(navigate, to)} />
         {rows && <span className="shrink-0 text-muted-foreground tabular-nums">{plural(all.length, "flaw")}</span>}
         <div className="ml-auto flex items-center gap-2">
           <Button variant="ghost" size="icon" title="Reload" onClick={() => void load()}>

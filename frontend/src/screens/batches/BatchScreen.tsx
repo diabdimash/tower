@@ -30,7 +30,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Crumbs } from "@/components/Crumbs";
 import { keepOrder, screenPath, withWalk } from "@/lib/batchWalk";
+import { leaveTo } from "@/lib/leaving";
 import { cn } from "@/lib/utils";
 
 import { CompressDialog } from "../compress/CompressDialog";
@@ -129,9 +131,12 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   const inOwnOrder = !table.sort && !table.show && !table.q.trim();
   const chosen = rows.filter((r) => selected.has(r.scan.id));
   // What an input set from a column header or a preset changes: the scans selected, else those shown
-  const targets: Targets = chosen.length
-    ? { ids: chosen.map((r) => r.scan.id), rows: chosen, text: `${chosen.length} selected scan${chosen.length === 1 ? "" : "s"}` }
-    : { ids: shown.map((r) => r.scan.id), rows: shown, text: shown.length === rows.length ? `all ${rows.length} scans` : `the ${shown.length} shown` };
+  const targets: Targets = useMemo(() => {
+    const picked = rows.filter((r) => selected.has(r.scan.id));
+    return picked.length
+      ? { ids: picked.map((r) => r.scan.id), rows: picked, text: `${picked.length} selected scan${picked.length === 1 ? "" : "s"}` }
+      : { ids: shown.map((r) => r.scan.id), rows: shown, text: shown.length === rows.length ? `all ${rows.length} scans` : `the ${shown.length} shown` };
+  }, [rows, selected, shown]);
 
   /** After inputs were set on scans: say what changed, and show the batch as it is stored. */
   function inputsSet(outcome: BulkOutcome, what: string) {
@@ -201,20 +206,16 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   const sortedBy = table.sort ? [...columns, { key: "name", label: "name" }, { key: "state", label: "state" }].find((c) => c.key === table.sort) : null;
   return (
     <div className="relative flex min-h-full flex-col" {...drop.handlers}>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-surface px-3">
-        <Button variant="ghost" size="icon" title="Back to batches" onClick={() => navigate("/batches")}>
-          <ArrowLeft />
-        </Button>
-        <h1 className="min-w-24 truncate font-semibold" title={batch?.description ?? batch?.name}>
-          {batch?.name ?? "Opening…"}
-        </h1>
+      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+        <Crumbs trail={[["Scans", "/scans"]]} current={batch?.name ?? "Opening…"} title={batch?.description ?? batch?.name} go={(to) => void leaveTo(navigate, to)} />
         {batch && (
           <>
             <Button variant="ghost" size="icon" className="size-7" title="Rename" onClick={() => setDialog("rename")}>
               <Pencil className="size-3.5" />
             </Button>
-            <span className="shrink-0 text-muted-foreground tabular-nums">
+            <span className="min-w-0 truncate text-muted-foreground tabular-nums" title={batch.description ?? undefined}>
               {countFormat.format(rows.length)} scan{rows.length === 1 ? "" : "s"}
+              {batch.description ? ` · ${batch.description}` : ""}
             </span>
           </>
         )}
@@ -289,8 +290,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
         />
       )}
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-6 py-4">
-        {batch?.description && <p className="text-muted-foreground">{batch.description}</p>}
+      <div className="flex w-full flex-col gap-3 px-4 py-3">
         {imports.uploads.length > 0 && <Uploads uploads={imports.uploads} busy={imports.busy} onClose={imports.clear} />}
         {notice && (
           <p role="status" className={cn("flex items-center gap-2 text-sm", notice.bad ? "text-destructive" : "text-muted-foreground")}>

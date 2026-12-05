@@ -144,9 +144,6 @@ export function fetchWindow(assessmentId: string, check: CheckName, windowNum: n
   );
 }
 
-export function fetchLatestAssessmentStates() {
-  return data(api.GET("/api/assessments/latest"));
-}
 
 /** Start an Excel export in the background; follow it with fetchExport. */
 export function startExport(scanId: string, order: ExportOrder) {

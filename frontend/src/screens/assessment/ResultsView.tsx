@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { fetchAssessmentResults, type AlongScan, type AssessmentResults, type AssessmentState, type CheckAnswer, type CheckName, type RemainingLifeLimits } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { mayDiscardReadings } from "@/lib/pendingReadings";
 import { cn } from "@/lib/utils";
 
 import { Level, LEVEL_STYLE } from "./RemainingLife";
@@ -62,6 +63,9 @@ export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow
     );
   }
   const showing = results && results.state.assessment_id === shownId ? results : null;
+  // Another window or assessment closes the open window's editor: unsaved reading edits are asked about first
+  const openGuarded = (w: OpenWindow | null) => mayDiscardReadings() && onOpenWindow(w);
+  const chooseGuarded = (id: string | null) => mayDiscardReadings() && onChoose(id);
   return (
     <div className="min-w-0 p-4">
       {failed ? (
@@ -73,10 +77,10 @@ export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow
           results={showing}
           isNewest={showing.state.assessment_id === newest.assessment_id}
           newest={newest}
-          onShowNewest={() => onChoose(null)}
-          onOpenWindow={onOpenWindow}
+          onShowNewest={() => chooseGuarded(null)}
+          onOpenWindow={openGuarded}
           openWindow={openWindow}
-          history={<AssessmentsPicker states={states} shownId={shownId} onChoose={(id) => onChoose(id === newest.assessment_id ? null : id)} />}
+          history={<AssessmentsPicker states={states} shownId={shownId} onChoose={(id) => chooseGuarded(id === newest.assessment_id ? null : id)} />}
           window={
             openWindow ? (
               <WindowDetail
@@ -84,7 +88,7 @@ export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow
                 open={openWindow}
                 along={showing.along.find((a) => a.check === openWindow.check)}
                 limits={showing.limits}
-                onOpen={onOpenWindow}
+                onOpen={openGuarded}
                 onShowInGrid={(w) => onShowInGrid(showing.state.assessment_id, w)}
                 editing={scanFingerprint && !showing.state.readings_changed ? { scanId: showing.scan_id, fingerprint: scanFingerprint } : null}
                 onReadingsSaved={onReadingsSaved}
@@ -102,7 +106,7 @@ type AnswerProps = {
   isNewest: boolean;
   newest: AssessmentState;
   onShowNewest: () => void;
-  onOpenWindow: (window: OpenWindow) => void;
+  onOpenWindow: (window: OpenWindow) => boolean | void;   // false: not opened (unsaved reading edits kept)
   openWindow: OpenWindow | null;
   history: React.ReactNode;
   window: React.ReactNode;   // the window open in detail, shown under its check's plot
@@ -110,9 +114,10 @@ type AnswerProps = {
 
 type Tab = "overview" | CheckName;
 
-function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWindow, history, window }: AnswerProps) {
+function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWindowAsked, openWindow, history, window }: AnswerProps) {
   const { state, checks, limits, derived } = results;
   const rows = useMemo(() => chartRows(results), [results]);
+  const ranRows = useMemo(() => rows.filter((r) => r.answer?.ran), [rows]);
   const engine = olderEngine(state, results.engine_version_now);
   const [tab, setTab] = useState<Tab>(openWindow?.check ?? "overview");
   useEffect(() => {
@@ -121,6 +126,12 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWin
   const ran = checks.filter((c) => c.ran);
   const answer = tab === "overview" ? null : (checks.find((c) => c.check === tab) ?? null);
   const row = tab === "overview" ? null : (rows.find((r) => r.check === tab) ?? null);
+  const rowAlone = useMemo(() => (row ? [row] : []), [row]);
+  // A window opens under its own check's tab, from Overview too
+  const onOpenWindow = (w: OpenWindow) => {
+    if (openWindowAsked(w) !== false) setTab(w.check);
+  };
+  const switchTab = (t: Tab) => t !== tab && mayDiscardReadings() && setTab(t);
   return (
     <div className="flex flex-col gap-3">
       {!isNewest && (
@@ -152,12 +163,12 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWin
 
       <section className="overflow-hidden rounded-md border bg-surface">
         <div role="tablist" aria-label="Checks" className="flex items-stretch border-b bg-muted">
-          <TabButton selected={tab === "overview"} onClick={() => setTab("overview")} name="Overview" value="all checks" />
+          <TabButton selected={tab === "overview"} onClick={() => switchTab("overview")} name="Overview" value="all checks" />
           {checks.map((c) => (
             <TabButton
               key={c.check}
               selected={tab === c.check}
-              onClick={() => setTab(c.check as CheckName)}
+              onClick={() => switchTab(c.check as CheckName)}
               name={CHECK_LABELS[c.check] ?? c.check}
               colour={SERIES[c.check]}
               value={!c.ran ? "not run" : c.remaining_life_years == null ? "–" : `${oneDp.format(c.remaining_life_years)} y`}
@@ -175,7 +186,7 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWin
               <span className="text-xs text-muted-foreground">click to open the window there, on the check lowest at it</span>
             </div>
             <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
-              <RemainingLifeChart combined rows={rows.filter((r) => r.answer?.ran)} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
+              <RemainingLifeChart combined rows={ranRows} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
             </Suspense>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
               {checks.map((c) => (
@@ -221,7 +232,7 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow, openWin
                 <span className="text-xs text-muted-foreground">click to open the window there</span>
               </div>
               <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
-                <RemainingLifeChart rows={[row]} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
+                <RemainingLifeChart rows={rowAlone} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
               </Suspense>
             </div>
           </div>

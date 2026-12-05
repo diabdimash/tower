@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ApiFailure, fetchWindow, saveReadingsEdit, type AlongScan, type RemainingLifeLimits, type WindowView } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { setPendingReadings } from "@/lib/pendingReadings";
 import { cn } from "@/lib/utils";
 
 import { Level, LEVEL_STYLE } from "./RemainingLife";
@@ -89,7 +90,10 @@ export function WindowDetail({ assessmentId, open, along, limits, onOpen, onShow
         ) : !shown ? (
           <p className="text-sm text-muted-foreground">Rebuilding window {open.window}…</p>
         ) : (
-          <Detail key={key} view={shown} limits={limits} editing={editing} onReadingsSaved={onReadingsSaved} />
+          /* Keyed by the window it shows, not the one asked for: while the next rebuilds, this one stays as it was and can't be edited */
+          <div inert={loading} className="space-y-4">
+            <Detail key={loaded!.key} view={shown} limits={limits} editing={editing} onReadingsSaved={onReadingsSaved} />
+          </div>
         )}
       </div>
     </section>
@@ -256,6 +260,8 @@ function whereMarks(view: WindowView): Marks {
 function ReadingEditor({ view, selected, editing, onSaved }: { view: WindowView; selected: [number, number] | null; editing: Editing | null; onSaved: () => void }) {
   const r = view.readings;
   const [edits, setEdits] = useState<Map<string, number | null>>(new Map());
+  useEffect(() => setPendingReadings(edits.size), [edits]);
+  useEffect(() => () => setPendingReadings(0), []);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);

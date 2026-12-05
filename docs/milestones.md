@@ -411,7 +411,7 @@ Slices, in order, each verifiable on its own:
       - the Summary's water depth was text;
       - the last year on the chart axes was unrounded.
 
-## M9 — The new interface (in progress)
+## M9 — The new interface (done)
 
 Every screen redesigned to the "Tower Screens" design canvas, built on the "Tower" design system (Twenty CRM's record layout and Gecko Cantilever's density): the same backend and API, the screens changed, not what they do, except where noted. Each slice is checked against its board on the canvas.
 
@@ -519,4 +519,18 @@ Slices, in order, each verifiable on its own:
    - Go to (Ctrl+K) searches scans, batches, flaw batches, flaws, screens and actions, from the scans' and flaws' overviews: each row with its icon, its batch or what it holds, and its lowest remaining life in its level's colour; what matched is marked. Typing keeps the groups in order, each showing its best five and "n more"; with nothing typed it offers this scan's tabs, the screens, the actions (Open package, New preset, New fatigue preset) and the batches. A scan opens its assessment (its readings if never assessed, or when "read…" is typed);
    - Open package, for a .corr and a .flaw alike: the package's module and where it came from under its name; its counts (scans or flaws and how many are here, inputs that differ, answers to add, readings changed on both sides or histograms that differ); merge or copies as two cards; what differs as a table, one tick per scan or flaw, the value here struck through when the package's is taken; "Nothing to decide" for what a merge settles on its own; and, beside the button, what pressing it will do as the ticks stand. The import itself is as before;
    - checked on a copy of the inspect folder, with a package of each kind shared from it and an input changed after: the dialogs said so and imported nothing until asked.
-10. **Review.**
+10. **Review** (done). Done as: `docs/reviews/m9-interface-review.md`.
+    - Every screen was checked against its board at 1440 px, the flaw page also in dark mode.
+    - A reviewer who hadn't written it read the milestone's code; its 11 defects were verified and fixed:
+      - the reading editor could carry the previous window's reading into the next;
+      - unsaved reading and preset edits were dropped without asking;
+      - "Open" from Overview did nothing;
+      - charts were redrawn on every keystroke;
+      - empty flaw batches couldn't be chosen;
+      - a job left queued showed as waiting for ever;
+      - two preset groups wouldn't fold;
+      - the preview legend lacked a band;
+      - "Edit readings" lost the batch walk;
+      - the strip's windows didn't follow the engine's slicing.
+    - A batch, a flaw batch and their lists took the crumbs header the other pages have.
+    - Backend 450 and frontend 133 tests pass; the regression corpus is identical.

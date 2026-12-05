@@ -11,6 +11,7 @@ import { api, data, fetchAssessmentStates, type AssessmentState, type Scan } fro
 import { Button } from "@/components/ui/button";
 import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
 import { guardLeaving, leaveTo as leaveGuarded } from "@/lib/leaving";
+import { mayDiscardReadings } from "@/lib/pendingReadings";
 
 import { BatchStrip } from "../batches/BatchStrip";
 import { ShareDialog } from "../share/ShareDialog";
@@ -108,6 +109,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
   // Leaving by any way (these buttons, the command palette) asks first: typed inputs are flushed, refused ones said
   const mayLeave = useRef(async () => true);
   mayLeave.current = async () => {
+    if (!mayDiscardReadings()) return false;   // a window's reading edits not saved
     if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Leave anyway?")) return false;
     const refused = draft?.refusedCount ?? 0;
     return refused === 0 || window.confirm(`${refused} typed input${refused === 1 ? " was" : "s were"} refused and not saved. Leave anyway?`);
@@ -166,7 +168,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
               flush={flush}
               fillFromPreset={inputs.fillFromPreset}
               keepDefaults={inputs.keepDefaults}
-              go={(to) => void leave(to)}
+              go={(to) => void leave(to.startsWith(`/scans/${scanId}`) ? withWalk(to, walk) : to)}
             />
           ) : (
             <p className="p-4 text-muted-foreground">Opening the inputs…</p>

@@ -44,3 +44,12 @@ def test_a_running_job_with_no_live_process_is_stopped(client, backend):
         conn.execute("UPDATE jobs SET state = 'running', runner_pid = 999999999, heartbeat_at = ? WHERE id = ?",
                      ((datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(), job.id))
     assert client.get('/api/jobs').json()[0]['state'] == 'stopped'
+
+
+def test_a_job_left_queued_is_stopped(client, backend):
+    store = backend.jobs.store
+    job = store.create('batch_run', ['s1'], name='B', params={})
+    assert client.get('/api/jobs').json()[0]['state'] == 'queued'   # just made: about to start
+    with backend.db.transaction() as conn:   # made an hour ago, never started
+        conn.execute("UPDATE jobs SET created_at = ? WHERE id = ?", ((datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(), job.id))
+    assert client.get('/api/jobs').json()[0]['state'] == 'stopped'

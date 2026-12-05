@@ -39,7 +39,7 @@ export function backToBatch(walk: Walk): string {
 /** The screen of a scan to open: readings stay readings; results, or the inputs for a scan never assessed. */
 export function screenPath(scanId: string, kind: ScanScreenKind, assessed: boolean): string {
   if (kind === "readings") return `/scans/${scanId}`;
-  if (kind === "results" && assessed) return `/scans/${scanId}/assessment?view=results`;
+  if (kind === "results" && assessed) return `/scans/${scanId}/assessment`;
   return `/scans/${scanId}/assessment`;
 }
 

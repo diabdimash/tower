@@ -61,9 +61,10 @@ class HomeService:
         """Every flaw as the flaw list shows it, grouped by flaw batch in the batch's order, each group with its summary."""
         rows = {r.id: r for r in self.flaw_service.rows()}
         batches = sorted(self.flaw_batches.list(), key=lambda b: _aware(b.created_at), reverse=True)
-        groups, held = [], set()
+        groups, held, empty = [], set(), 0
         for b in batches:
             mine = [rows[i] for i in self.flaw_batches.flaw_ids(b.id) if i in rows]
+            empty += not mine
             held.update(r.id for r in mine)
             if mine:
                 groups.append(FlawGroup(batch=b, summary=flaw_summary(mine), rows=mine))
@@ -71,7 +72,7 @@ class HomeService:
         if loose:
             groups.append(FlawGroup(batch=None, summary=flaw_summary(loose), rows=loose))
         return FlawsOverview(limits=REMAINING_LIFE_LIMITS, groups=groups,
-                             empty_batches=sum(1 for b in batches if not self.flaw_batches.flaw_ids(b.id)))
+                             empty_batches=empty)
 
 
 def flaw_summary(rows: List[FlawRow]) -> FlawSummary:

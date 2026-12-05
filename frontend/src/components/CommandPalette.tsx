@@ -6,7 +6,7 @@ import { ArrowRight, Crosshair, Layers, ListPlus, Package, ScanLine } from "luci
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 
-import { api, data } from "@/api/client";
+import { api, data, fetchBatches, fetchFlawBatches } from "@/api/client";
 import { leaveTo } from "@/lib/leaving";
 import { openPackage } from "@/lib/openPackage";
 import { entriesFor, marks, narrow, type Entry, type Group, type Kind, type Lists } from "@/lib/palette";
@@ -64,8 +64,8 @@ export function CommandPalette() {
     setOpened(null);
     setFailed(false);
     let current = true;
-    Promise.all([data(api.GET("/api/scans/overview")), data(api.GET("/api/flaws/overview"))]).then(
-      ([scans, flaws]) => current && setLists(listsOf(scans, flaws)),
+    Promise.all([data(api.GET("/api/scans/overview")), data(api.GET("/api/flaws/overview")), fetchBatches(), fetchFlawBatches()]).then(
+      ([scans, flaws, batches, flawBatches]) => current && setLists(withEmpty(listsOf(scans, flaws), batches, flawBatches)),
       () => current && setFailed(true),
     );
     return () => {
@@ -244,6 +244,12 @@ function listsOf(scans: ScansOverview, flaws: FlawsOverview): Lists {
       })),
     ),
   };
+}
+
+/** Batches and flaw batches with nothing in them yet, which the overviews leave out, found too. */
+function withEmpty(lists: Lists, batches: { id: string; name: string }[], flawBatches: { id: string; name: string }[]): Lists {
+  const missing = (have: Lists["batches"], all: { id: string; name: string }[]) => all.filter((b) => !have.some((h) => h.id === b.id)).map((b) => ({ id: b.id, name: b.name, count: 0 }));
+  return { ...lists, batches: [...lists.batches, ...missing(lists.batches, batches)], flawBatches: [...lists.flawBatches, ...missing(lists.flawBatches, flawBatches)] };
 }
 
 function pickPackage() {

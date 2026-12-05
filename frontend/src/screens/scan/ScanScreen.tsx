@@ -53,6 +53,7 @@ import { formatWindow, parseWindow } from "../assessment/windows";
 import { useReadingClasses } from "./useReadingClasses";
 import { ScanStrip, type StripWindow } from "./ScanStrip";
 import { ScanTabs } from "./ScanTabs";
+import { windowRows } from "./windowRows";
 
 type Opened = { scan: Scan; readings: Readings; hasInputs: boolean };
 
@@ -172,9 +173,8 @@ export function ScanScreen({ scanId }: { scanId: string }) {
     let current = true;
     fetchAssessmentResults(newest.assessment_id).then((r) => {
       if (!current) return;
-      const width = Number(r.derived.window_width ?? r.inputs.global_window_points);
-      const step = Number(r.derived.window_step ?? r.inputs.global_window_step_points);
-      const start = r.inputs.global_start_col_points;
+      const sizes = { width: Number(r.inputs.global_window_points), step: Number(r.inputs.global_window_step_points), offset: Number(r.inputs.global_start_col_points) };
+      const nRows = scan?.n_rows ?? 0;
       const lowest = new Map<number, { years: number; check: string }>();
       for (const a of r.along) {
         a.window_num.forEach((k, i) => {
@@ -186,14 +186,17 @@ export function ScanScreen({ scanId }: { scanId: string }) {
       }
       const worst = [...lowest].sort((x, y) => x[1].years - y[1].years).slice(0, LOW_WINDOWS);
       setLowWindows({
-        windows: worst.map(([k, w]) => ({ first: start + (k - 1) * step, end: start + (k - 1) * step + width, title: `Window ${k}: ${w.years.toFixed(1)} years (${w.check.replace("_", " ")})` })),
+        windows: worst.flatMap(([k, w]) => {
+          const rows = windowRows(nRows, sizes, k);   // as the engine slices them
+          return rows ? [{ first: rows[0], end: rows[1], title: `Window ${k}: ${w.years.toFixed(1)} years (${w.check.replace("_", " ")})` }] : [];
+        }),
         note: worst.length ? `boxed: the ${worst.length === LOW_WINDOWS ? `${LOW_WINDOWS} lowest windows` : `${worst.length} windows`} under ${r.limits.red_below} years` : null,
       });
     }, () => current && setLowWindows({ windows: [], note: null }));
     return () => {
       current = false;
     };
-  }, [states]);
+  }, [states, scan?.n_rows]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const editing = useEditing(scanId, ready?.readings ?? null, ready?.scan ?? null, {
     onChanged: (indexes) => grid.current && ready && refreshReadings(grid.current, indexes, ready.readings.nCols),
@@ -258,7 +261,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
             <AssessmentBadge
               states={states}
               version={scan.version}
-              onOpen={() => leave(withWalk(states?.length ? `/scans/${scanId}/assessment?view=results` : `/scans/${scanId}/assessment`, walk))}
+              onOpen={() => leave(withWalk(`/scans/${scanId}/assessment`, walk))}
             />
             <div className="ml-auto flex items-center gap-2">
               {session && editing.status && (
@@ -422,7 +425,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
           open={shownWindow}
           currentVersion={scan?.version}
           onFound={setFound}
-          onBack={() => leave(withWalk(`/scans/${scanId}/assessment?view=results&assessment=${fromAssessment}&window=${formatWindow(shownWindow)}`, walk))}
+          onBack={() => leave(withWalk(`/scans/${scanId}/assessment?assessment=${fromAssessment}&window=${formatWindow(shownWindow)}`, walk))}
           onClose={() => navigate(withWalk(`/scans/${scanId}`, walk), { replace: true })}
         />
       )}

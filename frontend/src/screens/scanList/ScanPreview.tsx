@@ -17,7 +17,7 @@ const count = new Intl.NumberFormat("en-US");
 const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const CHECK_NAME: Record<string, string> = { collapse: "Collapse", burst: "Burst", cf_bottom: "CF bottom", cf_top: "CF top" };
 const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
-const BANDS = ["60–82", "82–88", "88–94", "94–99.5", "99.5–105", "105–200"];
+const BANDS = ["below 60", "60–82", "82–88", "88–94", "94–99.5", "99.5–105", "105–200"];   // % of nominal, band-0 to band-6
 
 export function ScanPreview(props: {
   row: Row;
@@ -84,7 +84,7 @@ export function ScanPreview(props: {
         <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-[11px] text-muted-foreground">
           {BANDS.map((b, i) => (
             <span key={b} className="inline-flex items-center gap-1">
-              <i className="inline-block size-2.5 rounded-[2px]" style={{ background: `var(--band-${i + 1})` }} />
+              <i className="inline-block size-2.5 rounded-[2px]" style={{ background: `var(--band-${i})` }} />
               {b}
             </span>
           ))}
@@ -121,7 +121,7 @@ export function ScanPreview(props: {
         <Button variant="outline" size="sm" onClick={() => go(`/scans/${scan.id}`)}>
           Open readings
         </Button>
-        <Button size="sm" className="ml-auto" onClick={() => go(`/scans/${scan.id}/assessment${row.assessment ? "?view=results" : ""}`)}>
+        <Button size="sm" className="ml-auto" onClick={() => go(`/scans/${scan.id}/assessment`)}>
           {row.assessment ? "Assessment" : "Set inputs"}
         </Button>
       </div>

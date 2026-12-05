@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 
 import { fetchFlawBatches } from "@/api/client";
+import { Crumbs } from "@/components/Crumbs";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/use-api";
 
@@ -23,10 +24,10 @@ export function FlawBatchList() {
   const all = batches.state === "ready" ? [...batches.value].sort((a, b) => b.created_at.localeCompare(a.created_at)) : [];
 
   return (
-    <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-5">
-      <header className="flex items-center gap-3">
-        <h1 className="text-base font-semibold tracking-tight">Flaw batches</h1>
-        {batches.state === "ready" && <span className="text-muted-foreground">{countFormat.format(all.length)}</span>}
+    <div className="flex min-h-full flex-col gap-4 pb-6 [&>*:not(header)]:mx-4">
+      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
+        <Crumbs trail={[["Flaws", "/flaws"]]} current="All flaw batches" go={navigate} />
+        {batches.state === "ready" && <span className="text-muted-foreground tabular-nums">{countFormat.format(all.length)}</span>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" title="Reload" onClick={batches.reload}>
             <RefreshCw />

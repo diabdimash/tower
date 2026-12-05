@@ -409,7 +409,7 @@ function jobOutcome(j: Job): string {
 function openJob(j: Job, go: (to: string) => void) {
   const a = j.about;
   if (!a) return;
-  go(a.kind === "batch" ? `/batches/${a.id}` : a.kind === "flaw_batch" ? `/flaw-batches/${a.id}` : a.kind === "scan" ? `/scans/${a.id}/assessment?view=results` : `/flaws/${a.id}`);
+  go(a.kind === "batch" ? `/batches/${a.id}` : a.kind === "flaw_batch" ? `/flaw-batches/${a.id}` : a.kind === "scan" ? `/scans/${a.id}/assessment` : `/flaws/${a.id}`);
 }
 
 function when(iso: string): string {

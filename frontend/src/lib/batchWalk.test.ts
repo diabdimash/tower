@@ -17,7 +17,7 @@ test("the batch and its table's address go with the scan, and back", () => {
 });
 
 test("stepping keeps to the same screen: results become the inputs for a scan never assessed", () => {
-  assert.equal(screenPath("s2", "results", true), "/scans/s2/assessment?view=results");
+  assert.equal(screenPath("s2", "results", true), "/scans/s2/assessment");
   assert.equal(screenPath("s2", "results", false), "/scans/s2/assessment");
   assert.equal(screenPath("s2", "inputs", true), "/scans/s2/assessment");
   assert.equal(screenPath("s2", "readings", false), "/scans/s2");

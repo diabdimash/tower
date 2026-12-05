@@ -9,6 +9,7 @@ import { useLocation, useSearch } from "wouter";
 
 import { fetchPresetsOverview, type PresetUse } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { leaveTo } from "@/lib/leaving";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +26,9 @@ export function PresetsScreen() {
   const [find, setFind] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [stamp, setStamp] = useState(0);
-  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
-  const open = (id: string | null) => navigate(`${location}${id ? `?id=${id}` : ""}`, { replace: true });
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());   // groups folded or unfolded from how they start
+  const show = (id: string | null) => navigate(`${location}${id ? `?id=${id}` : ""}`, { replace: true });
+  const open = (id: string | null) => void leaveTo((to) => show(to || null), id ?? "");   // the open panel asks first if it has changes not saved
 
   const all = overview.state === "ready" ? overview.value.presets : [];
   const models = useMemo(() => [...new Set(all.map((u) => u.preset.manufacturer).filter((m): m is string => !!m))].sort(), [all]);
@@ -37,7 +39,7 @@ export function PresetsScreen() {
     setNotice(text);
     setStamp((n) => n + 1);
     overview.reload();
-    open(id);
+    show(id);
   };
 
   return (
@@ -101,7 +103,7 @@ export function PresetsScreen() {
               </tr>
             </thead>
             {groups.map((g) => {
-              const shown = !g.folded || unfolded.has(g.key) || find.trim() !== "";
+              const shown = (!g.folded || find.trim() !== "") !== flipped.has(g.key);
               return (
                 <tbody key={g.key}>
                   <tr className="border-b bg-muted">
@@ -109,7 +111,7 @@ export function PresetsScreen() {
                       <button
                         type="button"
                         aria-expanded={shown}
-                        onClick={() => setUnfolded((u) => new Set(u.has(g.key) ? [...u].filter((k) => k !== g.key) : [...u, g.key]))}
+                        onClick={() => setFlipped((u) => new Set(u.has(g.key) ? [...u].filter((k) => k !== g.key) : [...u, g.key]))}
                         className="flex items-center gap-1.5 [&_svg]:size-3.5"
                       >
                         {shown ? <ChevronDown className="text-muted-foreground" /> : <ChevronRight className="text-muted-foreground" />}
@@ -151,7 +153,7 @@ export function PresetsScreen() {
           editing={chosen ?? undefined}
           pipeTypes={overview.value.pipe_types}
           models={models}
-          onClose={() => open(null)}
+          onClose={() => show(null)}
           onSaved={(p, text) => done(text, p.id)}
           onDeleted={(text) => done(text, null)}
         />

@@ -25,7 +25,8 @@ export function FatiguePresetsScreen() {
   const [find, setFind] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [stamp, setStamp] = useState(0);
-  const open = (id: string | null) => navigate(`${location}${id ? `?id=${id}` : ""}`, { replace: true });
+  const show = (id: string | null) => navigate(`${location}${id ? `?id=${id}` : ""}`, { replace: true });
+  const open = (id: string | null) => void leaveTo((to) => show(to || null), id ?? "");   // the open panel asks first if it has changes not saved
 
   const all = overview.state === "ready" ? overview.value : [];
   const groups = useMemo(() => {
@@ -44,7 +45,7 @@ export function FatiguePresetsScreen() {
     setNotice(text);
     setStamp((n) => n + 1);
     overview.reload();
-    open(id);
+    show(id);
   };
 
   return (
@@ -136,7 +137,7 @@ export function FatiguePresetsScreen() {
           key={openId}
           start={chosen ? formOf(chosen.preset) : formFrom({})}
           editing={chosen ?? undefined}
-          onClose={() => open(null)}
+          onClose={() => show(null)}
           onSaved={(p, text) => done(text, p.id)}
           onDeleted={(text) => done(text, null)}
           onShowFlaws={(id) => void leaveTo(navigate, `/flaws?preset=${id}`)}

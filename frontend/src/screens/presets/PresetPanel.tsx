@@ -3,11 +3,12 @@
 // how many differ now, and Save or Delete. Editing a preset never changes a scan; deleting one leaves
 // the inputs of the scans filled from it.
 import { Loader2, Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiFailure, createPreset, deletePreset, updatePreset, type Preset, type PresetUse } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { guardLeaving, mayLeave } from "@/lib/leaving";
 import { cn } from "@/lib/utils";
 
 import { CHECKS, GROUPS, type Field, type InputKey } from "../assessment/inputFields";
@@ -34,6 +35,8 @@ export function PresetPanel({ start, editing, pipeTypes, models, onClose, onSave
   const [deleting, setDeleting] = useState(false);
   const set = (patch: Partial<PresetForm>) => setForm((f) => ({ ...f, ...patch }));
   const dirty = JSON.stringify(form) !== JSON.stringify(start);
+  // Changes not saved are asked about before anything closes the panel: another preset, ×, another page
+  useEffect(() => (dirty ? guardLeaving(async () => window.confirm("This preset has changes not saved. Discard them?")) : undefined), [dirty]);
   const held = FIELDS_IN_ORDER.filter((f) => form.held[f.key]);
   const unheld = FIELDS_IN_ORDER.filter((f) => !form.held[f.key]);
 
@@ -76,7 +79,7 @@ export function PresetPanel({ start, editing, pipeTypes, models, onClose, onSave
               {shownName(form) || "Unnamed"}
             </p>
           </div>
-          <Button variant="ghost" size="icon" className="size-7" title="Close" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" size="icon" className="size-7" title="Close" onClick={() => void mayLeave().then((ok) => ok && onClose())} disabled={busy}>
             <X />
           </Button>
         </div>

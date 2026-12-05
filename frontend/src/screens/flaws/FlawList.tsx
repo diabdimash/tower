@@ -8,7 +8,7 @@ import { ChevronDown, ChevronRight, FolderOpen, Layers, ListPlus, Plus, Search, 
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
-import { api, data, type FlawRow } from "@/api/client";
+import { api, data, fetchFlawBatches, type FlawRow } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { openPackage } from "@/lib/openPackage";
 import { useApi } from "@/lib/use-api";
@@ -31,6 +31,7 @@ const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl
 
 export function FlawList() {
   const overview = useApi(() => data(api.GET("/api/flaws/overview")));
+  const flawBatches = useApi(fetchFlawBatches);   // every flaw batch, empty ones too, for New flaw
   const [location, navigate] = useLocation();
   const list = parseList(useSearch());
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -231,7 +232,7 @@ export function FlawList() {
 
       {making && (
         <NewFlaw
-          batches={(all?.groups ?? []).flatMap((g) => (g.batch ? [g.batch] : []))}
+          batches={flawBatches.state === "ready" ? flawBatches.value : []}
           batchId={list.batch.kind === "batch" ? list.batch.batchId : null}
           count={total}
           onClose={() => setMaking(false)}
