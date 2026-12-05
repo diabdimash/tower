@@ -5,7 +5,8 @@ import type { ReadingSummary } from "@/api/client";
 const count = new Intl.NumberFormat();
 const mm = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
-export function Legend({ summary }: { summary: ReadingSummary }) {
+/** swatch: a colour for each reading class instead of the grid's (the 3D view's stronger ones). */
+export function Legend({ summary, swatch }: { summary: ReadingSummary; swatch?: (code: number) => string }) {
   const excluded = summary.excluded.negative + summary.excluded.above_limit + summary.excluded.below_min_real;
   return (
     <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-surface px-3 py-1.5 text-xs">
@@ -16,7 +17,7 @@ export function Legend({ summary }: { summary: ReadingSummary }) {
       ) : (
         summary.bands.map((band) => (
           <span key={band.code} className="flex items-center gap-1.5" title={`${band.name} of nominal`}>
-            <span className={`rc-${band.code} size-3 rounded-[3px] border border-black/10`} />
+            <span className={`rc-${band.code} size-3 rounded-[3px] border border-black/10`} style={swatch ? { background: swatch(band.code) } : undefined} />
             <span className="font-medium">{band.name}</span>
             {band.low_mm !== null && band.high_mm !== null && (
               <span className="text-muted-foreground tabular-nums">
@@ -28,7 +29,7 @@ export function Legend({ summary }: { summary: ReadingSummary }) {
         ))
       )}
       <span className="ml-auto flex items-center gap-1.5 text-muted-foreground" title="Negative, above the upper limit, or below the min real value">
-        <span className="rc-1 size-3 rounded-[3px] border border-black/10" />
+        <span className="rc-1 size-3 rounded-[3px] border border-black/10" style={swatch ? { background: swatch(1) } : undefined} />
         excluded · <span className="tabular-nums">{count.format(excluded)}</span>
       </span>
       <span className="text-muted-foreground" title="Missing, or 0">

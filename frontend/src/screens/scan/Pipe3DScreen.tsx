@@ -15,6 +15,7 @@ import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
 import { leaveTo } from "@/lib/leaving";
 import { cn } from "@/lib/utils";
 
+import { colour3d } from "./bandColours3d";
 import { Legend } from "./Legend";
 import { lowWindowsOf, type LowWindows } from "./lowWindows";
 import { cellCentre, cellRadius, pipeSurface, rowSpacing, sectionAround, thinnestIn, type PipeSizes } from "./pipe3d";
@@ -163,7 +164,7 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
               )}
             </span>
           </div>
-          <Legend summary={classes.summary} />
+          <Legend summary={classes.summary} swatch={colour3d} />
           {!ready.sheet.is_set && (
             <p className="shrink-0 border-b bg-link-soft px-4 py-1.5 text-xs">This scan has no inputs yet: its pipe is drawn at the default sizes. Set its inputs to draw it as it is.</p>
           )}
@@ -172,7 +173,7 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
             {colours && (
               <PipeView
                 surface={surface}
-                colourOf={colours.of}
+                colourOf={colour3d}
                 background={colours.background}
                 markerColour={colours.ink}
                 innerRadiusMm={sizes.innerRadiusMm}

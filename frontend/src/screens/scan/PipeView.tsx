@@ -1,18 +1,20 @@
-// The pipe's wall in 3D (three.js): the section's surface in its readings' band colours, the inner wall
-// for depth, and a marker on the thinnest valid reading. Drag turns it, the wheel zooms, a right drag
-// pans. Hovering a cell says which it is; a click (not a drag) picks it. Drawn only when something
-// changes, so an idle view costs nothing.
+// The pipe's wall in 3D (three.js): the section's surface in its readings' band colours with each
+// cell's edge drawn (fading out where cells get too small to see apart), the inner wall for depth, and
+// a pin on the thinnest valid reading. Drag turns it, the wheel zooms, a right drag pans. Hovering a
+// cell says which it is; a click (not a drag) picks it. The cell under the pointer is found from where
+// the ray crosses the wall, not by testing triangles, so it stays quick at hundreds of thousands of
+// cells. Drawn only when something changes, so an idle view costs nothing.
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-import type { PipeSurface } from "./pipe3d";
+import { cellUnderRay, type PipeSurface } from "./pipe3d";
 
 export type Rgb = [number, number, number];   // 0-1
 
 type Props = {
   surface: PipeSurface;
-  colourOf: (code: number) => Rgb;
+  colourOf: (code: number) => string;   // a reading class's colour, as CSS hex (sRGB)
   background: Rgb;
   innerRadiusMm: number;
   marker: [number, number, number] | null;   // a point on the wall: a pin stands out from it
@@ -41,6 +43,8 @@ export function PipeView({ surface, colourOf, background, innerRadiusMm, marker,
   const world = useRef<World | null>(null);
   const handlers = useRef({ onHover, onPick });
   handlers.current = { onHover, onPick };
+  const surfaceRef = useRef(surface);
+  surfaceRef.current = surface;
 
   // The scene, once
   useEffect(() => {
@@ -53,12 +57,13 @@ export function PipeView({ surface, colourOf, background, innerRadiusMm, marker,
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 1, 1e7);
     scene.add(camera);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8780, 0.75));
-    const key = new THREE.DirectionalLight(0xffffff, 0.8);
-    key.position.set(0.4, 1, 0.6);
+    // Low ambient and a key light from above and to the left of the view, so dents shade
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x5c5a55, 0.55));
+    const key = new THREE.DirectionalLight(0xffffff, 1.05);
+    key.position.set(-0.5, 1, 0.7);
     camera.add(key);   // the light turns with the view, so the side looked at is lit
 
-    const wall = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const wall = new THREE.Mesh(new THREE.BufferGeometry(), cellEdgeMaterial());
     const inner = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: 0x77736b, side: THREE.DoubleSide }));
     const markerMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial());
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12), markerMesh.material);
@@ -84,12 +89,14 @@ export function PipeView({ surface, colourOf, background, innerRadiusMm, marker,
     // Hover and pick: a press that doesn't move is a click, a moving one turns the view
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const toPipe = new THREE.Matrix4();
     const cellAt = (e: PointerEvent): number | null => {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObject(wall)[0];
-      return hit?.faceIndex != null ? Math.floor(hit.faceIndex / 2) : null;
+      toPipe.copy(pipe.matrixWorld).invert();
+      const ray = raycaster.ray.clone().applyMatrix4(toPipe);
+      return cellUnderRay(ray.origin.toArray(), ray.direction.toArray(), surfaceRef.current);
     };
     let down: [number, number] | null = null;
     const onMove = (e: PointerEvent) => {
@@ -138,19 +145,21 @@ export function PipeView({ surface, colourOf, background, innerRadiusMm, marker,
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(surface.positions, 3));
     geometry.setIndex(new THREE.BufferAttribute(surface.indices, 1));
-    // The tokens are sRGB; three.js works in linear light
-    const linear = new Map<number, Rgb>();
-    const colours = new Float32Array(surface.cells * 12);
+    // A byte a channel, in linear light (the colours are sRGB; three.js converts them as it sets them)
+    const linear = new Map<number, [number, number, number]>();
+    const colours = new Uint8Array(surface.cells * 12);
     for (let c = 0; c < surface.cells; c++) {
       const code = surface.cellCodes[c]!;
-      if (!linear.has(code)) {
-        const col = new THREE.Color().setRGB(...colourOf(code), THREE.SRGBColorSpace);
-        linear.set(code, [col.r, col.g, col.b]);
+      let rgb = linear.get(code);
+      if (!rgb) {
+        const col = new THREE.Color(colourOf(code));
+        rgb = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)];
+        linear.set(code, rgb);
       }
-      const rgb = linear.get(code)!;
       for (let k = 0; k < 4; k++) colours.set(rgb, c * 12 + k * 3);
     }
-    geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3, true));
+    geometry.setAttribute("corner", new THREE.BufferAttribute(surface.corners, 2, true));
     geometry.computeVertexNormals();
     w.wall.geometry.dispose();
     w.wall.geometry = geometry;
@@ -199,4 +208,29 @@ export function PipeView({ surface, colourOf, background, innerRadiusMm, marker,
   }, [fitKey]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={box} className="absolute inset-0 cursor-grab active:cursor-grabbing" role="img" aria-label="The pipe's wall in 3D, coloured by thickness band" />;
+}
+
+/**
+ * The wall's material: lit vertex colours, with each cell's edge darkened a pixel wide. The edge fades
+ * out as cells shrink below a few pixels on screen, so a far or long view isn't a grey mesh.
+ */
+function cellEdgeMaterial(): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 corner;\nvarying vec2 vCorner;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCorner = corner;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vCorner;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        vec2 fw = max(fwidth(vCorner), vec2(1e-6));
+        vec2 toEdge = min(vCorner, 1.0 - vCorner) / fw;           // pixels to the cell's nearest edges
+        float line = 1.0 - clamp(min(toEdge.x, toEdge.y) - 0.5, 0.0, 1.0);
+        float big = clamp((1.0 / max(fw.x, fw.y) - 5.0) / 8.0, 0.0, 1.0);   // cells over ~5 px across get edges
+        diffuseColor.rgb *= 1.0 - 0.5 * line * big;`,
+      );
+  };
+  return material;
 }

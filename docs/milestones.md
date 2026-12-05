@@ -549,4 +549,12 @@ Done as:
 - **Opening.** The view opens on the scan's thinnest valid reading, turned to face it, with a pin on the thinnest reading in view.
 - **Using it.** Drag turns it, the wheel zooms, a right drag moves it, and it is drawn only when something changes. Hovering a cell gives its reading, band and position. A click opens that reading in the Readings tab (`?at=row-col`).
 - Its geometry (`scan/pipe3d.ts`) is tested apart from three.js.
+- Made clearer after the first look (the engineer found it unclear next to v1's viewer):
+  - the same bands in strong colours (`scan/bandColours3d.ts`), red where thinnest through amber and yellow to green at nominal and teal above, as v1's viewer ran from red to green; the legend shows them too;
+  - each cell's edge drawn in the shader, as v1 drew them, fading out where cells are under about 5 px apart;
+  - lower ambient light, so dents shade.
+- Checked on v1's largest dense scan, HMH_BRA_LGS_085_MW (2842 × 164 = 466,088 readings, imported into the inspect folder and filled from HMF - Main Tube (Buoyant), whose 0.875 in wall its readings centre on):
+  - the whole scan's surface (about 930k triangles) builds in 37 ms and shows in one 173 ms task;
+  - it redraws in 1.6 ms median, 3.5 ms at worst, GPU included;
+  - the cell under the pointer is found from where the ray crosses the wall, not by testing triangles, so hover stays immediate.
 
