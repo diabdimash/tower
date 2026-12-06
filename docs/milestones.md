@@ -698,6 +698,21 @@ Slices, in order, each verifiable on its own:
    - Install over itself, uninstall.
    - Opening times and memory on the largest scans measured against M4's figures.
    - Anything found fixed before release.
+   So far (the clean machine is Windows Sandbox, run by script, still to come):
+   - Fixed, both found in slice 5:
+     - **The window keeps what the page stores.** WebView2's profile is now in the data folder (`window/`), not a private one, and the window serves on a port fixed by the data folder (47000-47999, from its path; a free one when that is taken, with a warning in the log), so the page's origin, and with it its storage, is the same at each start. Home's "Not now" on the v1 offer is remembered.
+     - **One Tower 2 per data folder.** The running app records its process and port in `window/instance.json`. A second start finds it, checks the process lives and that its API serves the same folder, hands over its package (`POST /api/window/show`, not in the API's schema), or just raises the window, and exits. The package opens in the first window's dialog, as a double-click does.
+     - Checked in build 5: a second start with a .corr exited in 2.4 s and its dialog opened in the first window; a third with nothing exited in 2.5 s; a value stored in the window was still there after closing and starting again on the same port; `instance.json` went with the window.
+   - Opening times in the built window (build 5, compiled; same machine as M4), each scan imported read-only from v1's data, four opens each, the first after the app started:
+
+     | | M4 (frame in the browser pane) | Build 5 (its own window) |
+     |---|---|---|
+     | Open, 674k grid, to readings shown | 0.12-0.17 s; coloured by 0.20 s | 0.14-0.16 s; coloured by 0.22 s |
+     | Open, 466k scan, to readings shown | 0.11-0.13 s; coloured by 0.19 s | 0.11-0.17 s; coloured by 0.21 s |
+     | First open after the app starts | 0.40-0.50 s | 0.64 s (coloured 0.72 s) |
+     | Start, launch to the window shown | - | 4.7-6.5 s |
+
+   - Memory (working set) in build 5: at rest after starting 590 MB, of which Tower 2's own process 200 MB and the window's six WebView2 processes 390 MB; 1.0 GB with both scans opened (the readings are held in the page, as M4 chose), and it stays there while the screen is open. M4 recorded no memory to compare with.
 7. **Release.**
    - Build the installer.
    - With the engineer's go-ahead: copy it to the shared drive and add its entry to `latest.json`.

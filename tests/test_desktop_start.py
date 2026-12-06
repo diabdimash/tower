@@ -131,3 +131,128 @@ def test_the_failure_reaches_stderr_without_a_window(capsys, monkeypatch, tmp_pa
     desktop.show_failure('no room in the data folder', tmp_path / 'app.log')
     err = capsys.readouterr().err
     assert "Tower 2 couldn't start." in err and 'no room in the data folder' in err and 'app.log' in err
+
+
+
+# ---------------------------------------------------------------------------
+# One Tower 2 per data folder, its window's storage kept (M11 slice 6)
+
+import json  # noqa: E402
+import os  # noqa: E402
+import socket  # noqa: E402
+
+from api.desktop import free_port, start_server  # noqa: E402
+
+
+def test_each_data_folder_has_its_own_lasting_port(tmp_path):
+    a, b = tmp_path / 'a', tmp_path / 'b'
+    assert desktop.preferred_port(a) == desktop.preferred_port(a) == desktop.preferred_port(str(a).upper())
+    assert desktop.preferred_port(a) != desktop.preferred_port(b)
+    assert desktop.PORT_BASE <= desktop.preferred_port(a) < desktop.PORT_BASE + desktop.PORT_SPAN
+
+
+def test_a_taken_port_falls_back_to_a_free_one(tmp_path, monkeypatch):
+    with socket.socket() as taken:
+        taken.bind(('127.0.0.1', 0))
+        taken.listen()
+        monkeypatch.setattr(desktop, 'preferred_port', lambda root: taken.getsockname()[1])
+        port = desktop.port_for(tmp_path)
+        assert port != taken.getsockname()[1]
+    monkeypatch.undo()
+    assert desktop.port_for(tmp_path) == desktop.preferred_port(tmp_path)
+
+
+def test_the_instance_file_is_this_process_and_only_it_removes_it(tmp_path):
+    f = desktop.record_instance(tmp_path, 47123)
+    assert json.loads(f.read_text(encoding='utf-8')) == {'pid': os.getpid(), 'port': 47123}
+    assert desktop.running_instance(tmp_path) is None   # ourselves
+    desktop.forget_instance(tmp_path)
+    assert not f.exists()
+    f.write_text(json.dumps({'pid': os.getpid() + 1, 'port': 1}), encoding='utf-8')
+    desktop.forget_instance(tmp_path)   # another's: left
+    assert f.exists()
+
+
+def other_instance(root, port, monkeypatch):
+    desktop.instance_file(root).parent.mkdir(parents=True, exist_ok=True)
+    desktop.instance_file(root).write_text(json.dumps({'pid': 4242, 'port': port}), encoding='utf-8')
+    monkeypatch.setattr(desktop.psutil, 'pid_exists', lambda pid: pid == 4242)
+
+
+def test_a_stale_or_foreign_instance_is_not_handed_to(tmp_path, monkeypatch):
+    root = tmp_path / 'v2'
+    assert desktop.running_instance(root) is None   # no file
+    other_instance(root, free_port(), monkeypatch)
+    assert desktop.running_instance(root) is None   # its process lives, but nothing serves its port
+    monkeypatch.setattr(desktop.psutil, 'pid_exists', lambda pid: False)
+    assert desktop.running_instance(root) is None   # its process is gone
+    desktop.instance_file(root).write_text('{"pid": ', encoding='utf-8')
+    assert desktop.running_instance(root) is None   # half written
+
+    port = free_port()
+    server = start_server(create_app(build_backend(tmp_path / 'elsewhere')), port)
+    try:
+        other_instance(root, port, monkeypatch)
+        assert desktop.running_instance(root) is None   # it serves another data folder
+    finally:
+        server.should_exit = True
+        server.thread.join(timeout=5)
+
+
+class FakeWindow:
+    def __init__(self):
+        self.calls = []
+
+    def evaluate_js(self, script):
+        self.calls.append(('js', script))
+
+    def restore(self):
+        self.calls.append('restore')
+
+    def show(self):
+        self.calls.append('show')
+
+    def __setattr__(self, name, value):
+        if name == 'on_top':
+            self.calls.append(('on_top', value))
+        object.__setattr__(self, name, value)
+
+
+def test_a_second_start_hands_its_package_to_the_tower_2_open_on_the_folder(tmp_path, monkeypatch, restored_logging):
+    from test_backend_assessments import synthetic_grid
+    there = build_backend(tmp_path / 'there')
+    package = there.packages.write(tmp_path / 'riser.corr', [there.scans.add('joint', synthetic_grid(rows=60, cols=45))],
+                                   None)
+    root = tmp_path / 'v2'
+    app = create_app(build_backend(root))
+    desktop.add_window_route(app)
+    launched = []
+    app.state.launch_job = launched.append
+    app.state.window = window = FakeWindow()
+    port = free_port()
+    server = start_server(app, port)
+    try:
+        other_instance(root, port, monkeypatch)
+        assert desktop.running_instance(root) == port
+        opened = []
+        monkeypatch.setattr(desktop, 'serve', lambda *a: opened.append(a))
+        assert desktop.main(['--data-root', str(root), str(package)]) == 0
+        assert opened == []   # no second window
+        assert len(launched) == 1
+        js = [c[1] for c in window.calls if isinstance(c, tuple) and c[0] == 'js']
+        assert js == ['window.dispatchEvent(new CustomEvent("tower:open-package", '
+                      f'{{detail: {{receivedId: "{launched[0]}"}}}}))']
+        assert window.calls[-4:] == ['restore', 'show', ('on_top', True), ('on_top', False)]
+
+        window.calls.clear()   # started again with no package: only shown
+        assert desktop.main(['--data-root', str(root)]) == 0
+        assert window.calls == ['restore', 'show', ('on_top', True), ('on_top', False)] and len(launched) == 1
+    finally:
+        server.should_exit = True
+        server.thread.join(timeout=5)
+
+
+def test_the_window_route_is_not_in_the_api_schema(tmp_path):
+    app = create_app(build_backend(tmp_path / 'v2'))
+    desktop.add_window_route(app)
+    assert '/api/window/show' not in TestClient(app).get('/api/openapi.json').json()['paths']

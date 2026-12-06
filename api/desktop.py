@@ -8,6 +8,13 @@ Installed, it writes a log a day in the data folder's `logs` (ASCII only, as
 v1's frozen builds learned), and a failure at start is shown in an error
 window rather than nothing.
 
+One Tower 2 runs per data folder (M11 slice 6). The running one records
+itself in the folder's `window/instance.json`; started again (a package
+double-clicked, the shortcut), Tower 2 hands the package to it, or just
+raises its window, and exits. The window keeps its browser storage in
+`window/` and serves on a port fixed by the data folder, the page's origin,
+so what the page stores is there at the next start.
+
     python -m api.desktop [--data-root FOLDER] [PACKAGE.corr]
                                      # with a package: the window opens on it, checked and
                                      # compared with this machine (M7), ready to import
@@ -16,6 +23,7 @@ window rather than nothing.
 """
 
 import argparse
+import json
 import logging
 import multiprocessing
 import os
@@ -23,6 +31,9 @@ import socket
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
+import zlib
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
@@ -33,11 +44,13 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, 'w')
 
+import psutil  # noqa: E402
 import uvicorn  # noqa: E402
 import webview  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
 
-from api.app import create_app  # noqa: E402
-from api.static import frontend_dist  # noqa: E402
+from api.app import API_PREFIX, create_app  # noqa: E402
+from api.static import frontend_dist, serve_frontend  # noqa: E402
 from backend.app_version import app_version  # noqa: E402
 from backend.wiring import DataFolderRefused, build_backend  # noqa: E402
 
@@ -47,6 +60,10 @@ DEV_SERVER = 'http://localhost:5173'
 STARTUP_TIMEOUT_S = 15
 LOGS = 'logs'                # in the data folder
 LOG_DAYS_KEPT = 30
+WINDOW = 'window'            # in the data folder: the window's browser storage, and instance.json
+INSTANCE = 'instance.json'   # the Tower 2 running on this data folder: its process and port
+PORT_BASE, PORT_SPAN = 47000, 1000   # each data folder's own port is in this range
+HAND_OVER_TIMEOUT_S = 30
 
 logger = logging.getLogger('tower2')
 
@@ -129,6 +146,95 @@ def show_failure(message: str, log: Optional[Path] = None) -> None:
             pass
 
 
+def preferred_port(data_root: Path) -> int:
+    """The data folder's own port: the window's origin, so its browser storage is found again at the next start."""
+    return PORT_BASE + zlib.crc32(str(Path(data_root)).lower().encode('utf-8')) % PORT_SPAN
+
+
+def port_for(data_root: Path) -> int:
+    """The data folder's own port, or a free one when something else has it (its storage is then this run's only)."""
+    port = preferred_port(data_root)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((HOST, port))
+            return port
+        except OSError:
+            logger.warning('port %s is taken: what the page stores lasts this run only', port)
+    return free_port()
+
+
+def instance_file(data_root: Path) -> Path:
+    return Path(data_root) / WINDOW / INSTANCE
+
+
+def record_instance(data_root: Path, port: int) -> Path:
+    f = instance_file(data_root)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({'pid': os.getpid(), 'port': port}), encoding='utf-8')
+    return f
+
+
+def forget_instance(data_root: Path) -> None:
+    f = instance_file(data_root)
+    try:
+        if json.loads(f.read_text(encoding='utf-8')).get('pid') == os.getpid():
+            f.unlink()
+    except (OSError, ValueError):
+        pass
+
+
+def running_instance(data_root: Path) -> Optional[int]:
+    """The port of another Tower 2 running on this data folder, if one is: its process lives and its API says this folder."""
+    try:
+        info = json.loads(instance_file(data_root).read_text(encoding='utf-8'))
+        pid, port = int(info['pid']), int(info['port'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if pid == os.getpid() or not psutil.pid_exists(pid):
+        return None
+    try:
+        with urllib.request.urlopen(f'http://{HOST}:{port}{API_PREFIX}/health', timeout=3) as r:
+            served = Path(json.loads(r.read())['data_root'])
+    except (OSError, ValueError, KeyError):
+        return None
+    return port if served.resolve() == Path(data_root).resolve() else None
+
+
+def hand_over(port: int, package: Optional[Path]) -> None:
+    """Ask the Tower 2 on `port` to open the package (or only to show itself)."""
+    body = json.dumps({'package': str(package.resolve()) if package else None}).encode('utf-8')
+    request = urllib.request.Request(f'http://{HOST}:{port}{API_PREFIX}/window/show', data=body, method='POST',
+                                     headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(request, timeout=HAND_OVER_TIMEOUT_S):
+        pass
+
+
+class ShowOrder(BaseModel):
+    package: Optional[str] = None   # a package's path on this machine, to open as a double-click does
+
+
+def add_window_route(app) -> None:
+    """POST /api/window/show: another start of Tower 2 hands over to this one (see hand_over)."""
+
+    def show(order: ShowOrder) -> dict:
+        window = getattr(app.state, 'window', None)
+        received = None
+        if order.package:
+            received = open_package(app, Path(order.package)).split('package=')[1]
+        if window is not None:
+            if received:
+                # The shell opens the package dialog on this event (frontend/src/lib/openPackage.ts)
+                window.evaluate_js('window.dispatchEvent(new CustomEvent("tower:open-package", '
+                                   f'{{detail: {{receivedId: {json.dumps(received)}}}}}))')
+            window.restore()
+            window.show()
+            window.on_top = True    # brought to the front, then left as any window
+            window.on_top = False
+        return {'received': received}
+
+    app.add_api_route(f'{API_PREFIX}/window/show', show, methods=['POST'], include_in_schema=False)
+
+
 def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind((HOST, 0))
@@ -181,6 +287,11 @@ def main(argv: Optional[list] = None) -> int:
         # Only now: a refused folder (v1's, say) is never written to
         log = start_logging(backend.data_root / LOGS)
         version = app_version()
+        running = None if args.dev else running_instance(backend.data_root)
+        if running is not None:
+            hand_over(running, args.package)
+            logger.info('handed %s to the Tower 2 already open on port %s', args.package or 'the start', running)
+            return 0
         logger.info('%s %s (build %s), engine %s, data folder %s', version.name, version.version, version.build,
                     backend.engine_version, backend.data_root)
         server, url = serve(backend, args)
@@ -195,14 +306,20 @@ def main(argv: Optional[list] = None) -> int:
         return 1
 
     webview.settings['ALLOW_DOWNLOADS'] = True   # exports are downloaded from the window
-    webview.create_window(app_version().name, url, width=1440, height=900, min_size=(1024, 640), js_api=WindowBridge())
+    window = webview.create_window(app_version().name, url, width=1440, height=900, min_size=(1024, 640),
+                                   js_api=WindowBridge())
+    server.app.state.window = window
+    if not args.dev:
+        record_instance(backend.data_root, server.port)
     try:
-        webview.start()
+        # Kept between starts, in the data folder (with the port fixed by the folder, the page's origin)
+        webview.start(private_mode=False, storage_path=str(backend.data_root / WINDOW))
     except Exception as e:
         logger.exception('the window failed')
         show_failure(f'The window failed: {type(e).__name__}: {e}', log)
         return 1
     finally:
+        forget_instance(backend.data_root)
         server.should_exit = True
         server.thread.join(timeout=5)
         logger.info('closed')
@@ -211,16 +328,19 @@ def main(argv: Optional[list] = None) -> int:
 
 def serve(backend, args):
     """Start the API (and the built frontend, unless --dev); give the server and the address the window opens."""
+    app = create_app(backend)
+    add_window_route(app)   # before the frontend's routes, which answer every other path
     if args.dev:
-        app = create_app(backend)
-        server, url = start_server(app, DEV_API_PORT), DEV_SERVER
+        port, url = DEV_API_PORT, DEV_SERVER
     else:
         dist = frontend_dist()
         if dist is None:
             raise FrontendNotBuilt('no frontend/dist: run `npm run build` in frontend/, or use --dev')
-        port = free_port()
-        app = create_app(backend, dist)
-        server, url = start_server(app, port), f'http://{HOST}:{port}/'
+        serve_frontend(app, dist, API_PREFIX)
+        port = port_for(backend.data_root)
+        url = f'http://{HOST}:{port}/'
+    server = start_server(app, port)
+    server.app, server.port = app, port
     if args.package is not None:
         url = url.rstrip('/') + open_package(app, args.package)
     return server, url
