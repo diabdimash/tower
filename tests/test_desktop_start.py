@@ -242,11 +242,13 @@ def test_a_second_start_hands_its_package_to_the_tower_2_open_on_the_folder(tmp_
         js = [c[1] for c in window.calls if isinstance(c, tuple) and c[0] == 'js']
         assert js == ['window.dispatchEvent(new CustomEvent("tower:open-package", '
                       f'{{detail: {{receivedId: "{launched[0]}"}}}}))']
-        assert window.calls[-4:] == ['restore', 'show', ('on_top', True), ('on_top', False)]
+        # Only calls pywebview runs on the window's own thread: its on_top setter runs on the caller's, and
+        # froze Tower 2 when a hand-over came while the page loaded
+        assert window.calls[-2:] == ['restore', 'show'] and not any(c[0] == 'on_top' for c in window.calls if isinstance(c, tuple))
 
         window.calls.clear()   # started again with no package: only shown
         assert desktop.main(['--data-root', str(root)]) == 0
-        assert window.calls == ['restore', 'show', ('on_top', True), ('on_top', False)] and len(launched) == 1
+        assert window.calls == ['restore', 'show'] and len(launched) == 1
     finally:
         server.should_exit = True
         server.thread.join(timeout=5)

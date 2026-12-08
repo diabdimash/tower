@@ -691,14 +691,18 @@ Slices, in order, each verifiable on its own:
    - Found for slice 6:
      - In the window, anything the frontend keeps in the browser's storage lasts only until Tower 2 closes. The window runs WebView2 in private mode, on a new port each time. So Home's "Not now" on the v1 offer, for one, is forgotten at the next start.
      - A package double-clicked while Tower 2 is open starts a second Tower 2 on the same data folder, rather than opening it in the first.
-6. **Release review** — a side-by-side checklist in `docs/reviews/`.
+6. **Release review** (done; `docs/reviews/m11-release-review.md`) — a side-by-side checklist in `docs/reviews/`.
    - A clean Windows machine, or a virtual one, with v1 1.0.7 installed and used.
    - Install v2, open it, bring in v1's work, assess, export, open a `.corr` and a `.flaw` by double-click.
    - The update banner from a test `latest.json`, both in v1 and in v2.
    - Install over itself, uninstall.
    - Opening times and memory on the largest scans measured against M4's figures.
    - Anything found fixed before release.
-   So far (the clean machine is Windows Sandbox, run by script, still to come):
+   Done as:
+   - Run on the engineer's laptop, with v1 1.0.7 installed and in use, because Windows Sandbox would not install (0x800f0920 twice). Safeguards: v1's install, data (hashed) and registry recorded before and compared after, unchanged; Tower 2 on a scratch data folder; v1's banner on a scratch copy of v1; Python off the PATH; every administrator prompt answered by the engineer.
+   - Every item passed. Installed for everyone; v1's work brought in (26 scans and 1 flaw in 7 s); a batch assessed and exported four ways; a `.flaw` and v1's `.corr` opened in the running window by double-click, and a `.corr` started Tower 2 when closed; the banner in both v1 and v2; build 6 installed over a running build 5, which closed gently and kept its data; uninstalled while running, leaving v1's `.corr` handler and Tower 2's data.
+   - For the release notes: on a machine with v1, Windows asks once which app opens a `.corr` (no installer can answer it); choose Tower 2 and Always.
+   - Fixed, found here: **a hand-over that came while the window was loading froze Tower 2** (window and API). pywebview 6.0 sets on-top from the calling thread, which deadlocked with the loading window; the hand-over now only restores and shows (both on the window's thread), and the starting process passes on its foreground right. Froze 3 of 3 before, 0 of 3 after, from source and in the installed build 6.
    - Fixed, both found in slice 5:
      - **The window keeps what the page stores.** WebView2's profile is now in the data folder (`window/`), not a private one, and the window serves on a port fixed by the data folder (47000-47999, from its path; a free one when that is taken, with a warning in the log), so the page's origin, and with it its storage, is the same at each start. Home's "Not now" on the v1 offer is remembered.
      - **One Tower 2 per data folder.** The running app records its process and port in `window/instance.json`. A second start finds it, checks the process lives and that its API serves the same folder, hands over its package (`POST /api/window/show`, not in the API's schema), or just raises the window, and exits. The package opens in the first window's dialog, as a double-click does.

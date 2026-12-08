@@ -23,6 +23,7 @@ so what the page stores is there at the next start.
 """
 
 import argparse
+import ctypes
 import json
 import logging
 import multiprocessing
@@ -64,6 +65,7 @@ WINDOW = 'window'            # in the data folder: the window's browser storage,
 INSTANCE = 'instance.json'   # the Tower 2 running on this data folder: its process and port
 PORT_BASE, PORT_SPAN = 47000, 1000   # each data folder's own port is in this range
 HAND_OVER_TIMEOUT_S = 30
+ASFW_ANY = -1   # AllowSetForegroundWindow: any process
 
 logger = logging.getLogger('tower2')
 
@@ -203,6 +205,9 @@ def running_instance(data_root: Path) -> Optional[int]:
 def hand_over(port: int, package: Optional[Path]) -> None:
     """Ask the Tower 2 on `port` to open the package (or only to show itself)."""
     body = json.dumps({'package': str(package.resolve()) if package else None}).encode('utf-8')
+    if sys.platform == 'win32':
+        # Windows lets only the process the user just started take the foreground: pass that on
+        ctypes.windll.user32.AllowSetForegroundWindow(ASFW_ANY)
     request = urllib.request.Request(f'http://{HOST}:{port}{API_PREFIX}/window/show', data=body, method='POST',
                                      headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(request, timeout=HAND_OVER_TIMEOUT_S):
@@ -226,10 +231,10 @@ def add_window_route(app) -> None:
                 # The shell opens the package dialog on this event (frontend/src/lib/openPackage.ts)
                 window.evaluate_js('window.dispatchEvent(new CustomEvent("tower:open-package", '
                                    f'{{detail: {{receivedId: {json.dumps(received)}}}}}))')
+            # Both run on the window's own thread (pywebview's show also activates it). Not on_top: pywebview
+            # sets that from the calling thread, which froze Tower 2 when a hand-over came as its page loaded.
             window.restore()
             window.show()
-            window.on_top = True    # brought to the front, then left as any window
-            window.on_top = False
         return {'received': received}
 
     app.add_api_route(f'{API_PREFIX}/window/show', show, methods=['POST'], include_in_schema=False)
