@@ -14,6 +14,7 @@ Tower 2 is the rebuild of Tower 1 (v1, last release 1.0.7). The calculations wer
 ## Contents
 
 - [What it does](#what-it-does)
+- [Using Tower 2, screen by screen](#using-tower-2-screen-by-screen)
 - [The rules behind the answers](#the-rules-behind-the-answers)
 - [Installing and using it](#installing-and-using-it)
 - [How it is built](#how-it-is-built)
@@ -83,6 +84,127 @@ Home lists the analyses, grouped by kind of damage. Each analysis has its own li
   - **Go to** (Ctrl K) jumps anywhere.
   - Night mode follows Windows until you choose one.
 - **Updates.** At start, Tower 2 checks its update file on the shared drive and shows a banner when a newer version is there. The drive being unreachable, for example off the company network, is not an error.
+
+---
+
+## Using Tower 2, screen by screen
+
+### Around every screen
+
+| Where | What you can do |
+|---|---|
+| **Sidebar** | Home; **Corrosion**: Scans, Batches; **Fatigue**: Flaws, Flaw batches. Pinned batches are listed under their analysis. **Import…** opens a `.corr` or `.flaw` package. **Settings**. The moon/sun switches night mode. The sidebar can be folded. |
+| **Go to** (Ctrl K) | Jump to any scan, flaw, batch or screen by typing part of its name. |
+| **Update banner** | Appears when a newer Tower 2 is on the shared drive. **Update** shows its installer; **Later** hides it. |
+
+### Home
+
+Each analysis is a card, grouped by kind of damage.
+
+- A card's drawing comes from your latest work there. Its buttons go straight to the usual next step: **Import scans**, **New batch** or **Import…** for corrosion; the flaw and joint list imports for fatigue.
+- **Open** goes to the analysis' lists.
+- Planned analyses are greyed out.
+- When Tower 1's data is found on the machine, a strip offers to **bring in v1's work**. **Review…** shows what would come across before anything is copied; **Not now** hides the offer.
+
+### The lists: Scans, Batches, Flaws, Flaw batches
+
+All four share one layout:
+
+- **Search** finds items by name, and also finds scans or flaws inside batches, saying which batch they're in.
+- **Recent / Made / Name** sorts the list.
+- **Clicking a row** opens a preview on the right. Its open button, or a double click, opens the item.
+- **Scans** lists the scans that are in no batch. A scan's preview shows its thickness map, its checks and the governing window, with **Readings**, **3D**, **Excel report** and **Open**.
+- **Batches** lists every batch with its scans, lowest remaining life, a red/amber/ok bar and its state. Click the arrow to open a batch in place and see its scans in the batch's order. **Import…** brings in scan files; **New batch** makes an empty batch.
+- **Flaws** and **Flaw batches** work the same way. **New flaw**, **Import a joint list** (an Excel sheet of flaws, as a new flaw batch) and **New flaw batch** are on their headers.
+
+### A batch (corrosion)
+
+The header shows the batch's name, with rename and a pin. Its buttons:
+
+- **Assess N** assesses the scans that need it.
+- **Add scans**, **Excel report** and **Export…** (a package or other formats).
+- **⋯** for less common actions, such as **Delete the batch…**.
+
+Below the header, a bar shows how many scans are up to date, need assessing or failed, plus the lowest remaining life and where it is.
+
+The table has three views:
+
+- **Inputs:** each scan's inputs in columns, showing where scans differ. **v1 columns** picks which input columns show.
+  - **Fill** fills the selected scans, or all of them, from a preset. It also offers **Min real values from a sheet…** (one value per scan from an Excel sheet) and **Auto corrosion rate for each scan…**.
+- **Answers:** each check's remaining life, coloured by level.
+- **Readings quality:** valid readings and cleanliness per scan.
+
+**Select rows** (click, Shift-click, or the header box) and the selection bar offers:
+
+- **Inputs…** opens the side panel. Change an input for every selected scan at once, filter to the inputs that differ or have changed, fill from a preset, then **Apply**. **Save as preset…** there keeps the values as a new preset.
+- **Auto corrosion rate…**, **Assess**, and move to the top or bottom.
+- **Move to another batch…**, **Export…** and **Take out of the batch**.
+- **Advanced:** **Compress readings…**.
+
+Drag rows to reorder them, or use **Make this the batch's own order**. Double-click a row to open that scan.
+
+### A scan: readings
+
+The grid editor shows every reading coloured by thickness band.
+
+- **Zoom** with the buttons, or Ctrl and the mouse wheel.
+- **View** switches between all readings, valid readings only, or the whole scan as the thinnest reading of each block.
+- **Reading limits** set the Min Real Value and Upper Reading Limit. You see at once which readings become invalid.
+- **Edit a reading** by typing over it. Saving makes a new **readings version**. **Saved versions of the readings** lists them all.
+  - If the same reading was saved elsewhere meanwhile, you choose **Yours** or **Saved elsewhere**.
+- **Select the thinnest valid reading** jumps to it.
+- **Export to Excel** writes the readings coloured by band. **Compress readings…** resamples them around the pipe.
+- **3D** shows the scanned wall in three dimensions, coloured by band.
+  - Drag to turn it, scroll to zoom, and right-drag to pan. Click a cell to read it.
+  - The loss can be drawn larger so it shows, on the outside or on the bore. **Frame the section again** resets the view.
+
+### A scan: assessment
+
+- **Inputs** (left):
+  - Fill from a preset by riser model, pipe type and joint type. Values that now differ from the preset are marked.
+  - Set the pipe, loads, corrosion rate and years in service.
+  - **Auto corrosion rate** works out a rate from the scan; it's only used if you take it.
+  - Choose the **checks to run**, and whether to run the **CF sensitivity study**.
+- **Assess** runs it. You can leave the screen while it runs, or cancel it.
+- **Results:**
+  - **Lowest remaining life** and the governing check.
+  - **Remaining life along the pipe**, each check window by window.
+  - The **lowest windows**.
+  - Click a window for its readings, axial and circumferential profiles and year-by-year tables, with **The window before / after**.
+- **The scan's assessments** lists earlier runs, with **What changed** between them. An assessment made with older readings, inputs or engine is marked **Stale**.
+
+### A flaw
+
+- **Inputs:** the crack (weld type, location, a, 2c, p), the pipe, the weld's material, environment and loads.
+  - Fill from a **fatigue preset**. Inputs that another input rules out are hidden.
+- **Stress histogram:** choose the source, water depth and zone (**Choose the stress histogram**). **Add a histogram source** if none is set up on this machine.
+- **Results:**
+  - remaining life, failure mode and the crack at failure;
+  - the crack drawn growing through the wall year by year;
+  - crack growth, the crack's aspect, the failure assessment diagram (FAD) and the histogram;
+  - Tower 1's answer beside it, where there is one.
+- Step through a flaw batch's flaws with **The previous / next flaw**.
+
+### A flaw batch
+
+It's like a corrosion batch: **Assess**, **Add flaws** (from the flaw list), **New flaw**, **Import a joint list**, **Excel report**, **Export…**, and the **Answers** and **Inputs** views.
+
+- Selecting flaws offers **Inputs…** (the side panel, with **Fill from a fatigue preset**), **Assess**, **Export** and **Take out**.
+- A flaw whose source now gives different histogram bins is flagged, so you can refresh it.
+
+### Opening and sharing packages
+
+- **Export…** on a batch, flaw batch or scan writes a package. Choose the **history**: each item as it stands now, or its full history.
+- **Import…** (sidebar), or a double-click on a `.corr` or `.flaw`, opens a package. The dialog says what is **in the package** and what is **here**.
+  - Items this machine already has are merged: only what's missing is added.
+  - Where both sides changed, you choose. If there is **nothing to decide**, it just opens.
+
+### Settings
+
+- **Data folder:** where this window's data is, what it holds, and the engine and data format versions. **Copy the folder's path** copies it.
+- **Presets:** corrosion presets grouped by riser model. Each shows the values it sets. Make a new one as a copy of another (**Copy the values of**), or **Save as a new preset**. Presets brought in from Tower 1 are marked.
+- **Fatigue presets:** grouped by environment, with water depth and the values each sets. New ones are copied from an existing one.
+- **Histogram sources:** the stress histogram folders added on this machine, each checked against its folder, with what it holds.
 
 ---
 
