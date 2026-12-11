@@ -16,6 +16,7 @@ Tower 2 is the rebuild of Tower 1 (v1, last release 1.0.7). The calculations wer
 - [What it does](#what-it-does)
 - [Using Tower 2, screen by screen](#using-tower-2-screen-by-screen)
 - [The rules behind the answers](#the-rules-behind-the-answers)
+- [How Tower 2 differs from Tower 1](#how-tower-2-differs-from-tower-1)
 - [Installing and using it](#installing-and-using-it)
 - [How it is built](#how-it-is-built)
 - [Repository layout](#repository-layout)
@@ -226,6 +227,59 @@ Changes to results between versions are listed in `CHANGELOG.json`.
 
 ---
 
+## How Tower 2 differs from Tower 1
+
+### How closely the answers match
+
+Tower 2's engine is Tower 1's calculation code, extracted and then changed only on purpose. Every change is listed in `CHANGELOG.json`. To check it, every result Tower 1 had shown, on all of Tower 1's data, was recalculated by Tower 2 with that result's own inputs:
+
+- **1,719 results; 1,718 compared.** One scan's readings had been edited after its result was made.
+- **1,651 were identical.**
+- **67 differed, on 98 checks, and every difference was explained by re-running Tower 1's own code:**
+  - 83 checks in 58 results were **superseded v1 results**. They were made in September 2025 by an earlier Tower 1 (before 0.4.0), whose code gave a different answer.
+  - 15 checks in 9 results came from the batch cleaning fix below, 1-4 years either way.
+
+That comparison came before 2.0.1's sensitivity rule, which changes only which life counts as a scan's lowest. No stored answer changes.
+
+### Calculation differences
+
+| What | Tower 1 | Tower 2 |
+|---|---|---|
+| **Lowest remaining life with the CF sensitivity study** | The lower of the CF check's own life and its sensitivity answer | The sensitivity answer replaces the check's own life, lower or higher. CF bottom 8 years with the study at 10 counts as 10. |
+| **Cleaning readings in a batch run** | Only readings below the Min Real Value were removed | The same rule as a single run: negative readings and readings above the upper limit are removed too |
+| **Upper limit for readings** | Fixed at 1.2 x nominal wall | A new input, the **Upper Reading Limit**, default 1.2. Scans without it keep 1.2, so existing answers stay as they were. |
+| **Circumferential spacing c** | Single runs assumed 64 readings around the pipe whatever the scan's width; batch runs used the scan's own count | Always π x inner diameter / the scan's own number of readings around. On a 45-reading scan, c is 7.98 mm, not 5.611 mm. |
+| **Auto corrosion rate** | Worked out separately for single runs and batches, with its own 0.1-100 mm filter | One calculation from valid readings only, the same cleaning as an assessment. The rate came out the same on all of Tower 1's scans. |
+| **CF sensitivity headline** | Worked out after the engine ran | Comes from the engine with every assessment that asks for the study |
+| **Collapse window output** | Reported an "allowable collapse pressure" that was MAWPr x safety factor, not a pressure the assessment uses | Reports the window's weakest point and its allowable pressure instead. Burst windows also report where their lowest RSF is. No remaining life changes. |
+| **Fatigue: missing stress histogram** | Silently used a built-in example histogram, giving about 0.5 years for typical joints | The run fails with a clear message |
+| **Fatigue: histogram files** | Went on with only one of the VIV and wave-motion files | Needs both. Every zone in Tower 1's data has both, so no result changes. |
+| **Fatigue: stored histogram** | Reused whatever was stored | Reused only if it was taken for the flaw's current source, water depth and zone; otherwise read again |
+| **Fatigue: old Pm0 default** | Now reads the old 444 as a design yield, which would run at 355 MPa | Sessions with the old default are brought in at Pm0 = 444 MPa, as their results were made |
+
+### Working differences
+
+| What | Tower 1 | Tower 2 |
+|---|---|---|
+| **Editing readings** | A save overwrote the readings | Every save is a new readings version, and the old ones are kept. An assessment records which version it used. A reading changed elsewhere in the meantime is never overwritten silently. |
+| **Assessments** | Kept the last few per session; editing anything made a scan "pending" and lost its answer | Every assessment is kept and never changes. A scan whose readings, inputs or engine have changed since is flagged **stale** or **older engine**, and still shows its last answer. |
+| **Window detail** | Stored with the result | Rebuilt on request, exactly as the full run computes it, so it's always the engine's own working |
+| **Batch runs** | Run All skipped failed scans; the table didn't update during a run; a second run could report "0 files processed" | **Assess** takes every scan that needs it (never assessed, stale, older engine, failed) and says which before starting. The table updates as it runs, and runs queue one at a time and can be cancelled. |
+| **Bulk input edits** | Reset every selected scan's checks (all on, sensitivity off) | Change only the fields you type. Fields that differ between scans show as mixed and are left alone. |
+| **Excel report** | Left out any scan that wasn't "complete"; written on the screen's thread straight into Downloads | The same sheets and layout. Every scan is listed, and each row says when its answer is stale, from an older engine, failed or missing. It's written in the background. |
+| **Packages** | Every import made a new "(imported)" copy, so a batch sent back came home as a second batch | A package's scans keep who they are, so opening one merges: only what's missing is added, and where both sides changed you choose. A copy is still available. |
+| **Data** | `%LOCALAPPDATA%\Tower`, one database | `%LOCALAPPDATA%\Tower2`, separate. Tower 1's work is brought in, never migrated; its results are kept read-only as **v1 results**. |
+| **Updates** | `latest.json` on the shared drive | `latest-tower2.json` beside it, while the two are separate apps |
+
+### What stays the same
+
+- The assessment method, windows and checks: API 579 Part 5 for corrosion, and BS 7910 with the Paris law and the FAD for fatigue.
+- The thickness bands, and the presets and inputs as Tower 1 had them. Tower 1's presets come across unchanged.
+- The batch Excel report's sheets and layout, so clients' reports look as they did.
+- Tower 1's `.corr` files open in Tower 2.
+
+---
+
 ## Installing and using it
 
 ### Install
@@ -252,6 +306,10 @@ Tower 2's data folder is `%LOCALAPPDATA%\Tower2`. Tower 1's is `%LOCALAPPDATA%\T
   window\          the window's browser profile, and instance.json for the running app
 ```
 
+- **What is kept, and for how long:**
+  - Every assessment is kept until its scan or flaw is deleted; there's no cap. A corrosion assessment takes about 0.5 MB, mostly its window results. A fatigue assessment takes about 2 KB.
+  - Every saved readings version is kept the same way, stored once by content.
+  - Exports in `exports\` are deleted after a day.
 - **Only one Tower 2 runs per data folder.** Starting it again just brings the open window forward. A package double-clicked while Tower 2 is open opens in that window.
 - **The data folder's path can't be too long.** On Windows, a path over 134 characters is refused unless Windows long paths are on.
 
@@ -470,7 +528,7 @@ Each build counts up `build` in `version2.json`.
 | A `.corr` opens in Tower 1 | Windows' choice. Right-click it, then **Open with → Tower 2 → Always**. |
 | No update banner | The shared drive isn't reachable, or `latest-tower2.json` doesn't name a newer version. |
 | A scan says "needs assessing" | Its readings or inputs changed since its last assessment, its assessment is from an older engine, or its last run failed. Assessing again fixes it. |
-| An answer differs from Tower 1's | Check `CHANGELOG.json`. The lowest remaining life's sensitivity rule and the circumferential spacing are deliberate changes. A "superseded v1 result" was made by an earlier Tower 1 version, whose code gave a different answer; that difference isn't Tower 2's. |
+| An answer differs from Tower 1's | See [How Tower 2 differs from Tower 1](#how-tower-2-differs-from-tower-1) and `CHANGELOG.json`. The lowest remaining life's sensitivity rule, batch cleaning and the circumferential spacing are deliberate changes. A "superseded v1 result" was made by an earlier Tower 1 version, whose code gave a different answer; that difference isn't Tower 2's. |
 
 ---
 
