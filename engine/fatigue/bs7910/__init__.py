@@ -1,4 +1,4 @@
-# app/services/fatigue/bs7910/__init__.py
+# engine/fatigue/bs7910/__init__.py
 """
 BS7910 calculation functions.
 

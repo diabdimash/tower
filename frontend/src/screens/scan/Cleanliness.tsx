@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-const count = new Intl.NumberFormat();
-const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-const mm = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+const count = new Intl.NumberFormat("en-GB");
+const pct = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+const mm = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
 
 export function Cleanliness({ summary }: { summary: ReadingSummary }) {
   const share = (n: number) => (summary.total ? `${pct.format((100 * n) / summary.total)}%` : "–");

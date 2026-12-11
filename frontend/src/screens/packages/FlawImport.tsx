@@ -1,4 +1,4 @@
-// Opening a .flaw (M8 slice 10): the package dialog once a .flaw is checked.
+// Opening a .flaw: the package dialog once a .flaw is checked.
 // As for a .corr, it says which flaws are new and which are here already, and
 // for a merge which stress histograms differ (the package's ticked to apply),
 // which inputs differ (the same), what it adds and what happens to the flaw
@@ -8,13 +8,14 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useLocation } from "wouter";
 
-import { ApiFailure, fetchFlawImport, startFlawImport, type FlawImportOrder, type FlawImportRun, type FlawPackagePreview } from "@/api/client";
+import { fetchFlawImport, startFlawImport, type FlawImportOrder, type FlawImportRun, type FlawPackagePreview } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
 import { flawAddsText, flawBatchChoices, flawImportedText, flawInputCells, flaws, histogramDifferenceText, histogramsTaken, settledFlaws } from "./flawPackageText";
 import { DiffTable, ModeCards, PackageIcon, Section, Settled, Stats } from "./PackageParts";
 import { originText, presetText } from "./packageText";
+import { errorText } from "@/lib/errors";
 
 type State =
   | { state: "ready" }
@@ -24,7 +25,6 @@ type State =
   | { state: "failed"; why: string };
 
 const POLL_MS = 500;
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : (e as Error).message);
 
 type Props = { receivedId: string; preview: FlawPackagePreview; onClose: () => void; onImported: () => void };
 
@@ -60,7 +60,7 @@ export function FlawImportDialog({ receivedId, preview: p, onClose, onImported }
       setState({ state: "done", run, text: flawImportedText(run, p, order) });
       onImported();
     } catch (e) {
-      setState({ state: "failed", why: why(e) });
+      setState({ state: "failed", why: errorText(e) });
     }
   }
 

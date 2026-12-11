@@ -2,27 +2,30 @@
 // life and which check gives it, each check's life as a bar, why its answer is stale or failed, and the
 // window that governs its lowest answer drawn as the window screen draws it (WindowSketch). A scan
 // never assessed, or whose window can't be rebuilt, shows its whole thickness map instead. Then its
-// batch, pipe, preset, readings and when it was assessed. Readings, 3D and Open take it further.
+// batch, preset, readings and when it was assessed. The pipe comes first, under its name. Readings, 3D
+// and Open take it further; Export writes its results to Excel, as a batch's export does.
 import { AlertTriangle, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchAssessmentResults, fetchReadingClasses, fetchReadingSummary, fetchWindow, type CheckName, type Schemas, type WindowView } from "@/api/client";
+import { fetchAssessmentResults, fetchReadingClasses, fetchReadingSummary, fetchWindow, startScanExport, type CheckName, type Schemas } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { PipeChip } from "@/components/PipeChip";
+import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { LABELS, type InputKey } from "@/screens/assessment/inputFields";
+import { BatchExport } from "@/screens/batches/BatchExport";
+import { scanExportName } from "@/screens/batches/exportName";
 import { drawThinnest } from "@/screens/scan/thinnestMap";
 
 import { BandKey, WindowSketch } from "./WindowSketch";
+import { CHECK_NAME, LEVEL_BAR, LEVEL_TEXT } from "@/lib/checks";
 
 type Row = Schemas["BatchRow"];
 
-const count = new Intl.NumberFormat("en-US");
-const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const count = new Intl.NumberFormat("en-GB");
+const years = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-export const CHECK_NAME: Record<string, string> = { collapse: "Collapse", burst: "Burst", cf_bottom: "CF bottom", cf_top: "CF top" };
 export const CHECK_ORDER: CheckName[] = ["collapse", "burst", "cf_bottom", "cf_top"];
-export const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
-export const LEVEL_BAR: Record<string, string> = { red: "bg-rl-red", amber: "bg-rl-amber", ok: "bg-rl-ok" };
 
 export function ScanPreview(props: {
   row: Row;
@@ -43,35 +46,51 @@ export function ScanPreview(props: {
   }, [scan.id, scan.fingerprint]);
 
   const life = row.lowest_remaining_life_years;
-  const lowestCheck = [...row.checks].filter((c) => c.ran && c.remaining_life_years != null).sort((a, b) => a.remaining_life_years! - b.remaining_life_years!)[0];
-  const levelText = row.lowest_level === "red" ? `Below ${limits.red_below} years` : row.lowest_level === "amber" ? `Below ${limits.amber_below} years` : row.lowest_level === "ok" ? `${limits.amber_below} years or more` : null;
+  const lowest = row.checks.find((c) => c.check === row.lowest_check);
   const why = whyNote(row);
   const inputs = row.inputs;
 
   return (
-    <aside aria-label={`Preview of ${scan.name}`} className="sticky top-0 flex h-[calc(100vh-1.75rem)] w-[388px] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-surface p-4">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="t-label">{scan.batch_id ? "Scan in a batch" : "Scan"}</div>
-          <div className="truncate font-semibold" title={scan.name}>
-            {scan.name}
-          </div>
+    <aside aria-label={`Preview of ${scan.name}`} className="sticky top-0 flex h-[calc(100vh-1.75rem)] w-[388px] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-surface p-5">
+      <header className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="min-w-0 flex-1 truncate">
+            {scan.batch_id ? (
+              <>
+                Scan in{" "}
+                <button type="button" className="text-link hover:underline" title="Open the batch" onClick={() => go(`/batches/${scan.batch_id}`)}>
+                  {batchName ?? "its batch"}
+                </button>
+              </>
+            ) : (
+              "Scan on its own"
+            )}
+          </span>
+          <Button variant="ghost" size="icon" className="-my-1 -mr-1 size-7" title="Close the preview" onClick={onClose}>
+            <X />
+          </Button>
         </div>
-        <Button variant="ghost" size="icon" className="size-7" title="Close the preview" onClick={onClose}>
-          <X />
-        </Button>
-      </div>
+        <h2 className="text-base leading-snug font-semibold break-all" title={scan.name}>
+          {scan.name}
+        </h2>
+        {inputs ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2">
+            <PipeChip pipeType={inputs.pipe_type} long />
+            <span>{inputs.external_diameter_in} in OD</span>
+            <span>{years.format(inputs.nominal_wall_in * 25.4)} mm wall</span>
+          </div>
+        ) : (
+          <div className="text-[13px] text-muted-foreground">Pipe not set: no inputs yet</div>
+        )}
+      </header>
 
       <div>
         <div className="flex items-baseline gap-2">
           <span className={cn("font-mono text-3xl font-medium", LEVEL_TEXT[row.lowest_level ?? ""] ?? "text-muted-foreground")}>{life == null ? "–" : years.format(life)}</span>
           {life != null && <span className="text-muted-foreground">years</span>}
-          {levelText && (
-            <span className={cn("rounded-[2px] px-1.5 py-0.5 text-xs", row.lowest_level === "red" ? "bg-rl-red-soft text-rl-red" : row.lowest_level === "amber" ? "bg-rl-amber-soft text-rl-amber" : "bg-ok-soft text-ok")}>{levelText}</span>
-          )}
         </div>
         <div className="text-xs text-muted-foreground">
-          {lowestCheck ? `lowest remaining life · ${CHECK_NAME[lowestCheck.check] ?? lowestCheck.check}` : row.state === "no_inputs" ? "No inputs yet" : "Not assessed yet"}
+          {lowest ? `lowest remaining life · ${CHECK_NAME[lowest.check] ?? lowest.check}${lowest.by_sensitivity ? " with sensitivity" : ""}` : row.state === "no_inputs" ? "No inputs yet" : "Not assessed yet"}
         </div>
       </div>
 
@@ -90,61 +109,62 @@ export function ScanPreview(props: {
         <WholeMap scan={scan} />
       )}
 
-      <dl className="grid grid-cols-[84px_1fr] gap-x-3 gap-y-2 text-[13px]">
-        <dt className="t-label pt-0.5">Batch</dt>
-        <dd className="truncate">
-          {scan.batch_id ? (
-            <button type="button" className="text-link hover:underline" onClick={() => go(`/batches/${scan.batch_id}`)}>
-              {batchName ?? "its batch"}
-            </button>
-          ) : (
-            <span className="text-muted-foreground">none · on its own</span>
-          )}
-        </dd>
-        <dt className="t-label pt-0.5">Pipe</dt>
-        <dd className="truncate">{inputs ? `${inputs.pipe_type} · ${inputs.external_diameter_in} in OD` : <span className="text-muted-foreground">no inputs yet</span>}</dd>
-        <dt className="t-label pt-0.5">Preset</dt>
+      <dl className="grid grid-cols-[76px_1fr] gap-x-3 gap-y-2 text-[13px]">
+        <dt className="text-muted-foreground">Preset</dt>
         <dd className="truncate">{row.preset ? `${row.preset.name}${row.changed_from_preset.length ? ` · ${row.changed_from_preset.length} changed` : ""}` : <span className="text-muted-foreground">none</span>}</dd>
-        <dt className="t-label pt-0.5">Readings</dt>
+        <dt className="text-muted-foreground">Readings</dt>
         <dd className="font-mono">
           {count.format(scan.n_rows)} × {scan.n_cols}
           {summary && ` · ${years.format(summary.valid_pct)}% valid`}
         </dd>
-        <dt className="t-label pt-0.5">Nominal</dt>
-        <dd className="font-mono">{inputs ? `${years.format(inputs.nominal_wall_in * 25.4)} mm (${inputs.nominal_wall_in} in)` : "–"}</dd>
-        <dt className="t-label pt-0.5">Assessed</dt>
+        <dt className="text-muted-foreground">Assessed</dt>
         <dd>{row.assessment ? `${day.format(new Date(row.assessment.created_at))} · engine ${row.assessment.engine_version}` : <span className="text-muted-foreground">not yet</span>}</dd>
       </dl>
 
-      <div className="mt-auto flex gap-2">
+      <PreviewActions
+        primary={
+          <Button size="sm" className="w-full" onClick={() => go(`/scans/${scan.id}/assessment`)}>
+            {row.assessment ? "Open" : "Set inputs"}
+          </Button>
+        }
+      >
         <Button variant="outline" size="sm" onClick={() => go(`/scans/${scan.id}`)}>
           Readings
         </Button>
         <Button variant="outline" size="sm" onClick={() => go(`/scans/${scan.id}/3d`)}>
           3D
         </Button>
-        <Button size="sm" className="ml-auto" onClick={() => go(`/scans/${scan.id}/assessment`)}>
-          {row.assessment ? "Open" : "Set inputs"}
-        </Button>
-      </div>
+        <BatchExport
+          batch={scan}
+          start={startScanExport}
+          nameFor={scanExportName}
+          title="Export the scan's results to Excel: the batch export's sheets, for this scan"
+          inRow
+        />
+      </PreviewActions>
     </aside>
   );
 }
 
-/** Each check's remaining life as a bar, full at the amber limit; checks that didn't run say so. */
-export function CheckBars({ checks, scale }: { checks: { check: string; ran: boolean; remaining_life_years?: number | null; level?: string | null }[]; scale: number }) {
+type CheckLine = Schemas["CheckCell"];
+
+/** Each check's remaining life as a bar, full at the amber limit; checks that didn't run say so. A CF
+ * check run with the sensitivity study shows its sensitivity answer, marked S, its own in the tooltip. */
+export function CheckBars({ checks, scale }: { checks: CheckLine[]; scale: number }) {
   return (
-    <dl className="grid grid-cols-[76px_1fr_56px] items-center gap-x-3 gap-y-2 text-[13px]">
+    <dl className="grid grid-cols-[96px_1fr_56px] items-center gap-x-3 gap-y-2 text-[13px]">
       {CHECK_ORDER.map((k) => {
         const c = checks.find((x) => x.check === k);
-        const v = c?.ran ? (c.remaining_life_years ?? null) : null;
+        const v = c?.ran ? (c.life_years ?? null) : null;
+        const tip = c?.by_sensitivity && c.remaining_life_years != null ? `With the sensitivity study. Without it: ${years.format(c.remaining_life_years)} y` : undefined;
         return (
-          <div key={k} className="contents">
-            <dt>{CHECK_NAME[k]}</dt>
-            <div className="h-1.5 overflow-hidden rounded-[2px] bg-hover">
-              {v != null && <i className={cn("block h-full", LEVEL_BAR[c?.level ?? ""] ?? "bg-line-strong")} style={{ width: `${Math.max(Math.min(v / scale, 1) * 100, 1.5)}%` }} />}
-            </div>
-            <dd className={cn("text-right font-mono tabular-nums", LEVEL_TEXT[c?.level ?? ""] ?? "text-muted-foreground")}>{v == null ? (c ? "not run" : "–") : `${years.format(v)} y`}</dd>
+          <div key={k} className="contents" title={tip}>
+            <dt className="flex items-center gap-1.5">
+              {CHECK_NAME[k]}
+              {c?.by_sensitivity && <span className="rounded-[2px] bg-muted px-1 font-mono text-[10px] leading-4 text-ink-2" aria-label="with the sensitivity study">S</span>}
+            </dt>
+            <Bar value={v} level={c?.life_level} scale={scale} />
+            <dd className={cn("text-right font-mono tabular-nums", LEVEL_TEXT[c?.life_level ?? ""] ?? "text-muted-foreground")}>{v == null ? (c ? "not run" : "–") : `${years.format(v)} y`}</dd>
           </div>
         );
       })}
@@ -152,28 +172,30 @@ export function CheckBars({ checks, scale }: { checks: { check: string; ran: boo
   );
 }
 
+function Bar({ value, level, scale }: { value: number | null; level?: string | null; scale: number }) {
+  return (
+    <div className="h-1.5 overflow-hidden rounded-[2px] bg-hover">
+      {value != null && <i className={cn("block h-full", LEVEL_BAR[level ?? ""] ?? "bg-line-strong")} style={{ width: `${Math.max(Math.min(value / scale, 1) * 100, 1.5)}%` }} />}
+    </div>
+  );
+}
+
 /** The window where the scan's lowest answer comes from; the whole map when it can't be rebuilt. */
 function GoverningWindow({ assessmentId, scan }: { assessmentId: string; scan: Row["scan"] }) {
-  const [state, setState] = useState<{ view: WindowView; check: string } | "loading" | "failed">("loading");
-  useEffect(() => {
-    let stop = false;
-    (async () => {
-      const results = await fetchAssessmentResults(assessmentId);
-      const lowest = results.checks.filter((c) => c.ran && c.remaining_life_years != null && c.window_num != null).sort((a, b) => a.remaining_life_years! - b.remaining_life_years!)[0];
-      if (!lowest) throw new Error("no window");
-      const view = await fetchWindow(assessmentId, lowest.check as CheckName, lowest.window_num!);
-      if (!stop) setState({ view, check: lowest.check });
-    })().catch(() => !stop && setState("failed"));
-    return () => {
-      stop = true;
-    };
+  const loaded = useApi(async () => {
+    const results = await fetchAssessmentResults(assessmentId);
+    const governing = results.governing;   // the check that sets the answer, as the backend counts it
+    if (governing?.window_num == null) throw new Error("no window");
+    const view = await fetchWindow(assessmentId, governing.check as CheckName, governing.window_num);
+    return { view, check: governing.check };
   }, [assessmentId]);
+  const state = loaded.state === "ready" ? loaded.value : loaded.state;
 
   if (state === "failed") return <WholeMap scan={scan} />;
   return (
     <div>
       <div className="mb-1.5 flex items-baseline gap-2">
-        <span className="t-label">{state === "loading" ? "Window" : `Window ${state.view.window_num} of ${state.view.window_count}`}</span>
+        <span className="text-xs font-medium text-ink-2">{state === "loading" ? "Window" : `Window ${state.view.window_num} of ${state.view.window_count}`}</span>
         <span className="flex-1" />
         {state !== "loading" && <span className="text-xs text-muted-foreground">{CHECK_NAME[state.check] ?? state.check} governs here</span>}
       </div>
@@ -187,7 +209,7 @@ function WholeMap({ scan }: { scan: Row["scan"] }) {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline">
-        <span className="t-label">Thickness map</span>
+        <span className="text-xs font-medium text-ink-2">Thickness map</span>
         <span className="flex-1" />
         <span className="text-[11px] text-muted-foreground">whole scan · thinnest in each block</span>
       </div>
@@ -220,4 +242,15 @@ function ThicknessMap({ scanId, fingerprint, rows, cols }: { scanId: string; fin
   }, [scanId, fingerprint, rows, cols]);
   if (failed) return <p className="text-xs text-muted-foreground">The readings couldn't be read.</p>;
   return <canvas ref={canvas} width={356} height={160} className="block h-[160px] w-full rounded-[2px] border" role="img" aria-label="Thickness map: position along the scan across, round the pipe down" />;
+}
+
+/** A preview's buttons, kept to two rows whatever its width: its other actions sharing one row in
+ * equal widths, the main one (Open) the full width under them. */
+export function PreviewActions({ primary, children }: { primary: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mt-auto flex flex-col gap-2 border-t pt-3">
+      <div className="grid auto-cols-fr grid-flow-col gap-2">{children}</div>
+      {primary}
+    </div>
+  );
 }

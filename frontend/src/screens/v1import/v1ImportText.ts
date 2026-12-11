@@ -1,11 +1,11 @@
-// What bringing in v1's work says (M11 slice 2). The backend works out what a v1 folder holds and
+// What bringing in v1's work says. The backend works out what a v1 folder holds and
 // what of it is here already (backend/services/v1_import.py::offer); this only words it.
 import type { V1ImportOffer, V1ImportRun } from "../../api/client.ts";
+import { plural } from "../../lib/format.ts";
 
 type Part = V1ImportOffer["parts"][number];
 
 const count = new Intl.NumberFormat("en-GB");
-const plural = (n: number, one: string, many = `${one}s`) => `${count.format(n)} ${n === 1 ? one : many}`;
 
 const NAMES: Record<Part["what"], [string, string]> = {
   scans: ["scan", "scans"],

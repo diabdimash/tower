@@ -1,4 +1,4 @@
-// The Local metal loss card's drawing (Home design, 2026-12): a length of the pipe wall cut along the
+// The Local metal loss card's drawing (Home design): a length of the pipe wall cut along the
 // scan through the window that governs a scan's lowest answer, drawn as an engineering section. The
 // inner face is the window's axial profile (the thinnest valid reading at each position along it), the
 // radial scale exaggerated and saying by how much. Dimensions: t where the wall is sound, t_mm at the
@@ -15,8 +15,8 @@ const LR = LX0 + LW;
 const LT = 30;       // the outside face
 const STEPS = 160;   // the probe's steps along the window
 
-const one = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const two = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const one = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const two = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export type Probe = { at: number; playing: boolean };
 

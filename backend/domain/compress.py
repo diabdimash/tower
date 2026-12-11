@@ -1,6 +1,6 @@
 # backend/domain/compress.py
 """
-Compress (M6 slice 8, under Advanced): what compress would do to each scan
+Compress (under Advanced): what compress would do to each scan
 before it is asked to, and how a compress run is getting on. A compressed
 scan's readings are a new readings version (ADR 0008); scan.Compression
 says how it was made.

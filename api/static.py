@@ -16,6 +16,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from api.guard import TOKEN_COOKIE
+
 INDEX = 'index.html'
 
 
@@ -34,8 +36,11 @@ class _ImmutableAssets(StaticFiles):
         return response
 
 
-def serve_frontend(app: FastAPI, dist: Path, api_prefix: str) -> None:
-    """Add the frontend's routes; call after the API's, so the API always wins."""
+def serve_frontend(app: FastAPI, dist: Path, api_prefix: str, token: Optional[str] = None) -> None:
+    """
+    Add the frontend's routes; call after the API's, so the API always wins. With a token, the page
+    hands it to the window as a cookie, which the API then asks for (api/guard.py).
+    """
     dist = Path(dist).resolve()
     api = api_prefix.strip('/')
     index = dist / INDEX
@@ -49,4 +54,9 @@ def serve_frontend(app: FastAPI, dist: Path, api_prefix: str) -> None:
         candidate = (dist / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(dist):
             return FileResponse(candidate)   # e.g. favicon
-        return FileResponse(index, headers={'Cache-Control': 'no-cache'})
+        if token is None:
+            return FileResponse(index, headers={'Cache-Control': 'no-cache'})
+        # no-store: a cached page would skip this, and the token changes every start
+        page = FileResponse(index, headers={'Cache-Control': 'no-store'})
+        page.set_cookie(TOKEN_COOKIE, token, httponly=True, samesite='strict', path='/')
+        return page

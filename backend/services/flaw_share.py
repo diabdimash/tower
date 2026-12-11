@@ -1,6 +1,6 @@
 # backend/services/flaw_share.py
 """
-Sharing flaws (M8 slice 10): a flaw batch, a selection of flaws or one flaw
+Sharing flaws: a flaw batch, a selection of flaws or one flaw
 written as a .flaw package (services/flaw_packages.py) by a 'share_flaws' job,
 then offered for Save As at /api/exports like any file a job writes, as
 services/share.py does for scans.

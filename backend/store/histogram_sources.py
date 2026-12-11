@@ -1,6 +1,6 @@
 # backend/store/histogram_sources.py
 """
-Histogram sources added on this machine under a name (M8, CONTEXT.md). A
+Histogram sources added on this machine under a name (CONTEXT.md). A
 flaw records the name and folder its histogram was chosen from, and keeps
 the bins, so removing or renaming a source here never changes a flaw.
 """

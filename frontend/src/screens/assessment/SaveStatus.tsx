@@ -5,9 +5,9 @@ import { Check, CircleAlert, CloudOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import type { InputsStatus } from "./useInputs";
+import { plural } from "@/lib/format";
 
 export function SaveStatus({ status, onRetry }: { status: InputsStatus; onRetry: () => void }) {
-  const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
   switch (status.state) {
     case "saved":
       return (

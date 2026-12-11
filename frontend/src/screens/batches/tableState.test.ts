@@ -17,10 +17,10 @@ function row({ name, state = "up_to_date", lowest = null, level = null, cf = nul
     inputs_cleared: false,
     failure: null,
     checks: [
-      { check: "collapse", ran: true, remaining_life_years: lowest, level },
-      { check: "burst", ran: false },
-      { check: "cf_bottom", ran: true, remaining_life_years: cf, level: null, sensitivity_years: sens, sensitivity_level: null },
-      { check: "cf_top", ran: true, remaining_life_years: null, level: null },
+      { check: "collapse", ran: true, remaining_life_years: lowest, level, by_sensitivity: false },
+      { check: "burst", ran: false, by_sensitivity: false },
+      { check: "cf_bottom", ran: true, remaining_life_years: cf, level: null, sensitivity_years: sens, sensitivity_level: null, by_sensitivity: sens != null },
+      { check: "cf_top", ran: true, remaining_life_years: null, level: null, by_sensitivity: false },
     ],
     lowest_remaining_life_years: lowest,
     lowest_level: level,
@@ -36,20 +36,23 @@ const rows = [
   row({ name: "BVS-7", state: "stale", lowest: 35, level: "amber" }, 3),
   row({ name: "JOINT-3", state: "not_assessed" }, 4),
 ];
-const base: TableState = { view: "results", sort: null, dir: "asc", show: null, q: "", all: false };
+const base: TableState = { view: "results", sort: null, dir: "asc", show: null, q: "", cols: "v1" };
 
 test("the table's state lives in the address, defaults left out", () => {
-  assert.equal(tableSearch(base), "");
-  const t: TableState = { view: "quality", sort: "lowest", dir: "desc", show: "stale", q: " bvs ", all: false };
+  const opened: TableState = { ...base, view: "inputs" };   // a batch opens on its inputs
+  assert.equal(tableSearch(opened), "");
+  assert.equal(tableSearch(base), "?view=results");
+  const t: TableState = { view: "quality", sort: "lowest", dir: "desc", show: "stale", q: " bvs ", cols: "v1" };
   assert.equal(tableSearch(t), "?view=quality&sort=lowest&dir=desc&show=stale&q=bvs");
   assert.deepEqual(parseTable(tableSearch(t)), { ...t, q: "bvs" });
-  assert.deepEqual(parseTable("?view=sideways&show=purple&dir=up"), base);
+  assert.deepEqual(parseTable("?view=sideways&show=purple&dir=up"), opened);
 });
 
-test("results columns: each check, sensitivity only when a scan has it, then the lowest", () => {
-  const overview = { rows } as BatchOverview;
-  assert.deepEqual(columnsFor("results", overview).map((c) => c.key), ["collapse", "burst", "cf_bottom", "cf_top", "cf_bottom_sens", "lowest"]);
-  assert.deepEqual(columnsFor("results", { rows: rows.slice(0, 1) } as BatchOverview).map((c) => c.key), ["collapse", "burst", "cf_bottom", "cf_top", "lowest"]);
+test("results columns are v1's, always all of them: preset, each check, both sensitivity answers, then the lowest", () => {
+  const want = ["preset", "collapse", "burst", "cf_bottom", "cf_top", "cf_bottom_sens", "cf_top_sens", "lowest"];
+  assert.deepEqual(columnsFor("results", { rows } as BatchOverview).map((c) => c.key), want);
+  assert.deepEqual(columnsFor("results", { rows: rows.slice(0, 1) } as BatchOverview).map((c) => c.key), want);
+  assert.deepEqual(columnsFor("results", null).map((c) => c.label), ["Preset", "Collapse RL", "Burst RL", "CF bottom RL", "CF top RL", "CF bottom (S)", "CF top (S)", "Min RL"]);
 });
 
 test("sorting puts empty values last both ways and ties in batch order; a third click goes back to the batch's order", () => {

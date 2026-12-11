@@ -5,11 +5,12 @@
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ApiFailure, fetchCompress, previewCompress, startCompress, type CompressPlan, type CompressRun } from "@/api/client";
+import { fetchCompress, previewCompress, startCompress, type CompressPlan, type CompressRun } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
 import { groups, refusals, runText, scans } from "./compressText";
+import { errorText } from "@/lib/errors";
 
 type Props = {
   scanIds: string[];
@@ -21,7 +22,6 @@ type Props = {
 };
 
 const POLL_MS = 500;
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : (e as Error).message);
 
 export function CompressDialog({ scanIds, bases, onClose, onDone }: Props) {
   const [plans, setPlans] = useState<CompressPlan[] | null>(null);
@@ -30,7 +30,7 @@ export function CompressDialog({ scanIds, bases, onClose, onDone }: Props) {
 
   useEffect(() => {
     let current = true;
-    previewCompress(scanIds).then((p) => current && setPlans(p), (e) => current && setFailed(why(e)));
+    previewCompress(scanIds).then((p) => current && setPlans(p), (e) => current && setFailed(errorText(e)));
     return () => {
       current = false;
     };
@@ -48,7 +48,7 @@ export function CompressDialog({ scanIds, bases, onClose, onDone }: Props) {
       }
       onDone(status.done);
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
     }
   }
 

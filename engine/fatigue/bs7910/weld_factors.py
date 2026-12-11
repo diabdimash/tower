@@ -1,4 +1,4 @@
-# app/services/fatigue/bs7910/weld_factors.py
+# engine/fatigue/bs7910/weld_factors.py
 """
 Weld toe stress intensity correction factors (Mk).
 BS7910 M.11.1.2 - 2D FE solution for weld toe flaws.

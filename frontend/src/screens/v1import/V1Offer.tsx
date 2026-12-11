@@ -1,4 +1,4 @@
-// Home's offer to bring in v1's work (M11 slice 2): shown when v1's own data folder is on this machine
+// Home's offer to bring in v1's work: shown when v1's own data folder is on this machine
 // and anything in it isn't here yet. "Not now" hides it until v1's folder holds something else new.
 import { History } from "lucide-react";
 import { useState } from "react";

@@ -77,6 +77,17 @@ class WhatChanged(BaseModel):
     inputs_cleared: bool                  # the scan has no inputs now
 
 
+class Governing(BaseModel):
+    """The check that sets the headline answer, as every lowest counts it (check_life), and its worst window."""
+    model_config = ConfigDict(frozen=True)
+
+    check: str
+    remaining_life_years: float
+    level: RemainingLifeLevel
+    by_sensitivity: bool                  # a CF check answered by its sensitivity study
+    window_num: Optional[int]             # the check's own worst window
+
+
 class AssessmentResults(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -87,8 +98,9 @@ class AssessmentResults(BaseModel):
     inputs: AssessmentInputs              # what it was made with
     limits: RemainingLifeLimits
     checks: List[CheckAnswer]             # every check, in CHECKS order
+    governing: Optional[Governing]        # None when no check gave a remaining life
     along: List[AlongScan]                # each check that ran
-    derived: Dict[str, Scalar]            # values the engine worked out once for the scan: pressures, windowing, ...
+    derived: Dict[str, Scalar]            # values the engine calculated once for the scan: pressures, windowing, ...
     changed: Optional[WhatChanged]        # None unless the assessment is stale
 
 

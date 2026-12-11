@@ -1,6 +1,6 @@
 # backend/services/flaws.py
 """
-Flaws for the fatigue screens (M8): the flaw list and a flaw batch's rows,
+Flaws for the fatigue screens: the flaw list and a flaw batch's rows,
 a flaw's inputs screen and changes to it, its preset and histogram, its
 answers, flaw batches and fatigue presets. The application layer the fatigue
 API calls; corrosion's counterparts are scan_inputs.py, batches.py and
@@ -29,7 +29,7 @@ from backend.domain.flaw_view import (FatiguePresetDeletion, FatiguePresetDraft,
                                       FlawSheet, FlawState, FlawV1Answer, FlawV1Result, GrowthHistory, HistogramBins,
                                       HistogramChoice, NamedRef, SourceDepth, SourceDraft, WhatChangedForFlaw)
 from backend.services.fatigue import FatigueService
-from backend.services.scan_inputs import RejectedInputs
+from backend.services.rejected import RejectedInputs
 from backend.store.fatigue_presets import FatiguePresetNotFound, FatiguePresetStore
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawStore
@@ -92,9 +92,9 @@ def checked(base: FlawInputs, values: Dict[str, Any], changed: Set[str]) -> Flaw
 def answer_of(a: FatigueAssessment) -> FlawAnswer:
     r = a.results
     return FlawAnswer(assessment_id=a.id, created_at=a.created_at, engine_version=a.engine_version,
-                      remaining_life_years=r.get('remaining_life_years'), failure_mode=r.get('failure_mode'),
-                      final_a_mm=r.get('final_a_mm'), final_2c_mm=r.get('final_2c_mm'),
-                      level=REMAINING_LIFE_LIMITS.level(r.get('remaining_life_years')))
+                      remaining_life_years=r.remaining_life_years, failure_mode=r.failure_mode,
+                      final_a_mm=r.final_a_mm, final_2c_mm=r.final_2c_mm,
+                      level=REMAINING_LIFE_LIMITS.level(r.remaining_life_years))
 
 
 def what_changed(a: FatigueAssessment, inputs: Optional[FlawInputs],

@@ -1,6 +1,6 @@
 # backend/domain/flaw_batch_run.py
 """
-A flaw batch run (M8): assessing a flaw batch's flaws as their screens would,
+A flaw batch run: assessing a flaw batch's flaws as their screens would,
 one job item per flaw, as a corrosion batch run does (domain/batch_run.py).
 Each flaw's inputs and stress histogram are pinned when Assess is pressed, so
 an edit made while the run goes makes that flaw stale afterwards but never

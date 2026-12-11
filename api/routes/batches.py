@@ -3,13 +3,14 @@
 
 from typing import List
 
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, Depends, File, Response, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
 from api.background import JobLauncher
 from api.deps import get_backend, get_job_launcher
 from backend.domain.batch import Batch, BatchDeletion, BatchDraft, ScanIds
 from backend.domain.batch_view import BatchOverview, ScanQuality
+from backend.domain.bulk_inputs import SheetRead
 from backend.domain.scan import Scan
 from backend.services.export_jobs import ExportStatus
 from backend.wiring import Backend
@@ -102,3 +103,24 @@ async def import_into_batch(batch_id: str,
     """A new scan from a measurement file, last in the batch. Unreadable files are 422."""
     content = await file.read()
     return await run_in_threadpool(backend.batch_service.import_file, batch_id, content, file.filename or 'scan')
+
+
+XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+
+@router.get('/{batch_id}/input-sheets/{key}', response_class=Response, responses={
+    200: {'content': {XLSX_TYPE: {}}, 'description': 'The sheet, an .xlsx workbook'}})
+def get_batch_input_sheet(batch_id: str, key: str, backend: Backend = Depends(get_backend)) -> Response:
+    """One input for the batch's scans as a workbook to fill in: a row per scan, with the value it has now."""
+    content = backend.input_sheets.write(batch_id, key)
+    name = backend.input_sheets.filename(batch_id, key)
+    return Response(content, media_type=XLSX_TYPE, headers={'Content-Disposition': f'attachment; filename="{name}"'})
+
+
+@router.post('/{batch_id}/input-sheets/{key}/read', response_model=SheetRead)
+async def read_batch_input_sheet(batch_id: str, key: str,
+                           file: UploadFile = File(description='The filled-in sheet: .xlsx, or .csv / tab-separated text'),
+                           backend: Backend = Depends(get_backend)) -> SheetRead:
+    """The values in a filled-in sheet matched to the batch's scans; nothing saved. Unreadable sheets are 422."""
+    content = await file.read()
+    return await run_in_threadpool(backend.input_sheets.read, batch_id, key, content, file.filename or 'sheet')

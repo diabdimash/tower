@@ -1,30 +1,32 @@
-// Scans: the scans in no batch (v1's model, 2026-12), most recent activity first, or by when made or
+// Scans: the scans in no batch (v1's model), most recent activity first, or by when made or
 // name. Scans in a batch are listed under Batches; a search here finds them too and says how many,
 // with a way there. Clicking a scan previews it beside the list (ScanPreview); a double click opens it.
 // Files dropped anywhere on the list (or Import) become scans; selected scans move to a batch or are
 // shared. The scan previewed is kept in the address (?preview=<id>); an old address with ?batch=<id>
 // opens that batch.
-import { ArrowRight, Layers, Package, Search, Share2, Upload, X } from "lucide-react";
+import { ArrowRight, Layers, Search, Share2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
-import { api, data, importScan, type Schemas, type Scan } from "@/api/client";
+import { api, data, importScan, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { leaveTo } from "@/lib/leaving";
-import { openPackage } from "@/lib/openPackage";
 import { useApi } from "@/lib/use-api";
+import { OpenButton } from "@/components/RowButtons";
 import { cn } from "@/lib/utils";
 
 import { MoveToBatch } from "./batches/MoveToBatch";
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "./imports";
-import { lastActivity, ORDERS, singles, when, type Order } from "./scanList/lists";
-import { LEVEL_TEXT, ScanPreview } from "./scanList/ScanPreview";
+import { lastActivity, singles, when, type Order } from "./scanList/lists";
+import { OrderToggle } from "@/components/ListParts";
+import { StateChip } from "./scanList/StateChip";
+import { LEVEL_TEXT } from "@/lib/checks";
+import { ScanPreview } from "./scanList/ScanPreview";
 import { ShareDialog } from "./share/ShareDialog";
 
-type Row = Schemas["BatchRow"];
 
-const count = new Intl.NumberFormat("en-US");
-const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const count = new Intl.NumberFormat("en-GB");
+const years = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const CHECKS: [string, string][] = [["collapse", "Collapse"], ["burst", "Burst"], ["cf_bottom", "CF bottom"], ["cf_top", "CF top"]];
 
 export function ScanList() {
@@ -84,13 +86,9 @@ export function ScanList() {
             </span>
           )}
           <span className="flex-1" />
-          <Button variant="outline" size="sm" onClick={() => pickPackage()}>
-            <Package />
-            Open package…
-          </Button>
-          <Button size="sm" onClick={() => picker.current?.click()} disabled={imports.busy}>
+          <Button size="sm" onClick={() => picker.current?.click()} disabled={imports.busy} title="Scan files (.csv, .xlsx, .xls), or a .corr package from another machine">
             <Upload />
-            Import scans
+            Import…
           </Button>
           <input
             ref={picker}
@@ -171,13 +169,16 @@ export function ScanList() {
                     aria-selected={previewId === r.scan.id}
                     onClick={() => setPreviewId(r.scan.id)}
                     onDoubleClick={() => go(`/scans/${r.scan.id}`)}
-                    className={cn("cursor-pointer border-b hover:bg-muted", selected.has(r.scan.id) && "bg-link-soft/60", previewId === r.scan.id && "bg-link-soft")}
+                    className={cn("group cursor-pointer border-b hover:bg-muted", selected.has(r.scan.id) && "bg-link-soft/60", previewId === r.scan.id && "bg-link-soft")}
                   >
                     <td className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" aria-label={`Select ${r.scan.name}`} checked={selected.has(r.scan.id)} onChange={() => undefined} onClick={(e) => toggle(i, e.shiftKey)} />
                     </td>
-                    <td className="truncate px-2 py-1.5 font-medium" title={r.scan.name}>
-                      {r.scan.name}
+                    <td className="px-2 py-1" title={r.scan.name}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate font-medium">{r.scan.name}</span>
+                        <OpenButton label={`Open ${r.scan.name}`} onOpen={() => go(`/scans/${r.scan.id}`)} />
+                      </span>
                     </td>
                     <td className="truncate px-2 py-1.5 text-xs">{r.inputs ? `${r.inputs.pipe_type} · ${r.inputs.external_diameter_in} in` : <span className="text-muted-foreground">No inputs yet</span>}</td>
                     <td className="truncate px-2 py-1.5 text-ink-2">{when(order === "made" ? r.scan.created_at : lastActivity(r))}</td>
@@ -231,9 +232,9 @@ export function ScanList() {
                 <Layers />
                 Move to a batch…
               </Button>
-              <Button variant="ghost" size="sm" title="Share the selected scans with another machine as a .corr package" onClick={() => setSharing(true)}>
+              <Button variant="ghost" size="sm" title="Export the selected scans as a .corr package, to import on another machine" onClick={() => setSharing(true)}>
                 <Share2 />
-                Share…
+                Export…
               </Button>
               <Button variant="ghost" size="icon" className="size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
                 <X />
@@ -263,43 +264,6 @@ export function ScanList() {
       )}
     </div>
   );
-}
-
-export function OrderToggle({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
-  return (
-    <div role="group" aria-label="Order" className="flex h-8 overflow-hidden rounded-[4px] border text-xs">
-      {ORDERS.map(([o, label]) => (
-        <button key={o} type="button" aria-pressed={order === o} onClick={() => onChange(o)} className={cn("px-3 whitespace-nowrap", order === o ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export const STATE: Record<Row["state"], [string, string]> = {
-  up_to_date: ["Up to date", "bg-ok-soft text-ok"],
-  stale: ["Stale", "bg-warning text-warning-foreground"],
-  older_engine: ["Older engine", "bg-warning text-warning-foreground"],
-  failed: ["Failed", "bg-rl-red-soft text-rl-red"],
-  not_assessed: ["Not assessed", "bg-muted text-ink-2 shadow-[inset_0_0_0_1px_var(--border)]"],
-  no_inputs: ["No inputs", "bg-muted text-ink-2 shadow-[inset_0_0_0_1px_var(--border)]"],
-};
-
-export function StateChip({ state }: { state: Row["state"] }) {
-  const [text, style] = STATE[state];
-  return <span className={cn("inline-flex h-5 items-center rounded-[2px] px-1.5 text-xs whitespace-nowrap", style)}>{text}</span>;
-}
-
-function pickPackage() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".corr,.flaw";
-  input.onchange = () => {
-    const file = input.files?.[0];
-    if (file) openPackage({ file });
-  };
-  input.click();
 }
 
 function Empty({ onImport, inBatches, go }: { onImport: () => void; inBatches: number; go: (to: string) => void }) {

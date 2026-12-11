@@ -10,6 +10,7 @@ readings the scan already had (e.g. after undoing an edit) reuses that file.
 
 import json
 import os
+import re
 import shutil
 import uuid
 from datetime import datetime, timezone
@@ -40,6 +41,10 @@ class ReadingsVersionNotFound(KeyError):
     """The fingerprint isn't a saved version of this scan's readings."""
 
 
+class ReadingsMissing(Exception):
+    """The scan's readings file is gone from the data folder, or can't be read."""
+
+
 class ReadingsMoved(Exception):
     """The scan's readings were saved by someone else since the version this save started from."""
 
@@ -52,7 +57,12 @@ class ScanStore:
         self._move_legacy_files()
 
     def _path(self, scan_id: str, fingerprint: str) -> Path:
-        return self.folder / scan_id / f'{fingerprint}.parquet'
+        return self._scan_folder(scan_id) / f'{_plain_name(fingerprint)}.parquet'
+
+    def _scan_folder(self, scan_id: str) -> Path:
+        # Ids can come from a received package. A name like '..' or 'C:/Users' must never
+        # turn into a folder outside this one, which delete() would then remove.
+        return self.folder / _plain_name(scan_id)
 
     def add(self, name: str, grid: ScanGrid, source_filename: Optional[str] = None,
             scan_id: Optional[str] = None) -> Scan:
@@ -108,7 +118,13 @@ class ScanStore:
                                      (scan_id, fingerprint)).fetchone()
             if known is None:
                 raise ReadingsVersionNotFound(f'{scan_id} has no saved readings {fingerprint}')
-        return read_grid(self._path(scan_id, fingerprint or scan.fingerprint))
+        path = self._path(scan_id, fingerprint or scan.fingerprint)
+        if not path.exists():
+            raise ReadingsMissing(f"the readings of {scan.name} are missing from the data folder ({path.name})")
+        try:
+            return read_grid(path)
+        except (OSError, ValueError, KeyError) as e:   # pyarrow's errors are OSError and ValueError
+            raise ReadingsMissing(f"the readings of {scan.name} can't be read ({path.name}): {e}") from e
 
     def save_readings(self, scan_id: str, grid: ScanGrid, replacing: str, changed: int,
                       compression: Optional[Compression] = None) -> Scan:
@@ -144,7 +160,7 @@ class ScanStore:
     def add_received(self, scan_id: str, name: str, source_filename: Optional[str],
                      versions: Sequence[Tuple[ReadingsVersion, ScanGrid]]) -> Scan:
         """
-        A scan received from another machine (M7), with its readings versions
+        A scan received from another machine, with its readings versions
         oldest first, each kept as given - its number, when it was saved, what it
         was made from, how it was made and where it came from. The last is current.
         """
@@ -175,7 +191,7 @@ class ScanStore:
 
     def add_versions(self, scan_id: str, versions: Sequence[Tuple[ReadingsVersion, ScanGrid]]) -> Dict[str, int]:
         """
-        Readings versions received for a scan here (a merge, M7), oldest first:
+        Readings versions received for a scan here (a merge), oldest first:
         each one this scan lacks is added under its next number, keeping when it
         was saved, what it was made from, how it was made and where it came from.
         The current readings don't change. Gives each fingerprint's number here.
@@ -266,7 +282,7 @@ class ScanStore:
         """The inputs the scan is assessed with from now on."""
         with self.db.transaction() as conn:
             if conn.execute('UPDATE scans SET inputs_json = ? WHERE id = ?',
-                            (inputs.model_dump_json(), scan_id)).rowcount == 0:
+                            (inputs.derived().model_dump_json(), scan_id)).rowcount == 0:
                 raise ScanNotFound(scan_id)
 
     def change_inputs(self, scan_id: str, change: Callable[[Optional[AssessmentInputs], Optional[str]],
@@ -283,6 +299,7 @@ class ScanStore:
                 raise ScanNotFound(scan_id)
             current = AssessmentInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
             inputs, preset_id = change(current, row['inputs_preset_id'])
+            inputs = inputs.derived()   # the internal diameter is never typed: OD - 2 x wall
             conn.execute('UPDATE scans SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
                          (inputs.model_dump_json(), preset_id, scan_id))
         return inputs, preset_id
@@ -305,6 +322,7 @@ class ScanStore:
                     raise ScanNotFound(scan_id)
                 current = AssessmentInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
                 inputs, preset_id = change(scan_id, current, row['inputs_preset_id'])
+                inputs = inputs.derived()
                 conn.execute('UPDATE scans SET inputs_json = ?, inputs_preset_id = ? WHERE id = ?',
                              (inputs.model_dump_json(), preset_id, scan_id))
                 out[scan_id] = (inputs, preset_id)
@@ -333,11 +351,20 @@ class ScanStore:
         return AssessmentInputs.model_validate_json(row['inputs_json']) if row['inputs_json'] else None
 
     def delete(self, scan_id: str) -> None:
+        try:
+            folder: Optional[Path] = self._scan_folder(scan_id)
+        except ValueError:
+            folder = None   # an id that names no folder of ours: remove the row, touch no files
         with self.db.transaction() as conn:   # its assessments and versions go with it (ON DELETE CASCADE)
             if conn.execute('DELETE FROM scans WHERE id = ?', (scan_id,)).rowcount == 0:
                 raise ScanNotFound(scan_id)
         # After the row is gone: a crash here leaves orphan files, never a row without its readings
-        shutil.rmtree(self.folder / scan_id, ignore_errors=True)
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def count_in_no_batch(self) -> int:
+        with self.db.read() as conn:
+            return conn.execute('SELECT COUNT(*) FROM scans WHERE id NOT IN (SELECT scan_id FROM batch_scans)').fetchone()[0]
 
     def _move_legacy_files(self) -> None:
         """Scans saved before versions were scans/<id>.parquet; each becomes its scan's version 1."""
@@ -401,3 +428,13 @@ def read_grid(path: Union[Path, BinaryIO]) -> ScanGrid:
     shape = tuple(json.loads(metadata[SHAPE_KEY].decode('utf-8')))
     readings = table.column(READING_COLUMN).to_numpy(zero_copy_only=False).reshape(shape)
     return ScanGrid.build(row_labels, column_labels, readings)
+
+
+_PLAIN = re.compile(r'[A-Za-z0-9_-]{1,64}')
+
+
+def _plain_name(part: str) -> str:
+    """A scan id or fingerprint, refused unless it is one plain folder or file name."""
+    if not isinstance(part, str) or not _PLAIN.fullmatch(part):
+        raise ValueError(f'not a valid scan id or fingerprint: {part!r}')
+    return part

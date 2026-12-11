@@ -12,9 +12,10 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from backend.domain.assessment import AssessmentInputs
-from backend.domain.bulk_inputs import BulkChange, BulkOutcome, BulkSheet, RatesUsed, ScanRate
+from backend.domain.bulk_inputs import BulkChange, BulkOutcome, BulkSheet, EachChange, RatesUsed, ScanRate
 from backend.domain.scan_inputs import AutoCorrosionRate, PresetName
-from backend.services.scan_inputs import PIPE_TYPES, NoCorrosionRate, RejectedInputs, ScanInputsService, checked
+from backend.services.rejected import RejectedInputs
+from backend.services.scan_inputs import PIPE_TYPES, NoCorrosionRate, ScanInputsService, checked
 from backend.store.assessments import AssessmentStore
 from backend.store.presets import PresetStore
 from backend.store.scans import ScanStore
@@ -81,7 +82,33 @@ class BulkInputsService:
                 raise RejectedInputs([{'loc': [key], 'msg': _for_scans(why, scans, len(ids)), 'type': 'rule'}
                                       for (key, why), scans in refused.items()])
 
-        return self._apply(ids, merge, verdict, PresetName(id=preset.id, name=preset.name) if preset else None, dry_run)
+        return self._apply(ids, merge, verdict, PresetName.of(preset) if preset else None, dry_run)
+
+    def change_each(self, change: EachChange, dry_run: bool = False) -> BulkOutcome:
+        """Each scan's input set to its own value, or, if any is refused, none changed (as change)."""
+        if change.key not in AssessmentInputs.model_fields:
+            raise RejectedInputs([{'loc': ['key'], 'msg': f'no input called {change.key}', 'type': 'unknown'}])
+        own = {v.scan_id: v.value for v in change.values}
+        ids = self._known(list(own))
+        names = {s.id: s.name for s in self.scans.list() if s.id in set(ids)}
+        refused: Dict[str, List[str]] = {}   # why -> the scans it is refused for
+
+        def merge(scan_id: str, current: Optional[AssessmentInputs], preset_id: Optional[str]):
+            base = current or AssessmentInputs()
+            value = own[scan_id]
+            try:
+                return checked(base, {change.key: value}, {change.key} if getattr(base, change.key) != value else set()), preset_id
+            except RejectedInputs as e:
+                for p in e.problems:
+                    refused.setdefault(p['msg'], []).append(names.get(scan_id, scan_id))
+                return base, preset_id
+
+        def verdict():
+            if refused:
+                raise RejectedInputs([{'loc': [change.key], 'msg': _for_scans(why, scans, len(ids)), 'type': 'rule'}
+                                      for why, scans in refused.items()])
+
+        return self._apply(ids, merge, verdict, None, dry_run)
 
     def auto_rates(self, scan_ids: Sequence[str]) -> List[ScanRate]:
         """Each scan's auto corrosion rate with its saved inputs, or why it has none; nothing saved."""

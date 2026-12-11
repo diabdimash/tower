@@ -1,6 +1,6 @@
 # backend/services/package_import.py
 """
-Opening a package (M7, ADR 0009). A package sent to this machine is saved as
+Opening a package (ADR 0009). A package sent to this machine is saved as
 received/<id>.corr in the data folder and checked by an 'open_package' job
 (services/packages.py read_package: the format, and every packed readings
 version against its fingerprint); the job then works out what importing it
@@ -10,7 +10,7 @@ the preview out again, as this machine may have changed meanwhile.
 
 A .flaw is received the same way, kept under the same name whatever its
 kind; the job finds what the package carries and hands a .flaw to
-services/flaw_package_import.py (M8 slice 10), whose preview it keeps.
+services/flaw_package_import.py, whose preview it keeps.
 
 Received packages are there to be imported, not kept: they go after a day.
 """
@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO, Dict, List, Optional, Set
 
+from backend.jobs.runs import message
 from backend.domain.assessment import AssessmentInputs
 from backend.domain.package import PackagedScan
 from backend.domain.package_import import ImportFailure, ImportOrder, ImportRun
@@ -93,7 +94,7 @@ class PackageImportService:
             reported = next(iter(self.jobs.progress(received_id)), None)
             return ReceivedPackage(**base, state='working', progress=reported.fraction if reported else None,
                                    stage=reported.stage if reported else None)
-        return ReceivedPackage(**base, state='failed', error=_message(item.error or 'cancelled'))
+        return ReceivedPackage(**base, state='failed', error=message(item.error or 'cancelled'))
 
     def prune(self) -> None:
         if not self.folder.exists():
@@ -213,7 +214,7 @@ class PackageImportService:
         params = self.jobs.store.params(job_id)
         items = self.jobs.items(job_id)
         failures = [ImportFailure(scan_id=i.key, name=self._name(params['received_id'], i.key),
-                                  error=_message(i.error or 'cancelled'))
+                                  error=message(i.error or 'cancelled'))
                     for i in items if i.state in ('failed', 'cancelled')]
         working = job.state in ('queued', 'running') or any(i.state == 'pending' for i in items)
         return ImportRun(job_id=job_id, received_id=params['received_id'], mode=params['mode'],
@@ -386,10 +387,3 @@ def _free_name(name: str, taken: Set[str]) -> str:
         found = f'{name} (copy{f" {n}" if n > 1 else ""})'
         n += 1
     return found
-
-
-def _message(error: str) -> str:
-    """A failed item's reason without the traceback or exception name."""
-    first = error.splitlines()[0]
-    name, _, rest = first.partition(': ')
-    return rest if rest and name.isidentifier() else first

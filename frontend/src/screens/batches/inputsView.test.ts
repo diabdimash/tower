@@ -30,25 +30,33 @@ function row(id: number, inputs: Record<string, unknown> | null, preset = "p1"):
   } as unknown as BatchRow;
 }
 
-test("only the inputs that differ are columns, the pipe's sizes and the checks each as one", () => {
-  const rows = [row(1, {}), row(2, { corrosion_rate_lml_mm_per_yr: 0.747 }), row(3, { internal_diameter_in: 19.25, run_cf_sensitivity: true }), row(4, null)];
-  const view = inputsView(rows, false);
-  assert.deepEqual(view.columns.map((c) => c.label), ["OD · ID · Wall", "Corr. rate", "Checks"]);
-  assert.deepEqual(view.columns.map((c) => c.spread), ["2 pipes", "2 values", "2 sets"]);
-  assert.equal(view.columns[0]!.value(rows[2]!, undefined), "21.25 · 19.25 · 0.875");
-  assert.equal(view.columns[0]!.value(rows[3]!, undefined), null);   // no inputs yet
+const V1 = ["preset", "internal_diameter_in", "external_diameter_in", "nominal_wall_in", "corrosion_rate_lml_mm_per_yr", "minimum_real_value_mm", "years_service", "s_mm"];
+
+test("v1's columns by default; asked, the other inputs that differ after them, the checks as one", () => {
+  const rows = [row(1, {}), row(2, { corrosion_rate_lml_mm_per_yr: 0.747 }), row(3, { yield_capacity_psi: 65000, run_cf_sensitivity: true }), row(4, null)];
+  assert.deepEqual(inputsView(rows).columns.map((c) => c.key), V1);   // by default, v1's alone
+  assert.equal(inputsView(rows).differing, 2);
+  const view = inputsView(rows, "differ");
+  assert.deepEqual(view.columns.map((c) => c.key), [...V1, "yield_capacity_psi", "run_collapse"]);
+  assert.deepEqual(view.columns.slice(0, 4).map((c) => c.label), ["Preset", "ID", "OD", "Wall"]);
+  assert.equal(view.columns.find((c) => c.key === "corrosion_rate_lml_mm_per_yr")!.spread, "2 values");
+  assert.equal(view.columns.find((c) => c.key === "internal_diameter_in")!.spread, "same");   // shown though all agree
+  assert.equal(view.columns.find((c) => c.key === "run_collapse")!.spread, "2 sets");
+  assert.equal(view.columns[0]!.value(rows[0]!, undefined), "P1");
   assert.equal(view.without, 1);
-  assert.ok(view.same.some((s) => s.text === "yield 80,000 psi"));
   assert.ok(view.same.some((s) => s.text === "pipe type Booster Line"));
-  assert.ok(!view.same.some((s) => s.key === "corrosion_rate_lml_mm_per_yr"));
+  assert.ok(!view.same.some((s) => s.key === "corrosion_rate_lml_mm_per_yr" || s.key === "internal_diameter_in"));
 });
 
-test("every input shown has a column when all are asked for, those that differ first, and presets when they differ", () => {
+test("every input shown has a column when all are asked for, v1's first, then those that differ", () => {
   const rows = [row(1, {}), row(2, { yield_capacity_psi: 65000 }, "p2")];
-  const all = inputsView(rows, true);
-  assert.deepEqual(all.columns.slice(0, 2).map((c) => c.key), ["preset", "yield_capacity_psi"]);
+  const all = inputsView(rows, "all");
+  assert.deepEqual(all.columns.slice(0, V1.length + 1).map((c) => c.key), [...V1, "yield_capacity_psi"]);
+  assert.equal(all.columns[0]!.spread, "2 presets");
   const keys = all.columns.flatMap((c) => c.keys ?? []);
-  assert.deepEqual([...keys].sort(), [...SHOWN_INPUTS].sort());
+  // and the internal diameter, worked out from OD and wall: shown in v1's columns, never typed
+  assert.deepEqual([...keys].sort(), [...SHOWN_INPUTS, "internal_diameter_in"].sort());
+  assert.ok(!SHOWN_INPUTS.includes("internal_diameter_in"));
   assert.equal(new Set(keys).size, keys.length);
   assert.deepEqual(all.same, []);
 });
@@ -56,7 +64,9 @@ test("every input shown has a column when all are asked for, those that differ f
 test("what an input feeds, the checks a scan runs and the values now are said in words", () => {
   assert.equal(feeds("corrosion_rate_lml_mm_per_yr"), "It feeds every check.");
   assert.equal(feeds("yield_capacity_psi"), "It feeds Collapse and Burst.");
-  assert.equal(feeds("loss_mm"), "No check of a global assessment reads it.");
+  assert.equal(feeds("water_depth_ft"), "It is only reported; no check reads it.");
+  // the workbook's scratch cells are nobody's to type
+  for (const key of ["loss_mm", "internal_design_pressure_psi", "bending_mx_ft_kips"] as const) assert.ok(!SHOWN_INPUTS.includes(key), key);
   assert.equal(checksText(row(1, { run_burst: false })), "Collapse, CF bottom, CF top");
   assert.equal(checksText(row(1, { run_cf_sensitivity: true })), "all 4 + sensitivity");
   const rows = [row(1, {}), row(2, { corrosion_rate_lml_mm_per_yr: 0.747 }), row(3, { corrosion_rate_lml_mm_per_yr: 0.231 })];

@@ -10,6 +10,12 @@ export function batchExportName(batchName: string, when: Date): string {
   return `${safe(batchName, "batch")} export ${day(when)}.xlsx`;
 }
 
+/** One scan's results: "AMS-114-SCAN2-BR results 2026-12-11.xlsx" (batch_export.py scan_export_filename). */
+export function scanExportName(scanName: string, when: Date): string {
+  const stem = /\.(csv|xlsx|xls)$/i.test(scanName) ? scanName.replace(/\.[^.]+$/, "") : scanName;
+  return `${safe(stem, "scan")} results ${day(when)}.xlsx`;
+}
+
 /** A flaw batch's: "Riser A fatigue export 2026-11-09.xlsx". */
 export function flawExportName(batchName: string, when: Date): string {
   return `${safe(batchName, "flaw batch")} fatigue export ${day(when)}.xlsx`;

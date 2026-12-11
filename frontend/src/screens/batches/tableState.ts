@@ -1,11 +1,11 @@
 // The batch table's logic, apart from React: its three views and their
 // columns, sorting and filtering (kept in the address), and how a scan's
-// state is said. Levels and states come from the backend; nothing here
+// state is described. Levels and states come from the backend; nothing here
 // judges a remaining life.
 import type { BatchOverview, BatchRow, ScanQuality } from "../../api/client.ts";
-import { CHECK_LABELS } from "../assessment/results.ts";
 import type { InputKey } from "../assessment/inputFields.ts";
-import { inputsView } from "./inputsView.ts";
+import { inputsView, presetText } from "./inputsView.ts";
+import { CHECK_NAME } from "../../lib/checks.ts";
 
 export type View = "results" | "inputs" | "quality";
 export type ScanState = BatchRow["state"];
@@ -13,8 +13,10 @@ export type ScanState = BatchRow["state"];
 export type Show = "red" | "amber" | "ok" | ScanState;
 export type Dir = "asc" | "desc";
 
-/** all: the inputs view shows every input, not only those that differ across the batch. */
-export type TableState = { view: View; sort: string | null; dir: Dir; show: Show | null; q: string; all: boolean };
+/** The inputs view's columns: v1's (the default), v1's and the other inputs that differ, or every input. */
+export type Cols = "v1" | "differ" | "all";
+export type TableState = { view: View; sort: string | null; dir: Dir; show: Show | null; q: string; cols: Cols };
+const COLS: Cols[] = ["v1", "differ", "all"];
 
 const VIEWS: View[] = ["results", "inputs", "quality"];
 const SHOWS: Show[] = ["red", "amber", "ok", "up_to_date", "stale", "older_engine", "failed", "not_assessed", "no_inputs"];
@@ -24,26 +26,26 @@ export function parseTable(search: string): TableState {
   const view = p.get("view") as View;
   const show = p.get("show") as Show;
   return {
-    view: VIEWS.includes(view) ? view : "results",
+    view: VIEWS.includes(view) ? view : "inputs",   // a batch opens on its inputs
     sort: p.get("sort") || null,
     dir: p.get("dir") === "desc" ? "desc" : "asc",
     show: SHOWS.includes(show) ? show : null,
     q: p.get("q") ?? "",
-    all: p.get("cols") === "all",
+    cols: COLS.includes(p.get("cols") as Cols) ? (p.get("cols") as Cols) : "v1",
   };
 }
 
 /** The address's query for a table state, leaving out what is the default. */
 export function tableSearch(t: TableState): string {
   const p = new URLSearchParams();
-  if (t.view !== "results") p.set("view", t.view);
+  if (t.view !== "inputs") p.set("view", t.view);
   if (t.sort) {
     p.set("sort", t.sort);
     if (t.dir === "desc") p.set("dir", "desc");
   }
   if (t.show) p.set("show", t.show);
   if (t.q.trim()) p.set("q", t.q.trim());
-  if (t.all && t.view === "inputs") p.set("cols", "all");
+  if (t.cols !== "v1" && t.view === "inputs") p.set("cols", t.cols);
   const s = p.toString();
   return s ? `?${s}` : "";
 }
@@ -96,13 +98,15 @@ export type Column = {
 
 const check = (row: BatchRow, name: string) => row.checks.find((c) => c.check === name);
 
-function resultColumns(overview: BatchOverview | null): Column[] {
-  const sens = (name: string) => overview?.rows.some((r) => check(r, name)?.sensitivity_years != null) ?? false;
-  const cols: Column[] = [];
+// v1's Results columns, in its order and always all of them: preset, the four checks, the
+// two CF sensitivity answers, and the lowest. A CF check's (S) is empty when its study wasn't run.
+function resultColumns(): Column[] {
+  const cols: Column[] = [{ key: "preset", label: "Preset", format: "text", value: presetText }];
   for (const name of ["collapse", "burst", "cf_bottom", "cf_top"]) {
     cols.push({
       key: name,
-      label: CHECK_LABELS[name] ?? name,
+      label: `${CHECK_NAME[name] ?? name} RL`,
+      hint: `${CHECK_NAME[name] ?? name}: its lowest remaining life`,
       unit: "years",
       format: "years",
       value: (r) => check(r, name)?.remaining_life_years ?? null,
@@ -110,34 +114,42 @@ function resultColumns(overview: BatchOverview | null): Column[] {
     });
   }
   for (const name of ["cf_bottom", "cf_top"]) {
-    if (!sens(name)) continue;
     cols.push({
       key: `${name}_sens`,
-      label: `${CHECK_LABELS[name]} (S)`,
-      hint: `${CHECK_LABELS[name]}: the sensitivity study's lowest critical remaining life`,
+      label: `${CHECK_NAME[name]} (S)`,
+      hint: `${CHECK_NAME[name]}: the sensitivity study's lowest critical remaining life, when the study was run. It replaces the check's own in Min RL`,
       unit: "years",
       format: "years",
       value: (r) => check(r, name)?.sensitivity_years ?? null,
       level: (r) => check(r, name)?.sensitivity_level ?? null,
     });
   }
-  cols.push({ key: "lowest", label: "Lowest", unit: "years", format: "years", value: (r) => r.lowest_remaining_life_years, level: (r) => r.lowest_level });
+  cols.push({
+    key: "lowest",
+    label: "Min RL",
+    hint: "The lowest of the checks' remaining lives; a CF check run with the sensitivity study counts by its (S)",
+    unit: "years",
+    format: "years",
+    value: (r) => r.lowest_remaining_life_years,
+    level: (r) => r.lowest_level,
+  });
   return cols;
 }
 
+// v1's Quality columns, in its order.
 const QUALITY_COLUMNS: Column[] = [
-  { key: "valid_pct", label: "Valid", unit: "%", format: "pct", value: (_, q) => q?.valid_pct ?? null },
-  { key: "valid", label: "Valid readings", format: "int", value: (_, q) => q?.valid ?? null },
-  { key: "no_reading", label: "No reading", format: "int", value: (_, q) => q?.excluded.no_reading ?? null },
+  { key: "valid_pct", label: "Cleanliness", hint: "The share of the readings that are valid", unit: "%", format: "pct", value: (_, q) => q?.valid_pct ?? null },
+  { key: "total", label: "Total cells", format: "int", value: (_, q) => q?.total ?? null },
+  { key: "no_reading", label: "Empty", hint: "Cells with no reading", format: "int", value: (_, q) => q?.excluded.no_reading ?? null },
   { key: "negative", label: "Negative", format: "int", value: (_, q) => q?.excluded.negative ?? null },
-  { key: "above_limit", label: "Above limit", format: "int", value: (_, q) => q?.excluded.above_limit ?? null },
-  { key: "below_min_real", label: "Below min", format: "int", value: (_, q) => q?.excluded.below_min_real ?? null },
-  { key: "total", label: "Readings", format: "int", value: (_, q) => q?.total ?? null },
+  { key: "above_limit", label: "Above limit", hint: "Readings above the upper reading limit", format: "int", value: (_, q) => q?.excluded.above_limit ?? null },
+  { key: "below_min_real", label: "Below min", hint: "Readings below the min real value", format: "int", value: (_, q) => q?.excluded.below_min_real ?? null },
+  { key: "valid", label: "Valid", hint: "Valid readings", format: "int", value: (_, q) => q?.valid ?? null },
 ];
 
-export function columnsFor(view: View, overview: BatchOverview | null, all = false): Column[] {
-  if (view === "inputs") return inputsView(overview?.rows ?? [], all).columns;
-  return view === "results" ? resultColumns(overview) : QUALITY_COLUMNS;
+export function columnsFor(view: View, overview: BatchOverview | null, cols: Cols = "v1"): Column[] {
+  if (view === "inputs") return inputsView(overview?.rows ?? [], cols).columns;
+  return view === "results" ? resultColumns() : QUALITY_COLUMNS;
 }
 
 /** The columns every view starts with, sortable too. */
@@ -146,7 +158,7 @@ export const STATE_COLUMN: Column = { key: "state", label: "State", format: "tex
 // Worst first when sorted ascending: what needs attention
 const STATE_ORDER: ScanState[] = ["failed", "no_inputs", "not_assessed", "stale", "older_engine", "up_to_date"];
 
-/** The table state with its sort dropped when the view has no such column (a link from another view, say). */
+/** The table state with its sort dropped when the view has no such column (for example, a link from another view). */
 export function withValidSort(state: TableState, columns: Column[]): TableState {
   const keys = [NAME_COLUMN, STATE_COLUMN, ...columns].map((c) => c.key);
   return state.sort && !keys.includes(state.sort) ? { ...state, sort: null, dir: "asc" } : state;

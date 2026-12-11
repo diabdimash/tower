@@ -1,6 +1,6 @@
 # backend/domain/flaw_view.py
 """
-Flaws as the fatigue screens show them (M8): a row of the flaw list or a
+Flaws as the fatigue screens show them: a row of the flaw list or a
 flaw batch, a flaw's inputs screen, its newest answer and whether that is up
 to date, and the requests those screens make. Corrosion's counterparts are in
 scan_inputs.py, batch.py and results.py; fatigue's follow them.
@@ -305,7 +305,7 @@ class FatigueRun(BaseModel):
     error: Optional[str]
 
 
-# ---------------------------------------------------------------- many flaws at once (M8 slice 7)
+# ---------------------------------------------------------------- many flaws at once
 
 class FlawChoice(BaseModel):
     model_config = ConfigDict(frozen=True, extra='forbid')

@@ -8,7 +8,8 @@
         "Collapse windows no longer report allowable_collapse_psi. It was MAWPr x safety factor (carried over from v1), which is not a pressure the assessment uses; the safety factor is MAWPr / design collapse pressure. No remaining life or other result changes",
         "Collapse windows now report their weakest point in the year they end on: weakest_allowable_psi (the lowest point allowable collapse pressure) and weakest_point_mm (its si, as the points table gives it)",
         "Burst windows now report where their lowest RSF sits in the year they end on: rsf_min_from_mm and rsf_min_to_mm (the subsection's SSi and SEi, from the window's start). The subsection table still keeps only the first 100 subsections, which often miss it",
-        "Assessments made by 2.0.0 are flagged as older engine; their window detail opens again once they are assessed again"
+        "Assessments made by 2.0.0 are flagged as older engine; their window detail opens again once they are assessed again",
+        "A scan's lowest remaining life counts a CF check run with the sensitivity study by its sensitivity answer in place of its own, lower or higher (CF bottom 8 y, with the study 10 y: 10 y). v1 took the lower of the two. Applies to lists, batch summaries, Home and the export's Min RL; no stored answer changes"
       ]
     },
     {

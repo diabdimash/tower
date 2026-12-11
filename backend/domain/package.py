@@ -1,6 +1,6 @@
 # backend/domain/package.py
 """
-A package (M7, ADR 0009; docs/package-format.md): scans (a .corr) carried
+A package (ADR 0009; docs/package-format.md): scans (a .corr) carried
 from one machine to another with their readings versions, inputs, preset,
 assessments and v1 results, the batch they were shared as and its order, the
 presets they were filled from, and where they were shared from. Fatigue's

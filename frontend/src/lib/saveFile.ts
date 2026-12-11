@@ -35,7 +35,7 @@ export async function chooseSaveTarget(name: string, kind: FileKind, picker: Pic
     return { kind: "file", handle };
   } catch (error) {
     if ((error as { name?: string })?.name === "AbortError") return null;
-    return { kind: "download" };   // Save As refused (no fresh click, say): downloaded instead
+    return { kind: "download" };   // Save As refused (for example, no fresh click): downloaded instead
   }
 }
 

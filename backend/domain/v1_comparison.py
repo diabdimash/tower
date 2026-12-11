@@ -1,6 +1,6 @@
 # backend/domain/v1_comparison.py
 """
-Comparing v1's headline answers with v2's (M3 slice 6).
+Comparing v1's headline answers with v2's.
 
 A scan's headline answer is each check's minimum remaining life, plus the
 circumferential flaw sensitivity values when they were run. A v1 result is

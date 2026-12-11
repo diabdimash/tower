@@ -17,11 +17,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from backend.jobs.runs import message
 from backend.domain.assessment import AssessmentInputs
 from backend.domain.fatigue_assessment import FlawInputs
 from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.job import Job
 from backend.domain.preset import Preset
+from backend.domain.riser_presets import COLLAPSE_PRESSURE_PSI, RISER_MODELS
 from backend.domain.v1_import import (V1_FATIGUE_RENAMES, ImportPlan, V1FatigueResult, V1Flaw, V1ImportedItem,
                                       V1ImportFailure, V1ImportOffer, V1ImportPart, V1ImportRun, V1Result, V1Scan,
                                       convert_fatigue_inputs, convert_inputs, flatten_v1_fatigue_inputs,
@@ -124,7 +126,7 @@ class V1ImportService:
             flaw_names={s['id']: s['name'] for s in fatigue},
         )
 
-    # ------------------------------------------------------------ offer (M11 slice 2)
+    # ------------------------------------------------------------ offer
     def offer(self, v1_root: Path, usual: bool = False) -> V1ImportOffer:
         """What bringing in this folder would do, new and here already; or why it can't be. Writes nothing."""
         root = Path(v1_root)
@@ -207,7 +209,7 @@ class V1ImportService:
                          for i in items if i.state == 'done' and i.key not in before],
             already_here=sum(i.state == 'done' and i.key in before for i in items),
             failures=[V1ImportFailure(kind=kind(i.key), name=names.get(i.key, i.key),
-                                      error=_message(i.error or 'cancelled'))
+                                      error=message(i.error or 'cancelled'))
                       for i in items if i.state in ('failed', 'cancelled')])
 
     # ------------------------------------------------------------ start
@@ -462,6 +464,8 @@ def _v1_presets(folder: V1Folder) -> Tuple[List[Tuple[Preset, str]], List[str]]:
     presets, skipped = [], []
     for row in folder.presets():
         known, notes = known_inputs(json.loads(row['inputs']))
+        if row['manufacturer'] in RISER_MODELS and 'collapse_pressure_psi' not in known:
+            known['collapse_pressure_psi'] = COLLAPSE_PRESSURE_PSI   # v1 left it out of some
         try:
             presets.append((Preset(
                 id=v2_id('preset', row['id']), name=row['name'], description=row['description'],
@@ -501,13 +505,6 @@ def _v1_fatigue_presets(folder: V1Folder) -> Tuple[List[Tuple[FatiguePreset, str
 def _left_out(note: str) -> bool:
     """A preset's note that says it doesn't come across at all (rather than some of its values)."""
     return ': left out' in note
-
-
-def _message(error: str) -> str:
-    """A failed item's reason without the traceback or exception name."""
-    first = error.splitlines()[0]
-    name, _, rest = first.partition(': ')
-    return rest if rest and name.isidentifier() else first
 
 
 def _label(dataset: Optional[Dict[str, Any]], dataset_id: str) -> str:

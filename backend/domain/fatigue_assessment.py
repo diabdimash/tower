@@ -10,17 +10,15 @@ fields and values outside the engine's choices are rejected, so a misspelled
 or mistyped input fails instead of quietly using a default as v1 did.
 """
 
-import hashlib
-import json
 from datetime import datetime
 from typing import Any, Dict, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.domain.assessment import Scalar, values_fingerprint
 from backend.domain.flaw import StressHistogram
 from backend.domain.origin import Origin
 
-Scalar = Union[float, int, str, bool, None]
 
 
 class FlawInputs(BaseModel):
@@ -96,8 +94,38 @@ class FlawInputs(BaseModel):
     @property
     def fingerprint(self) -> str:
         """SHA-256 of every input value, independent of field order."""
-        canonical = json.dumps(self.model_dump(), sort_keys=True, separators=(',', ':'))
-        return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
+        return values_fingerprint(self)
+
+
+Number = Optional[Union[int, float]]   # as the engine gave it: NaN and infinities kept, an int stays an int
+
+
+class CrackGrowthResults(BaseModel):
+    """
+    A fatigue assessment's single-value results, named as the engine names them (CrackGrowthResult).
+    Every field is optional: an assessment keeps exactly the values it was stored with, so one made by
+    an older engine may lack some, and keys this model doesn't name are kept too.
+    """
+    model_config = ConfigDict(frozen=True, extra='allow')
+
+    remaining_life_years: Number = None
+    cycles_to_failure: Number = None
+    histogram_loops: Number = None        # years of the histogram simulated
+    failure_mode: Optional[str] = None
+    final_a_mm: Number = None             # the crack at failure (or at the end)
+    final_2c_mm: Number = None
+    final_Kr: Number = None
+    final_Lr: Number = None
+    a_over_B: Number = None
+    a_over_2c: Number = None
+    kmat_mpa_sqrt_m: Number = None
+    stable_a_mm: Number = None
+    stable_2c_mm: Number = None
+    error_message: Optional[str] = None
+
+    def as_stored(self) -> Dict[str, Scalar]:
+        """The values exactly as they were given: only the keys given, extra ones included."""
+        return self.model_dump(exclude_unset=True)
 
 
 class FatigueAssessment(BaseModel):
@@ -111,10 +139,10 @@ class FatigueAssessment(BaseModel):
     inputs_fingerprint: str
     inputs: FlawInputs
     histogram: StressHistogram   # the histogram it was assessed against
-    results: Dict[str, Scalar]   # every single-value result: remaining life, failure mode, final crack, ...
+    results: CrackGrowthResults   # every single-value result: remaining life, failure mode, final crack, ...
     seconds: float
     origin: Optional[Origin] = None   # received from another machine: where from; None when made here
 
     @property
     def remaining_life_years(self) -> Optional[float]:
-        return self.results.get('remaining_life_years')
+        return self.results.remaining_life_years

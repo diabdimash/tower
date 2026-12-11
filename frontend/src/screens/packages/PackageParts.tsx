@@ -1,4 +1,4 @@
-// The pieces both package dialogs are built from (M9 slice 9): the package's module mark, a strip of
+// The pieces both package dialogs are built from: the package's module mark, a strip of
 // counts, merge or copy as two cards, a table of what differs with a tick per scan or flaw, and the
 // list of what a merge settles without asking.
 import { Package } from "lucide-react";

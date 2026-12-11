@@ -18,6 +18,7 @@ class DerivedInputs(BaseModel):
 
     c_mm: float                          # circumferential spacing: pi x inner diameter / readings round the scan
     nominal_wall_mm: float
+    internal_diameter_in: float          # the external diameter less twice the nominal wall
     corrosion_rate_floor_mm_per_yr: float   # the pipe type's floor for the auto corrosion rate; 0 when it has none
     bottom_internal_pressure_psi: float  # top internal pressure plus the mud column
     bottom_external_pressure_psi: float  # the sea at the water depth
@@ -29,6 +30,11 @@ class PresetName(BaseModel):
 
     id: str
     name: str
+    short_name: str = ''   # without the pipe type (Preset.short_name); the name when not given
+
+    @classmethod
+    def of(cls, preset) -> 'PresetName':
+        return cls(id=preset.id, name=preset.name, short_name=preset.short_name)
 
 
 class ScanInputs(BaseModel):
@@ -58,7 +64,7 @@ class PresetChoice(BaseModel):
 
 
 class AutoCorrosionRate(BaseModel):
-    """The corrosion rate a scan's thinnest valid reading implies, and how it was worked out."""
+    """The corrosion rate a scan's thinnest valid reading implies, and how it was calculated."""
     model_config = ConfigDict(frozen=True)
 
     rate_mm_per_yr: float                # the value to use: the calculated rate, raised to the floor

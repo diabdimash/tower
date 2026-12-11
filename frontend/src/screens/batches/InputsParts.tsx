@@ -1,12 +1,12 @@
-// The batch's Inputs view around its table (M9 slice 6): the preset line above (which preset the
-// scans were filled from, how many differ from it, reapplying it or filling from another), a column
+// The batch's Inputs view around its table: its tools on the toolbar (which columns show,
+// filling from a preset, reapplying one, a sheet, auto corrosion rates), a column
 // header's "n values" that sets one value on the scans chosen, and the line under the table naming
 // what every scan shares. Every change is previewed (which scans it changes, which answers it makes
 // stale) before it is saved, through the bulk inputs API.
-import { Calculator, Check, ListRestart, Loader2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Calculator, Check, ChevronDown, Columns3, FileSpreadsheet, ListRestart, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { ApiFailure, applyBulkChange, fetchBulkSheet, previewBulkChange, type BatchRow, type BulkOutcome, type BulkSheet } from "@/api/client";
+import { applyBulkChange, fetchBulkSheet, previewBulkChange, type BatchRow, type BulkOutcome, type BulkSheet } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -15,10 +15,11 @@ import { cn } from "@/lib/utils";
 
 import { FIELDS, LABELS, type InputKey } from "../assessment/inputFields";
 import { PresetChooser } from "../assessment/PresetPicker";
-import { outcomeText, refusal } from "./BulkInputs";
+import { outcomeText } from "./AutoRates";
 import { toValues, type Typed } from "./bulkDraft";
 import { feeds, nowText, type InputsView } from "./inputsView";
 import type { Column } from "./tableState";
+import { errorText, refusal } from "@/lib/errors";
 
 export type Targets = { ids: string[]; rows: BatchRow[]; text: string };   // "6 selected scans", "the 12 shown"
 type Done = (outcome: BulkOutcome, what: string) => void;
@@ -191,50 +192,103 @@ function SetForm({ col, keys, targets, onClose, onDone, onAutoRates }: { col: Co
 }
 
 /** Above the table: the preset the scans were filled from, how many differ from it, reapplying it or filling from another. */
-export function PresetLine({ rows, targets, onFill }: { rows: BatchRow[]; targets: Targets; onFill: (preset: { id: string; name: string }, ids: string[]) => void }) {
-  const byPreset = new Map<string, { name: string; rows: BatchRow[] }>();
-  for (const r of rows) {
-    const id = r.preset?.id ?? "";
-    byPreset.set(id, { name: r.preset?.name ?? "no preset", rows: [...(byPreset.get(id)?.rows ?? []), r] });
-  }
-  const only = byPreset.size === 1 ? [...byPreset.entries()][0]! : null;
-  const differ = rows.filter((r) => r.preset && r.changed_from_preset.length > 0);
+/**
+ * The Inputs view's tools, on the toolbar's right: which columns show (v1's, v1's and the other inputs
+ * that differ, or every input), and filling inputs: from a preset, reapplying the presets the scans
+ * have drifted from, each scan's min real value from a sheet, each scan's auto corrosion rate.
+ */
+export function InputsTools(props: {
+  rows: BatchRow[];
+  targets: Targets;
+  cols: "v1" | "differ" | "all";
+  differing: number;
+  onCols: (cols: "v1" | "differ" | "all") => void;
+  onFill: (preset: { id: string; name: string }, ids: string[]) => void;
+  onSheet: () => void;
+  onAutoRates: () => void;
+  panelOpen?: boolean;   // the inputs panel has its own preset filling
+}) {
+  const { rows, targets, cols, differing, onCols, onFill, onSheet, onAutoRates, panelOpen } = props;
+  const [menu, setMenu] = useState(false);
+  const [colsMenu, setColsMenu] = useState(false);
+  const drifted = rows.filter((r) => r.preset && r.changed_from_preset.length > 0);
+  const first = drifted[0]?.preset;
+  const options: ["v1" | "differ" | "all", string, string][] = [
+    ["v1", "v1 columns", "Preset, ID, OD, wall, corrosion rate, min real, years and s, as v1 shows them"],
+    ["differ", differing ? `v1 + ${differing} that differ` : "v1 + those that differ (none)", "v1's columns, then the other inputs whose values differ across the batch"],
+    ["all", "All inputs", "Every input"],
+  ];
+  const now = options.find(([v]) => v === cols)!;
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-      <span className="t-label">Preset</span>
-      {only && only[0] ? (
-        <>
-          <span className="rounded-[4px] border bg-surface px-1.5 py-0.5">{only[1].name}</span>
-          <span className="text-muted-foreground">
-            on all {rows.length}
-            {differ.length ? ` · ${differ.length === rows.length ? `all ${rows.length}` : differ.length} differ from it` : " · none differs from it"}
-          </span>
-        </>
-      ) : (
-        <span className="text-muted-foreground">
-          {[...byPreset.values()]
-            .sort((a, b) => b.rows.length - a.rows.length)
-            .map((p) => `${p.name} (${p.rows.length})`)
-            .join(", ")}
-        </span>
-      )}
-      {differ.length > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          title="Fill each scan that differs from its preset from that preset again"
-          onClick={() => {
-            // Each preset reapplied to its own scans; with one preset that is one change
-            const first = differ[0]!.preset!;
-            onFill(first, differ.filter((r) => r.preset!.id === first.id).map((r) => r.scan.id));
-          }}
-        >
-          <ListRestart />
-          {byPreset.size === 1 ? "Reapply to all…" : `Reapply ${differ[0]!.preset!.name}…`}
-        </Button>
-      )}
-      <PresetChooser compact note={`Fills the inputs the preset holds on ${targets.text}, and makes it their preset.`} onChoose={(p) => onFill(p, targets.ids)} />
+    <div className="ml-auto flex shrink-0 items-center gap-2">
+      <Popover open={colsMenu} onOpenChange={setColsMenu}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="sm" title="Which input columns show">
+            <Columns3 />
+            {cols === "v1" ? "v1 columns" : cols === "differ" ? `+ ${differing} differ` : "All inputs"}
+            <ChevronDown />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-80 p-1 text-sm" role="radiogroup" aria-label="Input columns">
+          {options.map(([value, text, hint]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={cols === value}
+              onClick={() => (setColsMenu(false), onCols(value))}
+              className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted"
+            >
+              <Check className={cn("mt-0.5 size-4 shrink-0", now[0] !== value && "invisible")} />
+              <span className="flex flex-col">
+                <span>{text}</span>
+                <span className="text-xs text-muted-foreground">{hint}</span>
+              </span>
+            </button>
+          ))}
+        </PopoverContent>
+      </Popover>
+      {!panelOpen && <PresetChooser compact note={`Fills the inputs the preset holds on ${targets.text}, and makes it their preset.`} onChoose={(p) => onFill(p, targets.ids)} />}
+      <Popover open={menu} onOpenChange={setMenu}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="sm">
+            Fill
+            <ChevronDown />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-80 p-1 text-sm">
+          <MenuButton
+            icon={<FileSpreadsheet />}
+            title="Min real values from a sheet…"
+            note="Each scan its own: download a sheet, fill it in Excel, load it back"
+            onClick={() => (setMenu(false), onSheet())}
+          />
+          <MenuButton icon={<Calculator />} title="Auto corrosion rate for each scan…" note={`From each one's readings, on ${targets.text}`} onClick={() => (setMenu(false), onAutoRates())} />
+          <MenuButton
+            icon={<ListRestart />}
+            title={first ? `Reapply ${first.name}…` : "Reapply presets…"}
+            note={first ? `To the ${drifted.filter((r) => r.preset!.id === first.id).length} of its scans changed since it filled them` : "No scan has changed since its preset filled it"}
+            disabled={!first}
+            onClick={() => {
+              setMenu(false);
+              if (first) onFill(first, drifted.filter((r) => r.preset!.id === first.id).map((r) => r.scan.id));
+            }}
+          />
+        </PopoverContent>
+      </Popover>
     </div>
+  );
+}
+
+function MenuButton({ icon, title, note, onClick, disabled }: { icon: ReactNode; title: string; note: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted disabled:opacity-50 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
+      {icon}
+      <span className="flex flex-col">
+        <span>{title}</span>
+        <span className="text-xs text-muted-foreground">{note}</span>
+      </span>
+    </button>
   );
 }
 
@@ -249,7 +303,7 @@ export function FillFromPreset({ preset, ids, onClose, onDone }: { preset: { id:
     try {
       onDone(await applyBulkChange({ scan_ids: ids, values: {}, preset_id: preset.id }), `Filled from ${preset.name}`);
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -280,18 +334,15 @@ export function FillFromPreset({ preset, ids, onClose, onDone }: { preset: { id:
 }
 
 /** Under the table: what every scan with inputs shares and the table leaves out, and a way to show every input. */
-export function SameLine({ view, all, total, onAll }: { view: InputsView; all: boolean; total: number; onAll: (all: boolean) => void }) {
+export function SameLine({ view, total }: { view: InputsView; total: number }) {
   return (
     <p className="text-xs leading-5 text-muted-foreground">
-      {!all && view.same.length > 0 && (
+      {view.same.length > 0 && (
         <>
           Same on all {total - view.without} with inputs, and not shown: <span className="text-foreground">{view.same.map((s) => s.text).join(", ")}</span>.{" "}
         </>
       )}
-      {view.without > 0 && `${view.without} without inputs yet. `}
-      <button type="button" className="text-link hover:underline" onClick={() => onAll(!all)}>
-        {all ? "Show only the inputs that differ" : "Show every input"}
-      </button>
+      {view.without > 0 && `${view.without} without inputs yet.`}
     </p>
   );
 }

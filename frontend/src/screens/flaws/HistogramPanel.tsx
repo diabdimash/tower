@@ -6,46 +6,34 @@ import { Check, CircleAlert, FolderOpen, Loader2, Plus, RefreshCw } from "lucide
 import { useEffect, useState } from "react";
 
 import {
-  addHistogramSource, ApiFailure, checkHistogramSource, chooseHistogram, fetchHistogramBins, fetchHistogramSources, fetchSourceDepths, takeSourceHistogram,
+  addHistogramSource, checkHistogramSource, chooseHistogram, fetchHistogramBins, fetchHistogramSources, fetchSourceDepths, takeSourceHistogram,
   type FlawSheet, type HistogramBins, type HistogramSource, type SourceCheck, type SourceDepth, type StressHistogram,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { folderPicker } from "@/lib/desktop";
+import { errorText } from "@/lib/errors";
+import { useApi } from "@/lib/use-api";
 
 const depthFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const countFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
 const selectClass = "h-8 w-full rounded-md border border-input bg-surface px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
 
 const sourceOf = (h: StressHistogram) => h.source_name || h.source.split(/[\\/]/).filter(Boolean).pop() || h.source;
 
-/** bare: as a block of the assessment page's inputs column (M9 slice 7), its bins drawn small, rather than a card. */
+/** bare: as a block of the assessment page's inputs column, its bins drawn small, rather than a card. */
 export function HistogramPanel({ flawId, sheet, onSheet, bare }: { flawId: string; sheet: FlawSheet; onSheet: (next: FlawSheet) => void; bare?: boolean }) {
   const held = sheet.flaw.histogram ?? null;
   const [choosing, setChoosing] = useState(false);
-  const [check, setCheck] = useState<SourceCheck | "checking" | null>(null);
   const [taking, setTaking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
   // The source is read again whenever the flaw opens or its histogram changes; nothing is changed by it
-  useEffect(() => {
-    if (!held) {
-      setCheck(null);
-      return;
-    }
-    let current = true;
-    setCheck("checking");
-    checkHistogramSource(flawId).then(
-      (c) => current && setCheck(c),
-      (e: unknown) => current && setCheck({ state: "unreachable", reason: why(e) }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [flawId, held?.fingerprint]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const read = useApi(() => (held ? checkHistogramSource(flawId) : Promise.resolve(null)), [flawId, held?.fingerprint]);
+  const check: SourceCheck | "checking" | null =
+    !held ? null : read.state === "loading" ? "checking" : read.state === "failed" ? { state: "unreachable", reason: errorText(read.error) } : read.value;
 
   async function takeCurrent() {
     setTaking(true);
@@ -53,7 +41,7 @@ export function HistogramPanel({ flawId, sheet, onSheet, bare }: { flawId: strin
     try {
       onSheet(await takeSourceHistogram(flawId));
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
     } finally {
       setTaking(false);
     }
@@ -218,15 +206,21 @@ function ChooseHistogram({ flawId, held, onClose, onChosen }: Props) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
+  // Kept by hand rather than on useApi: a source added here joins the list
   useEffect(() => {
+    let current = true;
     fetchHistogramSources().then(
       (list) => {
+        if (!current) return;
         setSources(list);
         const mine = held && list.find((s) => s.name === held.source_name || s.folder === held.source);
         setSourceId(mine?.id ?? list[0]?.id ?? "");
       },
-      (e: unknown) => setFailed(why(e)),
+      (e: unknown) => current && setFailed(errorText(e)),
     );
+    return () => {
+      current = false;
+    };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // A source's depths are read from its folder when it is chosen
@@ -245,7 +239,7 @@ function ChooseHistogram({ flawId, held, onClose, onChosen }: Props) {
       (e: unknown) => {
         if (!current) return;
         setDepths(null);
-        setFailed(`The source couldn't be read: ${why(e)}`);
+        setFailed(`The source couldn't be read: ${errorText(e)}`);
       },
     );
     return () => {
@@ -265,7 +259,7 @@ function ChooseHistogram({ flawId, held, onClose, onChosen }: Props) {
     try {
       onChosen(await chooseHistogram(flawId, { source_id: sourceId, water_depth_ft: Number(depth), zone: zone as "A" }));
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -376,7 +370,7 @@ export function AddSource({ onClose, onAdded }: { onClose: () => void; onAdded: 
     try {
       onAdded(await addHistogramSource(name.trim(), folder.trim()));
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -418,7 +412,7 @@ export function AddSource({ onClose, onAdded }: { onClose: () => void; onAdded: 
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => void browse().then((path) => path && takeFolder(path), (e: unknown) => setFailed(why(e)))}
+                onClick={() => void browse().then((path) => path && takeFolder(path), (e: unknown) => setFailed(errorText(e)))}
               >
                 <FolderOpen />
                 Browse…

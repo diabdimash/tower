@@ -118,15 +118,19 @@ class JobStore:
             raise JobNotFound(job_id)
         return json.loads(row['params_json'] or '{}')
 
-    def list(self, states: Optional[Iterable[JobState]] = None) -> List[Job]:
-        """Newest first."""
+    def list(self, states: Optional[Iterable[JobState]] = None, limit: Optional[int] = None) -> List[Job]:
+        """Newest first; the newest `limit` only, when given (jobs are never deleted, so the full list only grows)."""
         sql, args = _JOB_SELECT, ()
         if states is not None:
             states = tuple(states)
             sql += f" WHERE j.state IN ({', '.join('?' * len(states))})"
             args = states
+        sql += ' GROUP BY j.id ORDER BY j.created_at DESC, j.id'
+        if limit is not None:
+            sql += ' LIMIT ?'
+            args = (*args, max(0, limit))
         with self.db.read() as conn:
-            rows = conn.execute(sql + ' GROUP BY j.id ORDER BY j.created_at DESC, j.id', args).fetchall()
+            rows = conn.execute(sql, args).fetchall()
         return [_job(r) for r in rows]
 
     def resumable(self) -> List[Job]:

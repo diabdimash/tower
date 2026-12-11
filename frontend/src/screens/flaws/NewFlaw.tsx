@@ -2,10 +2,11 @@
 // It starts with no inputs or histogram; its screen sets them.
 import { useState } from "react";
 
-import { ApiFailure, createFlaw, type FlawBatch } from "@/api/client";
+import { createFlaw, type FlawBatch } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { errorText } from "@/lib/errors";
 
 type Props = {
   batches: FlawBatch[];
@@ -28,7 +29,7 @@ export function NewFlaw({ batches, batchId, count, onClose, onMade }: Props) {
       const sheet = await createFlaw(name.trim(), batch || null);
       onMade(sheet.flaw.id);
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }

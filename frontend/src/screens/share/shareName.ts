@@ -36,9 +36,9 @@ export function packageName(s: Sharing, when: Date): string {
 
 /** What the share dialog's title says. */
 export function shareTitle(s: Sharing): string {
-  if (s.count === 1 && s.scanName) return `Share ${s.scanName}`;
-  if (s.batchName !== null && !s.selection) return `Share ${s.batchName}`;
-  return `Share ${items(s, s.count)}`;
+  if (s.count === 1 && s.scanName) return `Export ${s.scanName}`;
+  if (s.batchName !== null && !s.selection) return `Export ${s.batchName}`;
+  return `Export ${items(s, s.count)}`;
 }
 
 /** The share button while the package is written. */

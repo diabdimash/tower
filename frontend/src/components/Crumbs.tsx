@@ -1,4 +1,4 @@
-// Where a page sits, at the left of its header (M9): the places above it, each a link, then the page
+// Where a page sits, at the left of its header: the places above it, each a link, then the page
 // itself. "Scans / Real joints", "Flaws / All flaw batches".
 import type { ReactNode } from "react";
 

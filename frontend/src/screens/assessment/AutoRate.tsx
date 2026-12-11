@@ -1,12 +1,13 @@
-// The auto corrosion rate, on request: worked out from the scan's thinnest
+// The auto corrosion rate, on request: calculated from the scan's thinnest
 // valid reading with the saved inputs, shown with its working, and used only
 // when the engineer says so.
 import { Calculator } from "lucide-react";
 import { useState } from "react";
 
-import { ApiFailure, fetchAutoCorrosionRate, type AutoCorrosionRate } from "@/api/client";
+import { fetchAutoCorrosionRate, type AutoCorrosionRate } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { errorText } from "@/lib/errors";
 
 export function AutoRate(props: { scanId: string; beforeAsking: () => Promise<boolean>; onUse: (rate: number) => void }) {
   const { scanId, beforeAsking, onUse } = props;
@@ -22,7 +23,7 @@ export function AutoRate(props: { scanId: string; beforeAsking: () => Promise<bo
       return;
     }
     fetchAutoCorrosionRate(scanId).then(setRate, (e: unknown) =>
-      setRate({ why: e instanceof ApiFailure ? e.body.detail : String(e) }),
+      setRate({ why: errorText(e) }),
     );
   }
 
@@ -49,7 +50,7 @@ export function AutoRate(props: { scanId: string; beforeAsking: () => Promise<bo
               </tbody>
             </table>
             <p className="mb-3 text-xs text-muted-foreground">
-              From {rate.valid_readings.toLocaleString()} valid readings
+              From {rate.valid_readings.toLocaleString("en-GB")} valid readings
               {rate.floored ? "; below the floor, so the floor is used." : "."}
             </p>
             <Button

@@ -1,4 +1,4 @@
-// Settings (M9 slice 8): what belongs to this machine and its data folder rather than to a scan or
+// Settings: what belongs to this machine and its data folder rather than to a scan or
 // flaw — the data folder, corrosion presets, fatigue presets and histogram sources — each a page with
 // the settings' own list down its left. Each page fills the rest: usually a list and, beside it, the
 // one chosen.

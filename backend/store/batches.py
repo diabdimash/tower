@@ -51,6 +51,15 @@ class BatchStore:
                                 (batch_id,)).fetchall()
         return [r['scan_id'] for r in rows]
 
+    def all_scan_ids(self) -> Dict[str, List[str]]:
+        """Every batch's scans in batch order, in one read (batch id -> scan ids)."""
+        with self.db.read() as conn:
+            rows = conn.execute('SELECT batch_id, scan_id FROM batch_scans ORDER BY batch_id, position, scan_id').fetchall()
+        found: Dict[str, List[str]] = {}
+        for r in rows:
+            found.setdefault(r['batch_id'], []).append(r['scan_id'])
+        return found
+
     def names_by_scan(self) -> Dict[str, List[str]]:
         """The names of the batches each scan is in."""
         with self.db.read() as conn:

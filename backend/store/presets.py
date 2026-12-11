@@ -26,8 +26,8 @@ class PresetStore:
     def add(self, preset: Preset, v1_id: str = None, came_from: str = 'v1') -> Preset:
         """
         Store a new preset; one imported from v1 before (same id or v1 id) is
-        left as it is, edits and all. If another preset has its name (one made
-        in v2, say), it is kept as "<name> (from v1)" - or, for one received in a
+        left as it is, edits and all. If another preset has its name (for example,
+        one made in v2), it is kept as "<name> (from v1)" - or, for one received in a
         package, "<name> (from <came_from>)".
         """
         with self.db.transaction() as conn:

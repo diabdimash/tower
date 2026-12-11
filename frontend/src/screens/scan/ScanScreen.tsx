@@ -5,12 +5,11 @@
 // an assessment window's detail, it outlines that window's rows and selects
 // its thinnest reading.
 import type { GridApi } from "ag-grid-community";
-import { Columns3, Crosshair, Eye, Grid3x3, MoreHorizontal, Share2, Shrink } from "lucide-react";
+import { Columns3, Crosshair, Eye, Grid3x3, Minus, MoreHorizontal, Plus, Share2, Shrink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import {
-  ApiFailure,
   api,
   data,
   fetchAssessmentStates,
@@ -37,9 +36,9 @@ import {
   ReadingsGrid,
   focusReading,
   readingFormat,
+  nextZoom,
   refreshReadings,
   shownLabel,
-  type Density,
   type FocusedCell,
   type MarkedRows,
   type View,
@@ -53,10 +52,11 @@ import { useReadingClasses } from "./useReadingClasses";
 import { ScanStrip, type StripWindow } from "./ScanStrip";
 import { ScanTabs } from "./ScanTabs";
 import { lowWindowsOf } from "./lowWindows";
+import { errorText } from "@/lib/errors";
 
 type Opened = { scan: Scan; readings: Readings; hasInputs: boolean };
 
-const countFormat = new Intl.NumberFormat();
+const countFormat = new Intl.NumberFormat("en-GB");
 const NOTICE_MS = 4000;
 
 export function ScanScreen({ scanId }: { scanId: string }) {
@@ -65,7 +65,11 @@ export function ScanScreen({ scanId }: { scanId: string }) {
   const [renderedMs, setRenderedMs] = useState<number | null>(null);
   const [preview, setPreview] = useState<PreviewLimits | null>(null);
   const [view, setView] = useState<View>("all");
-  const [density, setDensity] = useState<Density>("normal");
+  const [zoom, setZoomState] = useState(() => Number(localStorage.getItem("tower2.gridZoom")) || 100);
+  const setZoom = (z: number) => {
+    setZoomState(z);
+    localStorage.setItem("tower2.gridZoom", String(z));
+  };
   const [focused, setFocused] = useState<FocusedCell>(null);
   const [saved, setSaved] = useState<Scan | null>(null); // the scan as last saved, once edited
   const [opens, setOpens] = useState(0);   // bumped to open the scan again (after compress)
@@ -155,7 +159,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
     ]).then(
       ([scan, readings, inputs]) => setOpened({ scan, readings, hasInputs: inputs !== null }),
       (error: unknown) => {
-        if (!abort.signal.aborted) setOpened({ failed: error instanceof ApiFailure ? error.body.detail : String(error) });
+        if (!abort.signal.aborted) setOpened({ failed: errorText(error) });
       },
     );
     return () => abort.abort();
@@ -260,7 +264,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
               )}
               <Button
                 variant="outline"
-                title="Share the scan with another machine as a .corr package"
+                title="Export the scan as a .corr package, to import on another machine"
                 onClick={async () => {
                   // What's typed is saved first, so the package holds what's on screen
                   if (!(await editing.flush())) {
@@ -271,7 +275,7 @@ export function ScanScreen({ scanId }: { scanId: string }) {
                 }}
               >
                 <Share2 />
-                <span className="max-xl:hidden">Share…</span>
+                <span className="max-xl:hidden">Export…</span>
               </Button>
               <ExportMenu
                 scanId={scanId}
@@ -369,11 +373,17 @@ export function ScanScreen({ scanId }: { scanId: string }) {
                 <Crosshair />
                 Thinnest
               </Button>
-              <ToggleGroup type="single" value={density} onValueChange={(v) => v && setDensity(v as Density)} aria-label="Column width">
-                <ToggleGroupItem value="compact" title="Narrow columns">S</ToggleGroupItem>
-                <ToggleGroupItem value="normal" title="Normal columns">M</ToggleGroupItem>
-                <ToggleGroupItem value="wide" title="Wide columns">L</ToggleGroupItem>
-              </ToggleGroup>
+              <div role="group" aria-label="Zoom" className="flex h-9 items-center rounded-md border bg-surface" title="Zoom the grid (Ctrl + mouse wheel over it)">
+                <Button variant="ghost" size="icon" className="size-8" aria-label="Zoom out" disabled={nextZoom(zoom, -1) === zoom} onClick={() => setZoom(nextZoom(zoom, -1))}>
+                  <Minus />
+                </Button>
+                <button type="button" className="w-12 text-center text-[13px] tabular-nums hover:text-link" title="Back to 100%" onClick={() => setZoom(100)}>
+                  {zoom}%
+                </button>
+                <Button variant="ghost" size="icon" className="size-8" aria-label="Zoom in" disabled={nextZoom(zoom, 1) === zoom} onClick={() => setZoom(nextZoom(zoom, 1))}>
+                  <Plus />
+                </Button>
+              </div>
               <Button variant="outline" title="Fit the visible columns to their contents" onClick={() => grid.current?.autoSizeAllColumns()}>
                 <Columns3 />
                 Fit
@@ -421,7 +431,8 @@ export function ScanScreen({ scanId }: { scanId: string }) {
             codes={classes?.codes ?? null}
             session={session}
             view={view}
-            density={density}
+            zoom={zoom}
+            onZoom={setZoom}
             onEdit={editing.edit}
             onRejected={say}
             onFocus={setFocused}

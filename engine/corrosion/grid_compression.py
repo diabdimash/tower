@@ -2,7 +2,7 @@
 """
 Compress: v1's resampling of the readings round the pipe to the standard
 count for the pipe type, moved from v1's app/services/grid_compression.py
-unchanged (M6 slice 8). Each new reading is the minimum of its group of
+unchanged. Each new reading is the minimum of its group of
 readings round the pipe; a group with no reading gives none.
 
     main tube   ~164 -> 64     choke/kill  ~60 -> 45     booster  ~53 -> 45

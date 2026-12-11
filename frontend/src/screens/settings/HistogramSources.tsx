@@ -1,4 +1,4 @@
-// Settings · Histogram sources (M9 slice 8): the folders of stress histograms added on this machine,
+// Settings · Histogram sources: the folders of stress histograms added on this machine,
 // each with what its files offer, how many flaws hold a histogram from it, and whether it can be read.
 // Beside the list, the source chosen: its depths by zone with the flaws using each (a cell's bins drawn
 // from a flaw that holds them), its flaws checked against the folder, and Rename or Remove. A flaw
@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import {
-  ApiFailure, checkFlawSources, fetchFlaws, fetchHistogramSources, fetchSourceDepths, removeHistogramSource, renameHistogramSource,
+  checkFlawSources, fetchFlaws, fetchHistogramSources, fetchSourceDepths, removeHistogramSource, renameHistogramSource,
   type FlawRow, type FlawSourceCheck, type HistogramSource, type SourceDepth,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -20,10 +20,10 @@ import { cn } from "@/lib/utils";
 import { AddSource, MiniBins } from "../flaws/HistogramPanel";
 import { SettingsShell } from "./SettingsShell";
 import { depthGrid, flawsOf, offerText, withoutSource, type Cell } from "./sourcesView";
+import { errorText } from "@/lib/errors";
 
 const ft = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const count = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
 type Depths = SourceDepth[] | { failed: string } | null;   // null while reading
 
 export function HistogramSources() {
@@ -48,7 +48,7 @@ export function HistogramSources() {
       setDepths((d) => ({ ...d, [s.id]: null }));
       fetchSourceDepths(s.id).then(
         (got) => setDepths((d) => ({ ...d, [s.id]: got })),
-        (e: unknown) => setDepths((d) => ({ ...d, [s.id]: { failed: why(e) } })),
+        (e: unknown) => setDepths((d) => ({ ...d, [s.id]: { failed: errorText(e) } })),
       );
     }
   }, [list]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,7 +189,7 @@ function SourcePanel(props: {
   const check = () => {
     if (!flaws?.length) return;
     setChecks("checking");
-    checkFlawSources(flaws.map((f) => f.id)).then(setChecks, (e: unknown) => setChecks({ failed: why(e) }));
+    checkFlawSources(flaws.map((f) => f.id)).then(setChecks, (e: unknown) => setChecks({ failed: errorText(e) }));
   };
   useEffect(check, [flaws?.length]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -200,7 +200,7 @@ function SourcePanel(props: {
       await run();
       then();
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
     } finally {
       setBusy(false);
     }

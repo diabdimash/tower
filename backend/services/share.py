@@ -1,6 +1,6 @@
 # backend/services/share.py
 """
-Share (M7 slice 2): a batch, a selection of scans or one scan written as a
+Share: a batch, a selection of scans or one scan written as a
 .corr package (services/packages.py) by a 'share' job, then offered for Save
 As at /api/exports like any file a job writes (services/export_jobs.py).
 

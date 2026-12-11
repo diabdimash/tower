@@ -1,6 +1,6 @@
 # backend/services/flaw_packages.py
 """
-Writing and reading .flaw packages (M7 slice 8; the format is in
+Writing and reading .flaw packages (the format is in
 domain/flaw_package.py and docs/package-format.md). The fatigue kind of the
 package layer in services/packages.py: the same header check, origin and
 history, written beside its target and renamed.
@@ -11,7 +11,7 @@ every one) and v1 results, and the bins of every histogram those refer to,
 once per content. Reading one checks the header, every record, and every
 histogram's bins against their fingerprint, so a damaged package is refused
 before anything uses it. Sharing one is services/flaw_share.py, opening one
-services/flaw_package_import.py (M8 slice 10).
+services/flaw_package_import.py.
 """
 
 import io

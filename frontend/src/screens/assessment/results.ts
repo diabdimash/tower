@@ -5,23 +5,10 @@ import type {
   AssessmentResults,
   AssessmentState,
   CheckAnswer,
-  RemainingLifeLevel,
-  RemainingLifeLimits,
   WhatChanged,
 } from "../../api/client.ts";
 import { LABELS, type InputKey } from "./inputFields.ts";
-
-export const CHECK_LABELS: Record<string, string> = {
-  collapse: "Collapse",
-  burst: "Burst",
-  cf_bottom: "CF bottom",
-  cf_top: "CF top",
-};
-
-/** A check's name inside a sentence: "collapse", "burst", but "CF bottom" keeps its capitals. */
-export function checkInSentence(check: string): string {
-  return (CHECK_LABELS[check] ?? check).replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
-}
+import { CHECK_NAME } from "../../lib/checks.ts";
 
 const oneDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const threeDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -33,13 +20,6 @@ export function years(value: number | null | undefined): string {
 
 export function mm(value: number | null | undefined): string {
   return value === null || value === undefined ? "–" : `${oneDp.format(value)} mm`;
-}
-
-/** What a level means, in the limits' own numbers. */
-export function levelText(level: RemainingLifeLevel, limits: RemainingLifeLimits): string {
-  if (level === "red") return `Below ${limits.red_below} years`;
-  if (level === "amber") return `Below ${limits.amber_below} years`;
-  return `${limits.amber_below} years or more`;
 }
 
 type Shown = { label: string; key: string; format: (n: number) => string };
@@ -130,7 +110,7 @@ export function olderEngine(state: AssessmentState, current: string | undefined)
 export function chartRows(results: AssessmentResults) {
   return results.along.map((a) => ({
     check: a.check,
-    label: CHECK_LABELS[a.check] ?? a.check,
+    label: CHECK_NAME[a.check] ?? a.check,
     points: a.window_num.map((n, i) => ({
       window: n,
       position: a.position_mm[i] ?? null,

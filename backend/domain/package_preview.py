@@ -1,6 +1,6 @@
 # backend/domain/package_preview.py
 """
-What opening a package would do here (M7 slice 3, ADR 0009), worked out
+What opening a package would do here (ADR 0009), calculated
 before anything is imported: which scans are new here and which are here
 already, and for those how the readings stand, which inputs differ and what
 the package would add; whether its batch is here; which presets are new,
@@ -92,7 +92,7 @@ class PackagePreview(BaseModel):
     v1_format: Optional[int] = None    # a v1 package
 
 
-# ---- a .flaw (M8 slice 10): the same, with a flaw's stress histogram where a scan has readings ----
+# ---- a .flaw: the same, with a flaw's stress histogram where a scan has readings ----
 
 class FlawPreview(BaseModel):
     model_config = ConfigDict(frozen=True)

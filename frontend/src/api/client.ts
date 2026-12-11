@@ -170,6 +170,11 @@ export function fetchCompress(jobId: string) {
 }
 
 /** Start writing a batch as v1's Excel workbook in the background; follow it with fetchExport. */
+/** Start writing one scan's results as the batch export's workbook; follow it with fetchExport. */
+export function startScanExport(scanId: string) {
+  return data(api.POST("/api/scans/{scan_id}/result-exports", { params: { path: { scan_id: scanId } } }));
+}
+
 export function startBatchExport(batchId: string) {
   return data(api.POST("/api/batches/{batch_id}/exports", { params: { path: { batch_id: batchId } } }));
 }
@@ -309,7 +314,7 @@ export function cancelSingleRun(jobId: string) {
   return data(api.POST("/api/single-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
 }
 
-// ---------------------------------------------------------------- batches (M6)
+// ---------------------------------------------------------------- batches
 export type Batch = Schemas["Batch"];
 export type BatchDraft = Schemas["BatchDraft"];
 export type BatchDeletion = Schemas["BatchDeletion"];
@@ -318,20 +323,12 @@ export function fetchBatches() {
   return data(api.GET("/api/batches"));
 }
 
-export function fetchBatch(batchId: string) {
-  return data(api.GET("/api/batches/{batch_id}", { params: { path: { batch_id: batchId } } }));
-}
-
 export function createBatch(draft: BatchDraft) {
   return data(api.POST("/api/batches", { body: draft }));
 }
 
 export function renameBatch(batchId: string, draft: BatchDraft) {
   return data(api.PUT("/api/batches/{batch_id}", { params: { path: { batch_id: batchId } }, body: draft }));
-}
-
-export function fetchBatchScans(batchId: string) {
-  return data(api.GET("/api/batches/{batch_id}/scans", { params: { path: { batch_id: batchId } } }));
 }
 
 /** Move scans into the batch, last and in the order given, out of any other batch; the batch's scans after. */
@@ -391,7 +388,7 @@ export function fetchBatchQuality(batchId: string) {
   return data(api.GET("/api/batches/{batch_id}/quality", { params: { path: { batch_id: batchId } } }));
 }
 
-// ---------------------------------------------------------------- batch runs (M6 slice 3)
+// ---------------------------------------------------------------- batch runs
 export type BatchRun = Schemas["BatchRun"];
 export type BatchRunStart = Schemas["BatchRunStart"];
 
@@ -414,7 +411,7 @@ export function cancelBatchRun(jobId: string) {
   return data(api.POST("/api/batch-runs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
 }
 
-// ---------------------------------------------------------------- inputs for many scans (M6 slice 4)
+// ---------------------------------------------------------------- inputs for many scans
 export type BulkSheet = Schemas["BulkSheet"];
 export type BulkChange = Schemas["BulkChange"];
 export type BulkOutcome = Schemas["BulkOutcome"];
@@ -434,6 +431,39 @@ export function applyBulkChange(change: BulkChange) {
   return data(api.POST("/api/scan-inputs", { body: change }));
 }
 
+// ---------------------------------------------------------------- one input for a whole batch through a sheet
+export type SheetRead = Schemas["SheetRead"];
+export type EachChange = Schemas["EachChange"];
+
+/** The batch's sheet for the input: a row per scan with the value it has now, an .xlsx to fill in. */
+export function inputSheetUrl(batchId: string, key: string): string {
+  return `/api/batches/${encodeURIComponent(batchId)}/input-sheets/${encodeURIComponent(key)}`;
+}
+
+/** A filled-in sheet (or text pasted from one, as a file) matched to the batch's scans; nothing saved. */
+export function readInputSheet(batchId: string, key: string, file: File) {
+  return data(
+    api.POST("/api/batches/{batch_id}/input-sheets/{key}/read", {
+      params: { path: { batch_id: batchId, key } },
+      body: { file: file as unknown as string },
+      bodySerializer: () => {
+        const form = new FormData();
+        form.append("file", file, file.name);
+        return form;
+      },
+    }),
+  );
+}
+
+/** What setting each scan's own value would do, or a 422 naming what it refuses; nothing saved. */
+export function previewEachChange(change: EachChange) {
+  return data(api.POST("/api/scan-inputs/each/preview", { body: change }));
+}
+
+export function applyEachChange(change: EachChange) {
+  return data(api.POST("/api/scan-inputs/each", { body: change }));
+}
+
 export function fetchAutoRates(scanIds: string[]) {
   return data(api.POST("/api/scan-inputs/auto-corrosion-rates", { body: { scan_ids: scanIds } }));
 }
@@ -442,7 +472,7 @@ export function applyAutoRates(scanIds: string[]) {
   return data(api.POST("/api/scan-inputs/auto-corrosion-rates/use", { body: { scan_ids: scanIds } }));
 }
 
-// ---------------------------------------------------------------- managing presets (M6 slice 5)
+// ---------------------------------------------------------------- managing presets
 export type PresetDraft = Schemas["PresetDraft"];
 export type PresetsOverview = Schemas["PresetsOverview"];
 export type PresetUse = Schemas["PresetUse"];
@@ -459,11 +489,16 @@ export function updatePreset(presetId: string, draft: PresetDraft) {
   return data(api.PUT("/api/presets/{preset_id}", { params: { path: { preset_id: presetId } }, body: draft }));
 }
 
+/** Adds v1's riser presets (FT-H, HMF, MR-6) that aren't here yet; returns those added. */
+export function addRiserPresets() {
+  return data(api.POST("/api/presets/riser-models"));
+}
+
 export function deletePreset(presetId: string) {
   return data(api.DELETE("/api/presets/{preset_id}", { params: { path: { preset_id: presetId } } }));
 }
 
-// ---------------------------------------------------------------- flaws (M8)
+// ---------------------------------------------------------------- flaws
 export type FlawRow = Schemas["FlawRow"];
 export type FlawState = Schemas["FlawRow"]["state"];
 export type FlawSheet = Schemas["FlawSheet"];
@@ -558,7 +593,7 @@ export function takeSourceHistogram(flawId: string) {
   return data(api.POST("/api/flaws/{flaw_id}/histogram/from-source", { params: { path: { flaw_id: flawId } } }));
 }
 
-// ---------------------------------------------------------------- assessing a flaw (M8 slice 5)
+// ---------------------------------------------------------------- assessing a flaw
 export type FatigueRun = Schemas["FatigueRun"];
 export type FatigueAssessOrder = Schemas["FatigueAssessOrder"];
 export type FatigueResults = Schemas["FatigueResults"];
@@ -601,7 +636,7 @@ export function fetchV1Answer(flawId: string) {
   return data(api.GET("/api/flaws/{flaw_id}/v1-result", { params: { path: { flaw_id: flawId } } }));
 }
 
-// ---------------------------------------------------------------- managing fatigue presets (M8 slice 6)
+// ---------------------------------------------------------------- managing fatigue presets
 export type FatiguePresetDraft = Schemas["FatiguePresetDraft"];
 export type FatiguePresetUse = Schemas["FatiguePresetUse"];
 
@@ -621,7 +656,7 @@ export function deleteFatiguePreset(presetId: string) {
   return data(api.DELETE("/api/fatigue-presets/{preset_id}", { params: { path: { preset_id: presetId } } }));
 }
 
-// ---------------------------------------------------------------- flaw batches (M8 slice 7)
+// ---------------------------------------------------------------- flaw batches
 export type FlawBatchRun = Schemas["FlawBatchRun"];
 export type FlawBatchRunStart = Schemas["FlawBatchRunStart"];
 export type FlawBulkSheet = Schemas["FlawBulkSheet"];
@@ -702,7 +737,7 @@ export function takeSourceHistograms(flawIds: string[]) {
   return data(api.POST("/api/flaw-inputs/histograms/from-source", { body: { flaw_ids: flawIds } }));
 }
 
-// ---------------------------------------------------------------- joint lists (M8 slice 8)
+// ---------------------------------------------------------------- joint lists
 export type JointListPreview = Schemas["JointListPreview"];
 export type JointListImported = Schemas["JointListImported"];
 export type JointListAsk = { file: File; sourceId: string; waterDepthFt: number; presetId: string | null };

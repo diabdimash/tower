@@ -1,6 +1,8 @@
-// The whole scan above its grid (M9 slice 5): the thinnest band in each block, a frame round the rows
+// The whole scan above its grid: the thinnest band in each block, a frame round the rows
 // the grid shows now (click or drag to move it), and the newest assessment's lowest windows boxed.
 import { useEffect, useRef, useState } from "react";
+
+import { THEME_EVENT } from "@/lib/theme";
 
 import { drawThinnest } from "./thinnestMap";
 
@@ -32,7 +34,10 @@ export function ScanStrip({ classes, rows, cols, shown, windows, windowsNote, st
     return () => resized.disconnect();
   }, []);
   useEffect(() => {
-    if (canvas.current && width > 0) drawThinnest(canvas.current, classes, rows, cols);
+    const draw = () => canvas.current && width > 0 && drawThinnest(canvas.current, classes, rows, cols);
+    draw();
+    window.addEventListener(THEME_EVENT, draw);   // its colours are the theme's
+    return () => window.removeEventListener(THEME_EVENT, draw);
   }, [classes, rows, cols, width]);
 
   const pct = (row: number) => `${(row / rows) * 100}%`;

@@ -1,6 +1,6 @@
 # tests/test_backend_flaw_packages.py
 """
-.flaw packages (M7 slice 8, ADR 0009): the fatigue kind of the package layer,
+.flaw packages (ADR 0009): the fatigue kind of the package layer,
 written and read back on made-up flaws. A package holds flaws as they are
 here - inputs, the record of the stress histogram each is assessed against
 with its bins (one file per content), assessments and v1 results - plus the

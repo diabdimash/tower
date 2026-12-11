@@ -1,4 +1,4 @@
-// What Go to (Ctrl+K) offers and how typing narrows it (M9 slice 9): the screens of the scan open
+// What Go to (Ctrl+K) offers and how typing narrows it: the screens of the scan open
 // now, the app's screens and a few actions, then every scan, batch, flaw batch and flaw, each with its
 // lowest remaining life and the level the backend gave it. With nothing typed the list stays short
 // (screens, actions, batches); typing searches everything, each group keeping its place and showing

@@ -1,9 +1,9 @@
 # backend/domain/batch_view.py
 """
-What the batch screen shows (M6 slice 2): one row per scan in the batch's
+What the batch screen shows: one row per scan in the batch's
 order with its state, each check's answer and its inputs; a summary of how
 the batch's answers fall against the remaining life levels; and, on request,
-each scan's valid readings. Levels and states are worked out here, never in
+each scan's valid readings. Levels and states are calculated here, never in
 the screen.
 """
 
@@ -33,6 +33,10 @@ class CheckCell(BaseModel):
     level: Optional[RemainingLifeLevel] = None
     sensitivity_years: Optional[float] = None          # CF checks with the sensitivity study asked for
     sensitivity_level: Optional[RemainingLifeLevel] = None
+    # As every lowest counts it (check_life): the sensitivity answer where there is one, else its own
+    life_years: Optional[float] = None
+    life_level: Optional[RemainingLifeLevel] = None
+    by_sensitivity: bool = False
 
 
 class BatchRow(BaseModel):
@@ -48,6 +52,7 @@ class BatchRow(BaseModel):
     checks: List[CheckCell]            # every check in CHECKS order; empty without an assessment
     lowest_remaining_life_years: Optional[float]
     lowest_level: Optional[RemainingLifeLevel]
+    lowest_check: Optional[str] = None  # the check that sets it
     inputs: Optional[AssessmentInputs]  # current
     preset: Optional[PresetName]
     changed_from_preset: List[str]

@@ -1,5 +1,5 @@
 // The planned assessments' explanatory drawings on Home, and the drawing style's CSS, as agreed in the
-// Home design (2026-12): hatched wall sections, arrowed dimensions, symbols on the drawing, no
+// Home design: hatched wall sections, arrowed dimensions, symbols on the drawing, no
 // numbers, since nothing has been assessed. Static markup of our own, shown as it is.
 
 export const PLANNED_DRAWINGS: Record<string, string> = {

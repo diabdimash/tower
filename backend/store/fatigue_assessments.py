@@ -27,7 +27,7 @@ class FatigueAssessmentStore:
                 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 (assessment.id, assessment.flaw_id, assessment.created_at.isoformat(), assessment.engine_version,
                  assessment.inputs_fingerprint, assessment.histogram.fingerprint, assessment.inputs.model_dump_json(),
-                 assessment.histogram.model_dump_json(), to_json(assessment.results), assessment.seconds,
+                 assessment.histogram.model_dump_json(), to_json(assessment.results.as_stored()), assessment.seconds,
                  assessment.origin.model_dump_json() if assessment.origin else None))
 
     def get(self, assessment_id: str) -> FatigueAssessment:
@@ -58,6 +58,7 @@ class FatigueAssessmentStore:
         return {r['flaw_id']: _assessment(r) for r in rows}
 
     def count_for(self, flaw_ids: List[str]) -> int:
+        # In chunks: older SQLite builds take at most 999 bound values in one statement
         with self.db.read() as conn:
             return sum(conn.execute(f"SELECT COUNT(*) FROM fatigue_assessments WHERE flaw_id IN "
                                     f"({', '.join('?' * len(chunk))})", chunk).fetchone()[0]

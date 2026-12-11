@@ -1,6 +1,6 @@
 # backend/services/flaw_package_import.py
 """
-Opening a .flaw (M8 slice 10, ADR 0009; docs/package-format.md). A package
+Opening a .flaw (ADR 0009; docs/package-format.md). A package
 sent here is received as any other (services/package_import.py): saved in
 the data folder and checked by the 'open_package' job, which hands a .flaw
 here. Checking reads every histogram's bins against its fingerprint; the
@@ -36,7 +36,8 @@ from backend.domain.package_preview import (BatchRef, FlawBatchPreview, FlawPack
                                             InputDifference, PresetPreview)
 from backend.services.flaw_packages import (OpenedFlawPackage, read_flaw_manifest, read_flaw_package,
                                             read_packaged_flaw)
-from backend.services.package_import import _IDS, PackageNotReady, _free_name, _message
+from backend.jobs.runs import message
+from backend.services.package_import import _IDS, PackageNotReady, _free_name
 from backend.services.packages import Report
 from backend.store.fatigue_presets import FatiguePresetNotFound
 from backend.store.flaw_batches import FlawBatchNotFound
@@ -144,7 +145,7 @@ class FlawPackageImportService:
         params = self.jobs.store.params(job_id)
         items = self.jobs.items(job_id)
         failures = [FlawImportFailure(flaw_id=i.key, name=self._name(params['received_id'], i.key),
-                                      error=_message(i.error or 'cancelled'))
+                                      error=message(i.error or 'cancelled'))
                     for i in items if i.state in ('failed', 'cancelled')]
         working = job.state in ('queued', 'running') or any(i.state == 'pending' for i in items)
         return FlawImportRun(job_id=job_id, received_id=params['received_id'], mode=params['mode'],

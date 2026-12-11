@@ -51,7 +51,7 @@ class ImportRun(BaseModel):
 
 class FlawImportOrder(BaseModel):
     """
-    A .flaw's import (M8 slice 10), as ImportOrder: copies, or a merge into the
+    A .flaw's import, as ImportOrder: copies, or a merge into the
     flaws here by their ids, only adding what's missing but where chosen.
     """
     model_config = ConfigDict(frozen=True, extra='forbid')

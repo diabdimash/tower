@@ -1,6 +1,6 @@
 # api/routes/flaws.py
 """
-Flaws (M8): the flaw list, a flaw's inputs, preset and stress histogram,
+Flaws: the flaw list, a flaw's inputs, preset and stress histogram,
 assessing it from its screen, and its answers with their growth history.
 """
 

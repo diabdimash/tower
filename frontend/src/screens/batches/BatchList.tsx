@@ -1,42 +1,36 @@
-// Batches (v1's model, 2026-12): every batch, most recent activity first (or by when made, or name).
-// A row opens in place (its chevron) to its 10 most recent scans, then "Open batch" for the rest.
+// Batches (v1's model): every batch, most recent activity first (or by when made, or name).
+// A row opens in place (its chevron) to its first 10 scans in the batch's order, then "Open batch" for the rest.
 // A search finds batches by name and scans inside them: a batch found by its scans opens to just
 // those. Clicking a batch previews its summary (BatchPreview); clicking a scan previews the scan
 // (ScanPreview), the same preview Scans uses. A double click, or the preview's Open, opens it. The
 // search and what is previewed are kept in the address (?q=, ?preview=), so Scans can send its
 // matches here.
-import { ChevronRight, Loader2, Package, Plus, Search, X } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Loader2, Plus, Search, Upload, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
-import { ApiFailure, api, createBatch, data, fetchBatches, type Batch } from "@/api/client";
+import { api, createBatch, data, fetchBatches, type Batch } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { leaveTo } from "@/lib/leaving";
-import { openPackage } from "@/lib/openPackage";
+import { pickPackage } from "@/lib/openPackage";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-import { OrderToggle, StateChip } from "../ScanList";
-import { batchEntries, lastActivity, SHOWN_IN_BATCH, when, type BatchEntry, type Order } from "../scanList/lists";
-import { LEVEL_TEXT, ScanPreview } from "../scanList/ScanPreview";
+import { BatchListRows } from "@/components/BatchListRows";
+import { OrderToggle, parsePicked, type Picked as ListPicked } from "@/components/ListParts";
+import { StateChip } from "../scanList/StateChip";
+import { batchEntries, lastActivity, type BatchEntry, type Order } from "../scanList/lists";
+import { ScanPreview } from "../scanList/ScanPreview";
 import { defaultBatchName } from "./batchNames";
-import { BatchPreview, SplitBar, batchState } from "./BatchPreview";
+import { SplitBar, levelsText, type Limits } from "@/components/SplitBar";
+import { BatchPreview, batchState } from "./BatchPreview";
+import { errorText } from "@/lib/errors";
 
-const count = new Intl.NumberFormat("en-US");
-const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const count = new Intl.NumberFormat("en-GB");
 
-type Picked = { kind: "batch"; id: string } | { kind: "scan"; id: string; batchId: string } | null;
-
-/** What is previewed, from the address: batch:<id> or scan:<batch id>:<scan id>. */
-function parsePicked(raw: string | null): Picked {
-  const [kind, a, b] = (raw ?? "").split(":");
-  if (kind === "batch" && a) return { kind: "batch", id: a };
-  if (kind === "scan" && a && b) return { kind: "scan", batchId: a, id: b };
-  return null;
-}
+type Picked = ListPicked<"scan">;
 
 export function BatchList() {
   const [location, navigate] = useLocation();
@@ -44,7 +38,7 @@ export function BatchList() {
   const lists = useApi(() => Promise.all([data(api.GET("/api/scans/overview")), fetchBatches()]));
   const params = new URLSearchParams(useSearch());
   const query = params.get("q") ?? "";
-  const picked = parsePicked(params.get("preview"));
+  const picked = parsePicked(params.get("preview"), "scan");
   const [order, setOrder] = useState<Order>("recent");
   const [opened, setOpened] = useState<Set<string>>(new Set(picked?.kind === "scan" ? [picked.batchId] : []));
   const [making, setMaking] = useState(false);
@@ -85,9 +79,9 @@ export function BatchList() {
           <b className="font-semibold">Batches</b>
           {ready && <span className="text-muted-foreground tabular-nums">{count.format(ready[1].length)}</span>}
           <span className="flex-1" />
-          <Button variant="outline" size="sm" onClick={() => pickPackage()}>
-            <Package />
-            Open package…
+          <Button variant="outline" size="sm" onClick={() => pickPackage()} title="A .corr package from another machine: its batch and scans">
+            <Upload />
+            Import…
           </Button>
           <Button size="sm" onClick={() => setMaking(true)}>
             <Plus />
@@ -153,9 +147,9 @@ export function BatchList() {
                 <th className="t-label px-2 py-2 text-left">Batch</th>
                 <th className="t-label px-2 py-2 text-right">Scans</th>
                 <th className="t-label px-2 py-2 text-left">{order === "made" ? "Made" : "Last activity"}</th>
-                <th className="t-label px-2 py-2 text-right">Lowest</th>
-                <th className="t-label px-2 py-2 text-left">By life</th>
-                <th className="t-label px-2 py-2 text-left">State</th>
+                <th className="t-label px-2 py-2 text-right" title="The lowest remaining life of its scans, in years">Lowest</th>
+                <th className="t-label px-2 py-2 text-left" title={`Its scans by remaining life: ${levelsText(overview!.limits)}, grey not answered yet. Hover a bar for its counts`}>Life levels</th>
+                <th className="t-label px-2 py-2 text-left" title="How far its assessment has got">State</th>
               </tr>
             </thead>
             <tbody>
@@ -164,6 +158,7 @@ export function BatchList() {
                   key={e.batch.id}
                   entry={e}
                   order={order}
+                  limits={overview!.limits}
                   open={e.found !== null || opened.has(e.batch.id)}
                   query={query}
                   picked={picked}
@@ -199,125 +194,6 @@ export function BatchList() {
   );
 }
 
-function BatchRows(props: {
-  entry: BatchEntry;
-  order: Order;
-  open: boolean;
-  query: string;
-  picked: Picked;
-  onToggle: () => void;
-  onPick: (p: Picked) => void;
-  go: (to: string) => void;
-}) {
-  const { entry: e, order, open, query, picked, onToggle, onPick, go } = props;
-  const s = e.group?.summary ?? null;
-  const n = e.batch.n_scans;
-  const shown = e.found !== null ? e.rows : e.rows.slice(0, SHOWN_IN_BATCH);
-  const state = batchState(s, n);
-  const isPicked = picked?.kind === "batch" && picked.id === e.batch.id;
-  return (
-    <Fragment>
-      <tr
-        aria-selected={isPicked}
-        onClick={() => onPick({ kind: "batch", id: e.batch.id })}
-        onDoubleClick={() => go(`/batches/${e.batch.id}`)}
-        className={cn("cursor-pointer border-b hover:bg-muted", isPicked && "bg-link-soft hover:bg-link-soft")}
-      >
-        <td className="px-1 text-center" onClick={(ev) => ev.stopPropagation()}>
-          {n > 0 && (
-            <button type="button" aria-expanded={open} title={open ? "Close" : `Show its ${Math.min(n, SHOWN_IN_BATCH)} most recent scans`} onClick={onToggle} className="inline-grid size-6 place-items-center rounded-[2px] text-muted-foreground hover:bg-hover hover:text-foreground">
-              <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
-            </button>
-          )}
-        </td>
-        <td className="truncate px-2 py-1.5" title={e.batch.description ? `${e.batch.name}: ${e.batch.description}` : e.batch.name}>
-          <span className="font-medium">{highlight(e.batch.name, query)}</span>
-          {e.found !== null && (
-            <span className="ml-2 rounded-[3px] border px-1.5 text-[11px] text-muted-foreground">
-              {count.format(e.found)} {e.found === 1 ? "match" : "matches"}
-            </span>
-          )}
-        </td>
-        <td className="px-2 py-1.5 text-right font-mono tabular-nums">{count.format(n)}</td>
-        <td className="truncate px-2 py-1.5 text-ink-2">{order === "made" ? day.format(new Date(e.batch.created_at)) : when(e.activity)}</td>
-        <td className={cn("px-2 py-1.5 text-right font-mono font-semibold tabular-nums", LEVEL_TEXT[s?.lowest?.level ?? ""] ?? "text-muted-foreground")}>{s?.lowest ? years.format(s.lowest.remaining_life_years) : "–"}</td>
-        <td className="px-2 py-1.5">{s && n > 0 ? <SplitBar summary={s} className="h-1.5 w-[64px]" /> : <span className="text-xs text-muted-foreground">empty</span>}</td>
-        <td className="px-2 py-1.5">
-          <span className={cn("inline-flex h-5 max-w-full items-center truncate rounded-[2px] px-1.5 text-xs whitespace-nowrap", state.style)}>{state.text}</span>
-        </td>
-      </tr>
-      {open &&
-        shown.map((r) => {
-          const on = picked?.kind === "scan" && picked.id === r.scan.id;
-          return (
-            <tr
-              key={r.scan.id}
-              aria-selected={on}
-              onClick={() => onPick({ kind: "scan", id: r.scan.id, batchId: e.batch.id })}
-              onDoubleClick={() => go(`/scans/${r.scan.id}`)}
-              className={cn("cursor-pointer border-b bg-muted/40 hover:bg-muted", on && "bg-link-soft hover:bg-link-soft")}
-            >
-              <td />
-              <td colSpan={2} className="truncate py-1.5 pr-2 pl-7 text-[12.5px]" title={r.scan.name}>
-                {highlight(r.scan.name, query)}
-              </td>
-              <td className="truncate px-2 py-1.5 text-xs text-muted-foreground">{order === "made" ? day.format(new Date(r.scan.created_at)) : when(lastActivity(r))}</td>
-              <td className={cn("px-2 py-1.5 text-right font-mono font-semibold tabular-nums", LEVEL_TEXT[r.lowest_level ?? ""] ?? "text-muted-foreground")}>{r.lowest_remaining_life_years == null ? "–" : years.format(r.lowest_remaining_life_years)}</td>
-              <td />
-              <td className="px-2 py-1.5">
-                <StateChip state={r.state} />
-              </td>
-            </tr>
-          );
-        })}
-      {open && e.found === null && n > SHOWN_IN_BATCH && (
-        <tr className="border-b bg-muted/40">
-          <td />
-          <td colSpan={6} className="py-1.5 pl-7 text-xs text-muted-foreground">
-            {count.format(SHOWN_IN_BATCH)} most recent of {count.format(n)} ·{" "}
-            <button type="button" className="text-link hover:underline" onClick={() => go(`/batches/${e.batch.id}`)}>
-              Open batch to see all {count.format(n)}
-            </button>
-          </td>
-        </tr>
-      )}
-    </Fragment>
-  );
-}
-
-/** The search's words marked in a name. */
-function highlight(name: string, query: string) {
-  const ws = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!ws.length) return name;
-  const lower = name.toLowerCase();
-  const marks = new Array<boolean>(name.length).fill(false);
-  for (const w of ws) {
-    let i = lower.indexOf(w);
-    while (i >= 0) {
-      for (let k = i; k < i + w.length; k++) marks[k] = true;
-      i = lower.indexOf(w, i + w.length);
-    }
-  }
-  const parts: { text: string; on: boolean }[] = [];
-  for (let i = 0; i < name.length; i++) {
-    const last = parts[parts.length - 1];
-    if (last && last.on === marks[i]) last.text += name[i];
-    else parts.push({ text: name[i]!, on: marks[i]! });
-  }
-  return parts.map((p, i) => (p.on ? <mark key={i} className="rounded-[2px] bg-warning px-px text-inherit">{p.text}</mark> : <Fragment key={i}>{p.text}</Fragment>));
-}
-
-function pickPackage() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".corr,.flaw";
-  input.onchange = () => {
-    const file = input.files?.[0];
-    if (file) openPackage({ file });
-  };
-  input.click();
-}
-
 export function NewBatch({ onClose, onMade }: { onClose: () => void; onMade: (batch: Batch) => void }) {
   const [name, setName] = useState(defaultBatchName(new Date()));
   const [description, setDescription] = useState("");
@@ -330,7 +206,7 @@ export function NewBatch({ onClose, onMade }: { onClose: () => void; onMade: (ba
     try {
       onMade(await createBatch({ name, description: description.trim() || null }));
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -371,5 +247,33 @@ export function NewBatch({ onClose, onMade }: { onClose: () => void; onMade: (ba
         {failed && <p className="text-destructive">Couldn't make it: {failed}</p>}
       </form>
     </Dialog>
+  );
+}
+
+/** A batch's row on Batches, through the shared shell: its scans, lowest, split and state. */
+function BatchRows(props: { entry: BatchEntry; order: Order; limits: Limits; open: boolean; query: string; picked: Picked; onToggle: () => void; onPick: (p: Picked) => void; go: (to: string) => void }) {
+  const { entry: e, limits } = props;
+  const s = e.group?.summary ?? null;
+  const n = e.batch.n_scans;
+  return (
+    <BatchListRows
+      {...props}
+      batch={e.batch}
+      path={`/batches/${e.batch.id}`}
+      what="batch"
+      pinKind="batches"
+      noun="scans"
+      n={n}
+      activity={e.activity}
+      found={e.found}
+      items={e.rows.map((r) => ({
+        id: r.scan.id, name: r.scan.name, made: r.scan.created_at, activity: lastActivity(r), path: `/scans/${r.scan.id}`,
+        years: r.lowest_remaining_life_years ?? null, level: r.lowest_level, chip: <StateChip state={r.state} />,
+      }))}
+      lowest={s?.lowest ? { years: s.lowest.remaining_life_years, level: s.lowest.level } : null}
+      bar={s && n > 0 ? <SplitBar red={s.red} amber={s.amber} ok={s.ok} total={s.scans} noun={["scan", "scans"]} limits={limits} className="h-1.5 w-[64px]" /> : <span className="text-xs text-muted-foreground">empty</span>}
+      state={batchState(s, n)}
+      rowKind="scan"
+    />
   );
 }

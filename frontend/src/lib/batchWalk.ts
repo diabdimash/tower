@@ -43,7 +43,7 @@ export function screenPath(scanId: string, kind: ScanScreenKind, assessed: boole
   return `/scans/${scanId}/assessment`;
 }
 
-/** Where the scan is in the order, and its neighbours; null if it isn't in it (taken out of the batch, say). */
+/** Where the scan is in the order, and its neighbours; null if it isn't in it (for example, taken out of the batch). */
 export function place(order: string[], scanId: string): { index: number; total: number; previous: string | null; next: string | null } | null {
   const i = order.indexOf(scanId);
   if (i < 0) return null;
@@ -52,12 +52,12 @@ export function place(order: string[], scanId: string): { index: number; total: 
 
 const key = (walk: Walk) => `tower:walk:${walk.batchId}:${walk.table}`;
 
-/** Keep the order the table shows, for this tab; storage refused (a private window, say) just means it is worked out again. */
+/** Keep the order the table shows, for this tab; storage refused (for example, a private window) just means it is calculated again. */
 export function keepOrder(walk: Walk, ids: string[], storage: Pick<Storage, "setItem"> | undefined = globalThis.sessionStorage): void {
   try {
     storage?.setItem(key(walk), JSON.stringify(ids));
   } catch {
-    /* worked out again when needed */
+    /* calculated again when needed */
   }
 }
 

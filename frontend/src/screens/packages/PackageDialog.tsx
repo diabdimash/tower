@@ -1,4 +1,4 @@
-// Opening a .corr package (M7 slice 6, ADR 0009). The package is sent and
+// Opening a .corr package (ADR 0009). The package is sent and
 // checked, then the dialog says what importing it would do here: which scans
 // are new and which are here already, and - for a merge - how their readings
 // stand, which inputs differ (the package's ticked to apply), which readings
@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 
 import {
-  ApiFailure, fetchImport, fetchReceived, receivePackage, startImport,
+  fetchImport, fetchReceived, receivePackage, startImport,
   type FlawPackagePreview, type ImportOrder, type ImportRun, type PackagePreview,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import type { PackageToOpen } from "@/lib/openPackage";
 import { FlawImportDialog } from "./FlawImport";
 import { addsText, batchChoices, importedText, inputCells, originText, presetText, readingsCounts, scans, settledScans } from "./packageText";
 import { DiffTable, ModeCards, PackageIcon, Section, Settled, Stats } from "./PackageParts";
+import { errorText } from "@/lib/errors";
 
 type State =
   | { state: "sending" }
@@ -33,7 +34,6 @@ type State =
   | { state: "done"; preview: PackagePreview; run: ImportRun; text: string };
 
 const POLL_MS = 500;
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : (e as Error).message);
 const wait = () => new Promise((r) => setTimeout(r, POLL_MS));
 
 type Props = { what: PackageToOpen; onClose: () => void; onImported: () => void };
@@ -64,7 +64,7 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
           setState({ state: "ready", receivedId: received.id, preview: received.preview });
         }
       } catch (e) {
-        if (live) setState({ state: "failed", why: why(e) });
+        if (live) setState({ state: "failed", why: errorText(e) });
       }
     })();
     return () => {
@@ -91,7 +91,7 @@ export function PackageDialog({ what, onClose, onImported }: Props) {
       setState({ state: "done", preview, run, text: importedText(run, preview, order) });
       onImported();
     } catch (e) {
-      setState({ state: "failed", why: why(e) });
+      setState({ state: "failed", why: errorText(e) });
     }
   }
 

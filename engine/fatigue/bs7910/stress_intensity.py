@@ -1,4 +1,4 @@
-# app/services/fatigue/bs7910/stress_intensity.py
+# engine/fatigue/bs7910/stress_intensity.py
 """
 Stress Intensity Factor (SIF) geometry solutions from BS7910.
 

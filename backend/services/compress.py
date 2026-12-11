@@ -1,6 +1,6 @@
 # backend/services/compress.py
 """
-Compress (M6 slice 8): v1's resampling of a scan's readings round the pipe
+Compress: v1's resampling of a scan's readings round the pipe
 to its pipe type's standard count (engine/corrosion/grid_compression.py,
 unchanged), saved as a new readings version that says it was compressed. The
 earlier versions stay, so assessments made from them stay explained; the
@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 import pandas as pd
 
+from backend.jobs.runs import message
 from backend.domain.assessment import AssessmentInputs
 from backend.domain.compress import CompressFailure, CompressOrder, CompressPlan, CompressRun
 from backend.domain.scan import Compression, Scan, ScanGrid
@@ -65,7 +66,7 @@ class CompressService:
         return [plan_for(self.scans.get(i), inputs.get(i), compressed.get(i)) for i in scan_ids]
 
     def start(self, order: CompressOrder) -> CompressRun:
-        """Queue compressing the scans that can be; the caller runs the job. Those that can't are said."""
+        """Queue compressing the scans that can be; the caller runs the job. Those that can't are listed with the reason."""
         plans = self.preview(list(dict.fromkeys(order.scan_ids)))
         scans = {p.scan_id: self.scans.get(p.scan_id) for p in plans}
         for scan_id, base in order.bases.items():
@@ -92,7 +93,7 @@ class CompressService:
             if item.state in ('failed', 'cancelled'):
                 name = self.scans.get(item.key).name if self.scans.exists(item.key) else item.key
                 failures.append(CompressFailure(scan_id=item.key, name=name,
-                                                error=_message(item.error) if item.error else 'cancelled'))
+                                                error=message(item.error) if item.error else 'cancelled'))
         working = job.state in ('queued', 'running') or any(i.state == 'pending' for i in items)
         return CompressRun(job_id=job_id, state='working' if working else 'finished', total=len(items),
                            done=sum(i.state == 'done' for i in items), failures=failures)
@@ -174,10 +175,3 @@ def compress_grid(grid: ScanGrid) -> tuple:
     compression = Compression(pipe_type=PIPE_TYPES[code], from_cols=n_cols, to_cols=readings.shape[1],
                               unread_cols=max(0, n_cols - read))
     return ScanGrid.build(grid.row_labels, columns, readings), compression
-
-
-def _message(error: str) -> str:
-    """A failed item's reason without the traceback or exception name."""
-    first = error.splitlines()[0]
-    name, _, rest = first.partition(': ')
-    return rest if rest and name.isidentifier() else first

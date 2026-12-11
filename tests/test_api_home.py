@@ -76,3 +76,15 @@ def test_flaw_summary_levels_by_the_backends_limits():
     s = flaw_summary(rows)
     assert (s.red, s.amber, s.ok, s.stale, s.never, s.needs_assessing) == (1, 1, 0, 1, 1, 2)
     assert s.lowest.flaw_id == '1' and s.lowest.level == 'red'
+
+
+def test_the_sidebar_has_counts_and_names_only(client, backend):
+    from test_backend_assessments import synthetic_grid
+    backend.scans.add('loose', synthetic_grid(rows=60, cols=45))
+    held = backend.scans.add('held', synthetic_grid(rows=60, cols=45))
+    batch = backend.batches.add('Riser A')
+    backend.batch_service.move(batch.id, [held.id])
+    body = client.get('/api/sidebar').json()
+    assert body['loose_scans'] == len([s for s in backend.scans.list() if s.batch_id is None])
+    assert {'id': batch.id, 'name': 'Riser A', 'n': 1} in body['batches']
+    assert body['loose_flaws'] == len([r for r in backend.flaw_service.rows() if r.batch is None])

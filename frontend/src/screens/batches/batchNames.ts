@@ -17,21 +17,3 @@ export function moveBefore(ids: string[], moving: string[], before: string | nul
   const at = before === null ? -1 : rest.indexOf(before);
   return at < 0 ? [...rest, ...block] : [...rest.slice(0, at), ...block, ...rest.slice(at)];
 }
-
-/** The scan list's batch filter: every scan, those in no batch, or one batch's. */
-export type BatchFilter = { kind: "all" } | { kind: "none" } | { kind: "batch"; batchId: string };
-
-export function keeps(filter: BatchFilter, scan: { batch_id?: string | null }): boolean {
-  if (filter.kind === "all") return true;
-  if (filter.kind === "none") return !scan.batch_id;
-  return scan.batch_id === filter.batchId;
-}
-
-export function filterParam(filter: BatchFilter): string | null {
-  return filter.kind === "all" ? null : filter.kind === "none" ? "none" : filter.batchId;
-}
-
-export function parseFilter(param: string | null): BatchFilter {
-  if (!param) return { kind: "all" };
-  return param === "none" ? { kind: "none" } : { kind: "batch", batchId: param };
-}

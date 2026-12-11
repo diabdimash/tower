@@ -1,4 +1,4 @@
-// One flaw (/flaws/<id>) as one page (M9 slice 7), as a scan's assessment is: its inputs down the
+// One flaw (/flaws/<id>) as one page, as a scan's assessment is: its inputs down the
 // left (the fatigue preset, the stress histogram checked against its source when the flaw opens, then
 // the inputs in v1's groups, saved as they're typed, each that doesn't apply said why, the crack drawn
 // to scale) and its answer on the right (the newest, or one chosen from its assessments: remaining
@@ -25,7 +25,7 @@ import { describeFlawRun } from "./answers";
 import { ResultsPanel } from "./ResultsPanel";
 import { DeleteFlaw, RenameFlaw } from "./FlawDialogs";
 import { FlawInputsColumn } from "./FlawInputsColumn";
-import { FlawStateChip } from "./FlawList";
+import { FlawStateChip } from "./FlawStateChip";
 import { KINDS, type FlawInputs } from "./flawFields";
 import { ShareDialog } from "../share/ShareDialog";
 
@@ -185,11 +185,11 @@ export function FlawScreen({ flawId }: { flawId: string }) {
         <Button
           variant="ghost"
           size="icon"
-          title="Share the flaw with another machine as a .flaw package"
+          title="Export the flaw as a .flaw package, to import on another machine"
           disabled={!sheet}
           onClick={() => void (async () => {
             // what's typed is saved first, so the package holds what the screen shows
-            if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Share the flaw as last saved?")) return;
+            if (!(await flush()) && !window.confirm("Some inputs couldn't be saved yet. Export the flaw as last saved?")) return;
             setDialog("share");
           })()}
         >
@@ -220,7 +220,7 @@ export function FlawScreen({ flawId }: { flawId: string }) {
       />
 
       <div className="flex min-h-0 flex-1">
-        <aside className="w-[340px] shrink-0 border-r bg-surface">
+        <aside className="sticky top-11 h-[calc(100dvh-4.6rem)] w-[340px] shrink-0 self-start overflow-y-auto border-r bg-surface [scrollbar-width:thin]">
           <FlawInputsColumn flawId={flawId} inputs={inputs} newest={newest} note={note} onNote={setNote} />
         </aside>
         <main className="min-w-0 flex-1">

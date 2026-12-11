@@ -57,7 +57,7 @@ def test_presets_are_listed_and_fill_the_inputs(client, backend, scan):
                                created_at=datetime.now(timezone.utc)))
     assert [p['name'] for p in client.get('/api/presets').json()] == ['FT-H - Booster Line']
     sheet = client.post(f'/api/scans/{scan.id}/inputs/preset', json={'preset_id': 'p1'}).json()
-    assert sheet['preset'] == {'id': 'p1', 'name': 'FT-H - Booster Line'} and sheet['inputs']['nominal_wall_in'] == 0.5
+    assert sheet['preset'] == {'id': 'p1', 'name': 'FT-H - Booster Line', 'short_name': 'FT-H'} and sheet['inputs']['nominal_wall_in'] == 0.5
     assert sheet['derived']['corrosion_rate_floor_mm_per_yr'] == 0.285
     assert client.post(f'/api/scans/{scan.id}/inputs/preset', json={'preset_id': 'nope'}).status_code == 404
 

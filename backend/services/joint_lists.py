@@ -1,14 +1,14 @@
 # backend/services/joint_lists.py
 """
-Importing a joint list as a flaw batch (M8): one flaw per row, its crack
+Importing a joint list as a flaw batch: one flaw per row, its crack
 from the row (weld type, location, a, 2c, p), every other input from a
 fatigue preset (or v2's defaults), and its stress histogram from a source
 added here, at one water depth and the row's own zone.
 
-Before anything is made, the rows that can't be flaws are said, with why:
+Before anything is made, the rows that can't be flaws are listed, with the reason:
 those the joint list itself refuses (store/joint_list.py), those whose crack
-the flaw rules refuse with the preset's inputs (a crack deeper than the
-wall, say), and those whose zone the source has no histogram for at that
+the flaw rules refuse with the preset's inputs (for example, a crack deeper
+than the wall), and those whose zone the source has no histogram for at that
 depth. Importing makes the readable rows' flaws; each zone's histogram is
 read once, before any flaw is made, so a source that can't be read makes
 nothing.
@@ -22,7 +22,7 @@ from backend.domain.fatigue_preset import FatiguePreset
 from backend.domain.joint_list import JointListImported, JointListPreview, JointRow, RefusedRow
 from backend.services.fatigue import FatigueService
 from backend.services.flaws import checked
-from backend.services.scan_inputs import RejectedInputs
+from backend.services.rejected import RejectedInputs
 from backend.store.fatigue_presets import FatiguePresetStore
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawStore
@@ -33,7 +33,7 @@ CRACK = ('weld_type', 'crack_location', 'initial_a_mm', 'initial_2c_mm', 'embedm
 
 
 class JointListRefused(ValueError):
-    """The joint list can't be imported as asked (its source offers nothing at that depth, say)."""
+    """The joint list can't be imported as asked (for example, its source offers nothing at that depth)."""
 
 
 class JointListService:

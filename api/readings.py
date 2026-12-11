@@ -16,6 +16,8 @@ frontend/src/api/readings.ts decodes it (and its test uses a file this module wr
 import hashlib
 import json
 import struct
+from pathlib import Path
+from typing import Optional
 
 import numpy as np
 
@@ -25,11 +27,12 @@ MAGIC = b'TWR1'
 MEDIA_TYPE = 'application/vnd.tower.readings'
 
 
-def encode(grid: ScanGrid) -> bytes:
+def encode(grid: ScanGrid, fingerprint: Optional[str] = None) -> bytes:
+    """fingerprint: the grid's, when the caller knows it (hashing every reading again takes a while)."""
     header = json.dumps({
         'n_rows': grid.shape[0], 'n_cols': grid.shape[1],
         'row_labels': list(grid.row_labels), 'column_labels': list(grid.column_labels),
-        'fingerprint': grid.fingerprint,
+        'fingerprint': fingerprint or grid.fingerprint,
     }, ensure_ascii=False).encode('utf-8')
     header += b' ' * (-(len(MAGIC) + 4 + len(header)) % 8)
     values = np.ascontiguousarray(grid.readings, dtype='<f8')
@@ -46,8 +49,12 @@ def decode(payload: bytes) -> ScanGrid:
     return ScanGrid.build(header['row_labels'], header['column_labels'], values)
 
 
-def etag(grid: ScanGrid) -> str:
-    """Changes when the readings or their labels do (the fingerprint alone ignores labels)."""
-    digest = hashlib.sha256(grid.fingerprint.encode())
-    digest.update(json.dumps([grid.row_labels, grid.column_labels]).encode('utf-8'))
+def etag(fingerprint: str, file: Path) -> str:
+    """
+    From the readings' fingerprint and their file's size and time, so a request the window already has
+    is answered without reading the file. The file is replaced whenever it is written, labels and all
+    (the fingerprint alone ignores labels), so its time changes with it.
+    """
+    found = file.stat()
+    digest = hashlib.sha256(f'{MAGIC.decode()}/{fingerprint}/{found.st_size}/{found.st_mtime_ns}'.encode())
     return f'"{digest.hexdigest()[:32]}"'

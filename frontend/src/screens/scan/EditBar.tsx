@@ -11,10 +11,9 @@ import { cn } from "@/lib/utils";
 import type { Conflict, EditSession } from "./editSession";
 import { readingFormat, shownLabel } from "./ReadingsGrid";
 import type { SaveStatus } from "./useEditing";
+import { plural } from "@/lib/format";
 
-const count = new Intl.NumberFormat();
 const when = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const plural = (n: number, one: string) => `${count.format(n)} ${one}${n === 1 ? "" : "s"}`;
 
 type Props = {
   scanId: string;

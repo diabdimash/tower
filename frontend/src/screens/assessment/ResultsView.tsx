@@ -3,19 +3,20 @@
 // each saying whether it is stale or by an older engine. A stale one says
 // what has changed since it was made. Any window opens in detail, from the
 // chart, its check's card, or the list of each check's windows.
-import { CircleAlert, History, PanelRightOpen } from "lucide-react";
+import { ChevronRight, CircleAlert, History } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
-import { fetchAssessmentResults, type AlongScan, type AssessmentResults, type AssessmentState, type CheckAnswer, type CheckName, type RemainingLifeLimits } from "@/api/client";
+import { fetchAssessmentResults, type AlongScan, type AssessmentResults, type AssessmentState, type CheckAnswer, type CheckName } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { mayDiscardReadings } from "@/lib/pendingReadings";
 import { cn } from "@/lib/utils";
 
-import { Level, LEVEL_STYLE } from "./RemainingLife";
+import { LEVEL_STYLE } from "./RemainingLife";
 import { WindowDetail } from "./WindowDetail";
 import { lowestFirst, type OpenWindow } from "./windows";
-import { CHECK_LABELS, chartRows, describeChanged, mm, olderEngine, shownValues, where, years } from "./results";
+import { chartRows, describeChanged, mm, olderEngine, shownValues, where, years } from "./results";
+import { CHECK_NAME, CHECK_SERIES } from "@/lib/checks";
 
 const RemainingLifeChart = lazy(() => import("./RemainingLifeChart"));
 
@@ -87,7 +88,6 @@ export function ResultsView({ states, chosen, onChoose, openWindow, onOpenWindow
                 assessmentId={showing.state.assessment_id}
                 open={openWindow}
                 along={showing.along.find((a) => a.check === openWindow.check)}
-                limits={showing.limits}
                 onOpen={openGuarded}
                 onShowInGrid={(w) => onShowInGrid(showing.state.assessment_id, w)}
                 editing={scanFingerprint && !showing.state.readings_changed ? { scanId: showing.scan_id, fingerprint: scanFingerprint } : null}
@@ -163,20 +163,26 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
 
       <section className="overflow-hidden rounded-md border bg-surface">
         <div role="tablist" aria-label="Checks" className="flex items-stretch border-b bg-muted">
-          <TabButton selected={tab === "overview"} onClick={() => switchTab("overview")} name="Overview" value="all checks" />
+          <TabButton
+            selected={tab === "overview"}
+            onClick={() => switchTab("overview")}
+            name="Overview"
+            note="lowest"
+            value={state.lowest_remaining_life_years == null ? "–" : `${oneDp.format(state.lowest_remaining_life_years)} y`}
+            level={state.lowest_level}
+          />
           {checks.map((c) => (
             <TabButton
               key={c.check}
               selected={tab === c.check}
               onClick={() => switchTab(c.check as CheckName)}
-              name={CHECK_LABELS[c.check] ?? c.check}
-              colour={SERIES[c.check]}
+              name={CHECK_NAME[c.check] ?? c.check}
+              colour={CHECK_SERIES[c.check]}
               value={!c.ran ? "not run" : c.remaining_life_years == null ? "–" : `${oneDp.format(c.remaining_life_years)} y`}
               level={c.ran ? c.level : null}
             />
           ))}
-          <span className="flex-1" />
-          <div className="self-center pr-3">{history}</div>
+          <div className="flex shrink-0 items-center px-3">{history}</div>
         </div>
 
         {tab === "overview" ? (
@@ -188,16 +194,16 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
             <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
               <RemainingLifeChart combined rows={ranRows} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
             </Suspense>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {checks.map((c) => (
-                <CheckCard key={c.check} answer={c} limits={limits} onOpenWindow={onOpenWindow} />
+                <CheckCard key={c.check} answer={c} onOpenWindow={onOpenWindow} />
               ))}
             </div>
             <Windowing derived={derived} />
             {ran.length === 0 && <p className="text-sm text-muted-foreground">No check was run.</p>}
           </div>
         ) : answer && !answer.ran ? (
-          <p className="p-4 text-sm text-muted-foreground">{CHECK_LABELS[answer.check] ?? answer.check} was not run in this assessment.</p>
+          <p className="p-4 text-sm text-muted-foreground">{CHECK_NAME[answer.check] ?? answer.check} was not run in this assessment.</p>
         ) : answer && row ? (
           <div className="grid lg:grid-cols-[240px_minmax(0,1fr)]">
             <aside className="border-b p-4 lg:border-r lg:border-b-0">
@@ -207,9 +213,6 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
                 {answer.remaining_life_years != null && <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">years</span>}
               </p>
               <p className="text-xs text-muted-foreground tabular-nums">{where(answer)}</p>
-              <div className="mt-2">
-                <Level level={answer.level} limits={limits} small />
-              </div>
               <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
                 {shownValues(answer).map(({ label, text }) => (
                   <div key={label} className="contents">
@@ -243,23 +246,26 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
   );
 }
 
-const SERIES: Record<string, string> = { collapse: "var(--series-1)", burst: "var(--series-2)", cf_bottom: "var(--series-3)", cf_top: "var(--series-4)" };
 
-function TabButton(props: { selected: boolean; onClick: () => void; name: string; value: string; colour?: string; level?: CheckAnswer["level"] | null }) {
-  const { selected, onClick, name, value, colour, level } = props;
+/** One tab: the check's name over its lowest life, all tabs the same width across the strip. */
+function TabButton(props: { selected: boolean; onClick: () => void; name: string; value: string; note?: string; colour?: string; level?: CheckAnswer["level"] | null }) {
+  const { selected, onClick, name, value, note, colour, level } = props;
   return (
     <button
       type="button"
       role="tab"
       aria-selected={selected}
       onClick={onClick}
-      className={cn("-mb-px flex flex-col gap-0.5 border-r border-b-2 px-4 py-2 text-left", selected ? "border-b-foreground bg-surface" : "border-b-transparent hover:bg-hover")}
+      className={cn("-mb-px flex min-w-0 flex-1 basis-0 flex-col gap-0.5 border-r border-b-2 px-4 py-2 text-left", selected ? "border-b-foreground bg-surface" : "border-b-transparent hover:bg-hover")}
     >
-      <span className={cn("flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap", selected ? "text-foreground" : "text-ink-2")}>
-        {colour && <i className="block h-[3px] w-2.5 rounded-full" style={{ background: colour }} />}
+      <span className={cn("flex items-center gap-1.5 truncate text-[13px] font-medium", selected ? "text-foreground" : "text-ink-2")}>
+        {colour && <i className="block h-[3px] w-2.5 shrink-0 rounded-full" style={{ background: colour }} />}
         {name}
       </span>
-      <span className={cn("font-mono text-[15px] tabular-nums", level ? LEVEL_STYLE[level].ink : "text-muted-foreground")}>{value}</span>
+      <span className="flex items-baseline gap-1.5">
+        <span className={cn("font-mono text-[15px] tabular-nums", level ? LEVEL_STYLE[level].ink : "text-muted-foreground")}>{value}</span>
+        {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
+      </span>
     </button>
   );
 }
@@ -297,9 +303,9 @@ function AssessmentsPicker({ states, shownId, onChoose }: { states: AssessmentSt
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" title="The scan's assessments">
+        <Button variant="outline" size="sm" className="bg-surface" title={`The scan's assessments: ${states.length}`} aria-label="The scan's assessments">
           <History className="size-3.5" />
-          {states.length} {states.length === 1 ? "assessment" : "assessments"}
+          {states.length}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
@@ -309,69 +315,47 @@ function AssessmentsPicker({ states, shownId, onChoose }: { states: AssessmentSt
   );
 }
 
-function CheckCard({ answer, limits, onOpenWindow }: { answer: CheckAnswer; limits: RemainingLifeLimits; onOpenWindow: (window: OpenWindow) => void }) {
-  const label = CHECK_LABELS[answer.check] ?? answer.check;
+/** A check at a glance: its lowest life, where, and (CF) the sensitivity study's; a click opens that window. */
+function CheckCard({ answer, onOpenWindow }: { answer: CheckAnswer; onOpenWindow: (window: OpenWindow) => void }) {
+  const label = CHECK_NAME[answer.check] ?? answer.check;
   if (!answer.ran) {
     return (
-      <div className="rounded-lg border border-dashed px-3 py-2 text-muted-foreground">
-        <h3 className="text-sm font-medium">{label}</h3>
-        <p className="text-sm">Not run</p>
+      <div className="rounded-lg border border-dashed px-3 py-2.5 text-muted-foreground">
+        <h3 className="text-[13px] font-medium">{label}</h3>
+        <p className="mt-1 text-sm">Not run</p>
       </div>
     );
   }
   const has = answer.remaining_life_years !== null && answer.remaining_life_years !== undefined;
   const sens = answer.sensitivity;
+  const opens = answer.window_num ? () => onOpenWindow({ check: answer.check as CheckName, window: answer.window_num as number }) : undefined;
   return (
-    <div className="rounded-lg border bg-surface px-3 py-2">
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-medium">{label}</h3>
-        <span className="ml-auto">
-          <Level level={answer.level} limits={limits} />
-        </span>
-      </div>
-      <p className={cn("mt-1 text-2xl font-semibold tabular-nums", answer.level && LEVEL_STYLE[answer.level].ink)}>
-        {has ? years(answer.remaining_life_years) : "–"}
-      </p>
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{where(answer)}</p>
-        {answer.window_num && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto h-6 shrink-0 px-1.5 text-xs"
-            title={`Open window ${answer.window_num} in detail`}
-            onClick={() => onOpenWindow({ check: answer.check as CheckName, window: answer.window_num as number })}
-          >
-            <PanelRightOpen className="size-3.5" />
-            Open
-          </Button>
-        )}
-      </div>
-      {has && (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-xs">
-          {shownValues(answer).map(({ label, text }) => (
-            <div key={label} className="contents">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="text-right tabular-nums">{text}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+    <button
+      type="button"
+      disabled={!opens}
+      onClick={opens}
+      title={opens ? `Open window ${answer.window_num} in detail` : undefined}
+      className="group flex flex-col rounded-lg border bg-surface px-3 py-2.5 text-left enabled:hover:border-link/50 enabled:hover:bg-hover/40"
+    >
+      <span className="flex w-full items-center gap-1.5 text-[13px] font-medium">
+        <i className="block h-[3px] w-2.5 rounded-full" style={{ background: CHECK_SERIES[answer.check] }} />
+        {label}
+        {opens && <ChevronRight className="ml-auto size-4 text-muted-foreground group-hover:text-link" />}
+      </span>
+      <span className={cn("mt-1 font-mono text-2xl font-semibold tabular-nums", answer.level && LEVEL_STYLE[answer.level].ink)}>
+        {has ? oneDp.format(answer.remaining_life_years!) : "–"}
+        {has && <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">years</span>}
+      </span>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {has && answer.window_num ? `window ${answer.window_num} · ${mm(answer.position_mm)}` : where(answer)}
+      </span>
       {sens && (
-        <div className="mt-2 border-t pt-1.5 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">Sensitivity study</span>
-            <span className="ml-auto">
-              <Level level={sens.level} limits={limits} small />
-            </span>
-          </div>
-          <p className="tabular-nums">
-            <b className={cn(sens.level && LEVEL_STYLE[sens.level].ink)}>{years(sens.remaining_life_years)}</b>
-            {sens.position_mm !== null && sens.position_mm !== undefined && <span className="text-muted-foreground"> at {mm(sens.position_mm)}</span>}
-          </p>
-        </div>
+        <span className="mt-2 flex w-full items-baseline gap-1.5 border-t pt-1.5 text-xs" title={sens.position_mm != null ? `Sensitivity study, at ${mm(sens.position_mm)}` : "Sensitivity study"}>
+          <span className="text-muted-foreground">Sensitivity</span>
+          <b className={cn("ml-auto font-mono tabular-nums", sens.level && LEVEL_STYLE[sens.level].ink)}>{years(sens.remaining_life_years)}</b>
+        </span>
       )}
-    </div>
+    </button>
   );
 }
 

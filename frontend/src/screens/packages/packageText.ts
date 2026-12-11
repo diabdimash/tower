@@ -1,11 +1,10 @@
-// What the package dialog says (M7 slice 6): where a package came from, what
+// What the package dialog says: where a package came from, what
 // importing it would do here, and what an import did. The backend works all of
 // it out (backend/services/package_import.py); this only words it.
 import type { ImportOrder, ImportRun, PackagePreview, ScanPreview } from "../../api/client.ts";
 import { FIELDS } from "../assessment/inputFields.ts";
+import { plural } from "../../lib/format.ts";
 
-const count = new Intl.NumberFormat("en-GB");
-const plural = (n: number, one: string, many = `${one}s`) => `${count.format(n)} ${n === 1 ? one : many}`;
 export const scans = (n: number) => plural(n, "scan");
 
 /** "8 Nov 2026, 14:05" in this machine's time. */
@@ -31,12 +30,6 @@ export function originText(p: Pick<PackagePreview, "origin" | "size_bytes" | "hi
 const LABELS = Object.fromEntries(FIELDS.map((f) => [f.key, f])) as Record<string, (typeof FIELDS)[number]>;
 const value = (v: unknown, unit?: string) =>
   v === null || v === undefined ? "none" : typeof v === "boolean" ? (v ? "on" : "off") : `${String(v)}${unit ? ` ${unit}` : ""}`;
-
-/** "Corrosion rate: 0.285 mm/yr here, 0.315 mm/yr in the package" */
-export function differenceText(d: { name: string; here: unknown; package: unknown }): string {
-  const field = LABELS[d.name];
-  return `${field?.label ?? d.name}: ${value(d.here, field?.unit)} here, ${value(d.package, field?.unit)} in the package`;
-}
 
 /** How the readings of the scans here stand, as counts; changed on both sides listed apart. */
 export function readingsCounts(list: ScanPreview[]) {

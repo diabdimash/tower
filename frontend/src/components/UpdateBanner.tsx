@@ -1,11 +1,12 @@
-// A newer Tower 2 (M11 slice 3): when the shared update file names a newer version than this one, a
+// A newer Tower 2: when the shared update file names a newer version than this one, a
 // card over the top right says which, with its notes; "Show installer" selects the installer in
 // Explorer. "Later" hides it until Tower 2 starts again. Asked once, when the window opens.
 import { CircleArrowUp, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ApiFailure, fetchUpdate, showInstaller, type Update } from "@/api/client";
+import { fetchUpdate, showInstaller, type Update } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { errorText } from "@/lib/errors";
 
 const SHOWN = 4;   // notes before "+N more"
 
@@ -84,7 +85,7 @@ export function UpdateBanner() {
               () => setBusy(false),
               (e: unknown) => {
                 setBusy(false);
-                setWhy(e instanceof ApiFailure ? e.body.detail : String(e));
+                setWhy(errorText(e));
               },
             );
           }}

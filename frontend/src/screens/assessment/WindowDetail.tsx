@@ -5,18 +5,19 @@
 import { ChevronLeft, ChevronRight, CircleAlert, Grid3x3, Loader2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
-import { ApiFailure, fetchWindow, saveReadingsEdit, type AlongScan, type RemainingLifeLimits, type WindowView } from "@/api/client";
+import { ApiFailure, fetchWindow, saveReadingsEdit, type AlongScan, type WindowView } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { setPendingReadings } from "@/lib/pendingReadings";
 import { cn } from "@/lib/utils";
 
-import { Level, LEVEL_STYLE } from "./RemainingLife";
-import { CHECK_LABELS, mm, years } from "./results";
+import { LEVEL_STYLE } from "./RemainingLife";
+import { mm, years } from "./results";
 import { cell, columnsFor, header, iterations, neighbours, TABLES, windowValues, type OpenWindow, type TableSpec } from "./windows";
 
 const WindowMap = lazy(() => import("./WindowMap"));
 import type { Marks } from "./WindowMap";
+import { CHECK_NAME, CHECK_SERIES } from "@/lib/checks";
 
 const three = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
@@ -24,7 +25,6 @@ type Props = {
   assessmentId: string;
   open: OpenWindow;
   along: AlongScan | undefined;
-  limits: RemainingLifeLimits;
   onOpen: (window: OpenWindow | null) => void;
   onShowInGrid: (window: OpenWindow) => void;
   editing: Editing | null;   // the scan's current readings, when the assessment was made from them
@@ -36,7 +36,7 @@ export type Editing = { scanId: string; fingerprint: string };
 
 type Loaded = { key: string; view: WindowView } | { key: string; failed: string; why: string };
 
-export function WindowDetail({ assessmentId, open, along, limits, onOpen, onShowInGrid, editing, onReadingsSaved }: Props) {
+export function WindowDetail({ assessmentId, open, along, onOpen, onShowInGrid, editing, onReadingsSaved }: Props) {
   const key = `${assessmentId}/${open.check}/${open.window}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
@@ -56,7 +56,7 @@ export function WindowDetail({ assessmentId, open, along, limits, onOpen, onShow
   }, [assessmentId, open.check, open.window, key]);
 
   const { previous, next } = neighbours(along, open.window);
-  const label = CHECK_LABELS[open.check] ?? open.check;
+  const label = CHECK_NAME[open.check] ?? open.check;
   const loading = !loaded || loaded.key !== key;
   const shown = loaded && "view" in loaded ? loaded.view : null;   // kept, dimmed, while the next one is rebuilt
   return (
@@ -92,7 +92,7 @@ export function WindowDetail({ assessmentId, open, along, limits, onOpen, onShow
         ) : (
           /* Keyed by the window it shows, not the one asked for: while the next rebuilds, this one stays as it was and can't be edited */
           <div inert={loading} className="space-y-4">
-            <Detail key={loaded!.key} view={shown} limits={limits} editing={editing} onReadingsSaved={onReadingsSaved} />
+            <Detail key={loaded!.key} view={shown} editing={editing} onReadingsSaved={onReadingsSaved} />
           </div>
         )}
       </div>
@@ -115,9 +115,9 @@ function Refused({ failed, why }: { failed: string; why: string }) {
   );
 }
 
-const SERIES: Record<string, string> = { collapse: "var(--series-1)", burst: "var(--series-2)", cf_bottom: "var(--series-3)", cf_top: "var(--series-4)" };
+const VALID_UNBANDED = 9;   // class codes below this are readings an assessment doesn't use (bands.py), as ReadingsGrid
 
-function Detail({ view, limits, editing, onReadingsSaved }: { view: WindowView; limits: RemainingLifeLimits; editing: Editing | null; onReadingsSaved: () => void }) {
+function Detail({ view, editing, onReadingsSaved }: { view: WindowView; editing: Editing | null; onReadingsSaved: () => void }) {
   const r = view.readings;
   const [selected, setSelected] = useState<[number, number] | null>(r.thinnest ? [r.thinnest.row, r.thinnest.col] : null);
   const story = failureStory(view);
@@ -139,15 +139,15 @@ function Detail({ view, limits, editing, onReadingsSaved }: { view: WindowView; 
           <WindowMap view={view} marks={marks} onPick={(i, j) => setSelected([i, j])} />
         </Suspense>
         <p className="mt-1 text-xs text-muted-foreground">
-          <i className="mr-1.5 inline-block h-[3px] w-3 rounded-full align-middle" style={{ background: SERIES[view.check] }} />
+          <i className="mr-1.5 inline-block h-[3px] w-3 rounded-full align-middle" style={{ background: CHECK_SERIES[view.check] }} />
           {story.where}
         </p>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
         <div className="rounded-md border bg-surface p-3">
           <div className="flex items-center gap-2">
-            <span className="t-label">{CHECK_LABELS[view.check] ?? view.check} at window {view.window_num}</span>
+            <span className="t-label">{CHECK_NAME[view.check] ?? view.check} at window {view.window_num}</span>
             <span className="flex-1" />
             <span className={cn("font-mono text-sm font-medium", view.level && LEVEL_STYLE[view.level].ink)}>{years(view.remaining_life_years)}</span>
           </div>
@@ -173,24 +173,26 @@ function Detail({ view, limits, editing, onReadingsSaved }: { view: WindowView; 
             </table>
           )}
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t pt-2 text-xs">
-            {windowValues(view.check as keyof typeof TABLES, view.values).map(({ label, text }) => (
+            {windowValues(view.check as keyof typeof TABLES, view.values).filter(({ label }) => !inStory(label, story)).map(({ label, text }) => (
               <div key={label} className="contents">
                 <dt className="text-muted-foreground">{label}</dt>
                 <dd className="text-right font-mono">{text}</dd>
               </div>
             ))}
           </dl>
-          <div className="mt-2">
-            <Level level={view.level} limits={limits} small />
-          </div>
         </div>
-        <ReadingEditor view={view} selected={selected} editing={editing} onSaved={onReadingsSaved} />
-        <Around view={view} selected={selected} onPick={(i, j) => setSelected([i, j])} />
+        <ReadingEditor view={view} selected={selected} editing={editing} onSaved={onReadingsSaved} around={<Around view={view} selected={selected} onPick={(i, j) => setSelected([i, j])} />} />
       </div>
 
       <Tables view={view} />
     </>
   );
+}
+
+/** A value the story's now-and-then table already shows ("MAWPr" is its "MAWPr, psi"). */
+function inStory(label: string, story: Story): boolean {
+  const name = label.toLowerCase().trim();
+  return story.rows.some((row) => row.label.split(",")[0]!.toLowerCase().trim() === name);
 }
 
 type Story = { rule: string; rows: { label: string; now: string; then: string; decides?: boolean }[]; failsIn: number | null; where: string };
@@ -243,7 +245,7 @@ function whereMarks(view: WindowView): Marks {
   const s = stepOf(view);
   const last = view.readings.axial_mm.length - 1;
   const at = (mmFromStart: number) => Math.max(0, Math.min(last, Math.round(mmFromStart / (s || 1))));
-  const colour = SERIES[view.check] ?? "var(--series-1)";
+  const colour = CHECK_SERIES[view.check] ?? "var(--series-1)";
   const tr = typeof v.tr === "number" ? v.tr : null;
   if (view.check === "collapse") {
     const k = typeof v.weakest_point_mm === "number" ? at(v.weakest_point_mm - s) : null;
@@ -257,7 +259,7 @@ function whereMarks(view: WindowView): Marks {
 }
 
 /** One reading: its value, edited or excluded, and the edits sent as a new readings version. */
-function ReadingEditor({ view, selected, editing, onSaved }: { view: WindowView; selected: [number, number] | null; editing: Editing | null; onSaved: () => void }) {
+function ReadingEditor({ view, selected, editing, onSaved, around }: { view: WindowView; selected: [number, number] | null; editing: Editing | null; onSaved: () => void; around: React.ReactNode }) {
   const r = view.readings;
   const [edits, setEdits] = useState<Map<string, number | null>>(new Map());
   useEffect(() => setPendingReadings(edits.size), [edits]);
@@ -304,58 +306,72 @@ function ReadingEditor({ view, selected, editing, onSaved }: { view: WindowView;
       setBusy(false);
     }
   }
+  const edited = edits.has(keyOf(i, j));
   return (
-    <div className="flex flex-col rounded-md border bg-surface p-3">
-      <div className="t-label">Reading</div>
-      <div className="mt-0.5 font-mono text-[13px]">
-        scan row {r.first_row + i + 1} · column {j + 1}
+    <div className="flex flex-col rounded-md border bg-surface">
+      <div className="flex items-baseline gap-2 border-b px-3 py-2">
+        <span className="t-label">Reading</span>
+        <span className="font-mono text-xs">
+          row {r.first_row + i + 1} · col {j + 1}
+        </span>
+        <span className="ml-auto truncate font-mono text-[11px] text-muted-foreground">
+          {r.row_labels[i]} along · {r.column_labels[j]} round
+        </span>
       </div>
-      <div className="font-mono text-[11px] text-muted-foreground">
-        {r.row_labels[i]} along · {r.column_labels[j]} round
-      </div>
-      <label className="relative mt-2">
-        <Input
-          aria-label={`Thickness at scan row ${r.first_row + i + 1}, column ${j + 1}`}
-          inputMode="decimal"
-          value={text}
-          disabled={!editing}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => {
-            const t = text.trim();
-            if (t === "") return;
-            const value = Number(t);
-            if (Number.isFinite(value) && value >= 0) set(value);
-          }}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className={cn("pr-9 text-right font-mono text-[15px]", edits.has(keyOf(i, j)) && "border-link")}
-        />
-        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">mm</span>
-      </label>
-      <p className="mt-1 text-[11px] text-muted-foreground">
-        {now === null ? (edits.has(keyOf(i, j)) ? "Excluded: it will count as no reading." : "No reading here.") : edits.has(keyOf(i, j)) ? `Edited, was ${was === null ? "empty" : three.format(was)}` : r.class_names[r.classes[i]?.[j] ?? 0]}
-      </p>
-      <div className="mt-2 flex gap-1.5">
-        <Button size="sm" variant="outline" disabled={!editing} onClick={() => set(null)}>
-          Exclude
-        </Button>
-        <Button size="sm" variant="ghost" disabled={!edits.has(keyOf(i, j))} onClick={() => { set(was); setText(was === null ? "" : String(was)); }}>
-          Undo
-        </Button>
-      </div>
-      <div className="mt-auto border-t pt-2">
-        <p className="text-[11px] text-muted-foreground">
-          {said ?? (edits.size ? `${edits.size} ${edits.size === 1 ? "reading" : "readings"} changed. Saving makes a new readings version and keeps this one.` : "No edits yet.")}
-        </p>
-        <div className="mt-2 flex gap-1.5">
-          <Button size="sm" variant="ghost" disabled={edits.size === 0 || busy} onClick={() => setEdits(new Map())}>
-            Discard
-          </Button>
-          <Button size="sm" className="flex-1" disabled={!editing || edits.size === 0 || busy} onClick={() => void save()}>
-            {busy && <Loader2 className="animate-spin" />}
-            Save readings
-          </Button>
+      <div className="grid grid-cols-[minmax(0,1fr)_10.5rem] gap-4 p-3">
+        {around}
+        <div className="flex flex-col gap-1.5">
+          <label className="relative">
+            <Input
+              aria-label={`Thickness at scan row ${r.first_row + i + 1}, column ${j + 1}`}
+              inputMode="decimal"
+              value={text}
+              disabled={!editing}
+              onChange={(e) => setText(e.target.value)}
+              onBlur={() => {
+                const t = text.trim();
+                if (t === "") return;
+                const value = Number(t);
+                if (Number.isFinite(value) && value >= 0) set(value);
+              }}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              className={cn("pr-9 text-right font-mono text-[15px]", edited && "border-link")}
+            />
+            <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">mm</span>
+          </label>
+          <p className="text-[11px] text-muted-foreground">
+            {now === null ? (edited ? "Excluded: it will count as no reading." : "No reading here.") : edited ? `Edited, was ${was === null ? "empty" : three.format(was)}` : `${r.class_names[r.classes[i]?.[j] ?? 0]}${(r.classes[i]?.[j] ?? 0) >= VALID_UNBANDED ? " of nominal" : ""}`}
+          </p>
+          <div className="mt-1 flex gap-1.5">
+            <Button size="sm" variant="outline" className="flex-1" disabled={!editing || now === null} onClick={() => set(null)}>
+              Exclude
+            </Button>
+            {edited && (
+              <Button size="sm" variant="ghost" onClick={() => { set(was); setText(was === null ? "" : String(was)); }}>
+                Undo
+              </Button>
+            )}
+          </div>
         </div>
       </div>
+      {(edits.size > 0 || said) && (
+        <div className="flex items-center gap-2 border-t bg-muted px-3 py-2">
+          <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">
+            {said ?? `${edits.size} ${edits.size === 1 ? "reading" : "readings"} changed; saving makes a new readings version.`}
+          </p>
+          {edits.size > 0 && (
+            <>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEdits(new Map())}>
+                Discard
+              </Button>
+              <Button size="sm" disabled={!editing || busy} onClick={() => void save()}>
+                {busy && <Loader2 className="animate-spin" />}
+                Save readings
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -372,23 +388,25 @@ function Around({ view, selected, onPick }: { view: WindowView; selected: [numbe
   const is = Array.from({ length: Math.min(5, rows) }, (_, k) => i0 + k);
   const js = Array.from({ length: Math.min(5, cols) }, (_, k) => j0 + k);
   return (
-    <div className="rounded-md border bg-surface p-3">
-      <div className="t-label mb-1.5">Around it, mm</div>
-      <table className="w-full table-fixed border-separate border-spacing-0.5 font-mono text-[10px]">
+    <div className="min-w-0">
+      <div className="mb-1 text-[11px] text-muted-foreground">Around it, mm</div>
+      <table className="w-full table-fixed border-separate border-spacing-0.5 font-mono text-[11px] tabular-nums">
         <tbody>
           {is.map((i) => (
             <tr key={i}>
-              <th className="w-9 pr-1 text-right font-normal text-muted-foreground">{r.first_row + i + 1}</th>
+              <th className="w-10 pr-1 text-right font-normal text-muted-foreground">{r.first_row + i + 1}</th>
               {js.map((j) => {
                 const value = r.values[i]?.[j] ?? null;
                 const code = r.classes[i]?.[j] ?? 0;
+                const excluded = value !== null && code < VALID_UNBANDED;   // striped, as in the grid: its figure on hover
                 return (
                   <td
                     key={j}
                     onClick={() => onPick(i, j)}
-                    className={cn(`rc-${code} h-6 cursor-pointer rounded-[2px] text-center`, value === null && "bg-muted text-muted-foreground", i === si && j === sj && "font-semibold outline-2 -outline-offset-2 outline-foreground")}
+                    title={value === null ? "No reading" : `${three.format(value)} mm${excluded ? `, ${r.class_names[code] ?? "excluded"}` : ""}`}
+                    className={cn(`rc-${code} h-7 cursor-pointer truncate rounded-[2px] px-0.5 text-center`, value === null && "bg-muted text-muted-foreground", i === si && j === sj && "font-semibold outline-2 -outline-offset-2 outline-foreground")}
                   >
-                    {value === null ? "–" : value.toFixed(1)}
+                    {value === null ? "–" : excluded ? "" : value.toFixed(1)}
                   </td>
                 );
               })}

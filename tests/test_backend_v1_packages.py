@@ -1,6 +1,6 @@
 # tests/test_backend_v1_packages.py
 """
-v1's .corr packages (M7 slice 7): format 1 (inputs in a presets table) and
+v1's .corr packages: format 1 (inputs in a presets table) and
 format 2 (each item's own inputs), batches and sessions, opened by the v1
 import's rules (ADR 0004) - inputs converted and noted, the preset v1 names
 linked when it is here, v1's analysis kept as a read-only v1 result - and

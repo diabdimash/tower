@@ -24,6 +24,12 @@ CHECKS = ('collapse', 'burst', 'cf_bottom', 'cf_top')
 Scalar = Union[float, int, str, bool, None]
 
 
+def values_fingerprint(model: BaseModel) -> str:
+    """SHA-256 of every value of a model, independent of field order: how a set of inputs is told apart."""
+    canonical = json.dumps(model.model_dump(), sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
+
+
 class AssessmentInputs(BaseModel):
     model_config = ConfigDict(frozen=True, extra='forbid')
 
@@ -93,6 +99,15 @@ class AssessmentInputs(BaseModel):
     run_cf_top: bool = True
     run_cf_sensitivity: bool = False
 
+    def derived(self) -> 'AssessmentInputs':
+        """
+        These inputs with the values calculated from others filled in: the internal
+        diameter is the external less twice the nominal wall, as in every preset.
+        Scans' inputs are always saved this way (ScanStore); an
+        assessment keeps the inputs it was made with as they were.
+        """
+        return self.model_copy(update={'internal_diameter_in': internal_diameter(self.external_diameter_in, self.nominal_wall_in)})
+
     def to_engine(self) -> Dict[str, Any]:
         """The calc-inputs dict engine.corrosion.assessment.assess takes."""
         return self.model_dump()
@@ -100,8 +115,13 @@ class AssessmentInputs(BaseModel):
     @property
     def fingerprint(self) -> str:
         """SHA-256 of every input value, independent of field order."""
-        canonical = json.dumps(self.model_dump(), sort_keys=True, separators=(',', ':'))
-        return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
+        return values_fingerprint(self)
+
+
+def internal_diameter(external_in: float, wall_in: float) -> float:
+    """OD - 2 x wall, rounded off float noise so 21.25 and 1 give 19.25 exactly; never below 0
+    (a wall of half the OD or more, refused when typed, can still come from v1)."""
+    return max(0.0, round(external_in - 2 * wall_in, 9))
 
 
 class CheckResult(BaseModel):

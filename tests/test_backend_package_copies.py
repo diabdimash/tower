@@ -1,6 +1,6 @@
 # tests/test_backend_package_copies.py
 """
-Importing a package as copies (M7 slice 4, ADR 0009): new scans with new
+Importing a package as copies (ADR 0009): new scans with new
 ids, unrelated to anything here, carrying the package's readings versions,
 inputs, preset, assessments (with their window rows) and v1 results, each
 version and assessment saying where it came from; a new batch in the
@@ -126,10 +126,10 @@ def test_copies_beside_the_originals_keep_this_machines_presets(there, here, tmp
     path, batch, joint, other = a_package(there, tmp_path)
     for scan in (joint, other):
         here.scans.add(scan.name, there.scans.grid(scan.id), scan_id=scan.id)
-    here.presets.add(preset('p1', 'FT-H - Main Tube (Slick)').model_copy(update={'inputs': {'years_service': 11.0}}))
+    here.presets.add(preset('p1', 'FT-H - Main Tube (Slick)').model_copy(update={'inputs': {'axial_tension_kips': 11.0}}))
     done = copied(here, received(here, path))
     assert len(here.scans.list()) == 4 and joint.id not in done.scan_ids
-    assert here.presets.get('p1').inputs == {'years_service': 11.0}   # this machine's edit wins
+    assert here.presets.get('p1').inputs == {'axial_tension_kips': 11.0}   # this machine's edit wins
 
     renamed = build_backend(tmp_path / 'third')
     renamed.presets.add(preset('p7', 'FT-H - Main Tube (Slick)'))   # the name taken by another preset

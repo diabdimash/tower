@@ -15,7 +15,7 @@ type Props = {
   onSaved?: (text: string) => void;
 };
 
-export function SaveAsPreset({ values, mixed, onSaved }: Props) {
+export function SaveAsPreset({ values, mixed, onSaved, compact, label, icon }: Props & { compact?: boolean; label?: string; icon?: boolean }) {
   const [open, setOpen] = useState<{ overview: PresetsOverview; start: Record<string, unknown> } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [made, setMade] = useState<string | null>(null);
@@ -32,12 +32,18 @@ export function SaveAsPreset({ values, mixed, onSaved }: Props) {
   const models = open ? [...new Set(open.overview.presets.map((u) => u.preset.manufacturer).filter((m): m is string => !!m))].sort() : [];
   return (
     <>
-      <Button variant="outline" onClick={() => void ask()} title={failed ?? "Make a preset from these inputs"}>
-        <BookmarkPlus />
-        Save as preset…
-      </Button>
-      {made && <span className="text-xs text-muted-foreground">Made {made}</span>}
-      {failed && <span className="text-xs text-destructive">Couldn't list the presets: {failed}</span>}
+      {icon ? (
+        <Button variant="outline" size="icon" className="mr-1 size-7 bg-surface" aria-label="Save as preset" onClick={() => void ask()} title={failed ?? (made ? `Made ${made}. Save these inputs as another preset…` : "Save these inputs as a preset…")}>
+          <BookmarkPlus />
+        </Button>
+      ) : (
+        <Button variant="outline" size={compact ? "sm" : "default"} onClick={() => void ask()} title={failed ?? "Make a preset from these inputs"}>
+          <BookmarkPlus />
+          {label ?? "Save as preset…"}
+        </Button>
+      )}
+      {made && !icon && <span className="text-xs text-muted-foreground">Made {made}</span>}
+      {failed && !icon && <span className="text-xs text-destructive">Couldn't list the presets: {failed}</span>}
       {open && (
         <PresetDialog
           title="Save as a new preset"

@@ -1,6 +1,6 @@
 # backend/domain/flaw_package.py
 """
-A .flaw package (M7 slice 8, ADR 0009; docs/package-format.md): flaws
+A .flaw package (ADR 0009; docs/package-format.md): flaws
 carried from one machine to another, the fatigue kind of the same package
 layer as a .corr - the same header (format, kind, history, origin), the same
 checks on opening, and the same merge-or-copy rules.

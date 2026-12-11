@@ -1,14 +1,13 @@
-// What the package dialog says for a .flaw (M8 slice 10): the same as for a
+// What the package dialog says for a .flaw: the same as for a
 // .corr (packageText.ts), with a flaw's stress histogram where a scan has
 // readings. The backend works it all out (backend/services/flaw_package_import.py);
 // this only words it.
 import type { FlawImportOrder, FlawImportRun, FlawPackagePreview, FlawPreview } from "../../api/client.ts";
 import { FIELDS, LABELS, type FlawKey } from "../flaws/flawFields.ts";
-import { histogramText } from "../flaws/listState.ts";
+import { histogramText } from "../flaws/flawText.ts";
 import { onlyHere } from "./packageText.ts";
+import { plural } from "../../lib/format.ts";
 
-const count = new Intl.NumberFormat("en-GB");
-const plural = (n: number, one: string, many = `${one}s`) => `${count.format(n)} ${n === 1 ? one : many}`;
 export const flaws = (n: number) => plural(n, "flaw");
 
 const FIELD = Object.fromEntries(FIELDS.map((f) => [f.key, f])) as Record<FlawKey, (typeof FIELDS)[number]>;
@@ -17,13 +16,6 @@ const value = (v: unknown, unit?: string) => {
   if (typeof v === "boolean") return v ? "on" : "off";
   return `${String(v)}${unit ? ` ${unit}` : ""}`;
 };
-
-/** "Depth (a): 1.8 mm here, 2 mm in the package"; a weld side's input says which side. */
-export function flawDifferenceText(d: { name: string; here: unknown; package: unknown }): string {
-  const field = FIELD[d.name as FlawKey];
-  const label = Object.hasOwn(LABELS, d.name) ? LABELS[d.name as FlawKey] : d.name;
-  return `${label}: ${value(d.here, field?.unit)} here, ${value(d.package, field?.unit)} in the package`;
-}
 
 /** "5,000 ft · zone A · Brava here, 5,000 ft · zone C · Brava in the package" */
 export function histogramDifferenceText(f: Pick<FlawPreview, "histogram_here" | "histogram_package">): string {

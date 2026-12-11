@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from starlette.concurrency import run_in_threadpool
 
 from api.deps import get_backend
-from backend.domain.bulk_inputs import BulkChange, BulkOutcome, BulkSheet, RatesUsed, ScanChoice, ScanRate
+from backend.domain.bulk_inputs import BulkChange, BulkOutcome, BulkSheet, EachChange, RatesUsed, ScanChoice, ScanRate
 from backend.wiring import Backend
 
 router = APIRouter(prefix='/scan-inputs', tags=['scan inputs'])
@@ -45,3 +45,15 @@ async def auto_corrosion_rates(choice: ScanChoice, backend: Backend = Depends(ge
 async def use_auto_corrosion_rates(choice: ScanChoice, backend: Backend = Depends(get_backend)) -> RatesUsed:
     """Work each rate out again and save it as that scan's corrosion rate; scans without one are left as they are."""
     return await run_in_threadpool(backend.bulk_inputs.use_auto_rates, choice.scan_ids)
+
+
+@router.post('/each', response_model=BulkOutcome)
+def each_change(change: EachChange, backend: Backend = Depends(get_backend)) -> BulkOutcome:
+    """One input set to each scan's own value, on every scan or (any value refused) none; 422 says which."""
+    return backend.bulk_inputs.change_each(change)
+
+
+@router.post('/each/preview', response_model=BulkOutcome)
+def each_preview(change: EachChange, backend: Backend = Depends(get_backend)) -> BulkOutcome:
+    """What each_change would do, or what it refuses; nothing saved."""
+    return backend.bulk_inputs.change_each(change, dry_run=True)

@@ -1,6 +1,6 @@
 # tests/test_backend_share.py
 """
-Share (M7 slice 2): a batch, a selection of scans or one scan written as a
+Share: a batch, a selection of scans or one scan written as a
 .corr package by a job, offered under a name that says what it holds.
 Scans that are all in one batch travel with it, in its order.
 """

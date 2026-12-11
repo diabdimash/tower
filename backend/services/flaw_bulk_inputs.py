@@ -1,6 +1,6 @@
 # backend/services/flaw_bulk_inputs.py
 """
-Inputs for many flaws at once (M8, a flaw batch's Inputs panel), under the
+Inputs for many flaws at once (a flaw batch's Inputs panel), under the
 same rules as one flaw's (services/flaws.py), as corrosion's bulk inputs are
 (services/bulk_inputs.py): a change sets only the inputs given, on every flaw
 or none (one transaction: a value refused for any flaw saves nothing, and
@@ -20,7 +20,7 @@ from backend.domain.flaw import SourceCheck
 from backend.domain.flaw_view import FlawBulkChange, FlawBulkOutcome, FlawBulkSheet, FlawSourceCheck, NamedRef
 from backend.services.fatigue import FatigueService
 from backend.services.flaws import checked
-from backend.services.scan_inputs import RejectedInputs
+from backend.services.rejected import RejectedInputs
 from backend.store.fatigue_presets import FatiguePresetStore
 from backend.store.flaws import FlawStore
 from backend.store.histogram_source import HistogramUnavailable, read_histogram

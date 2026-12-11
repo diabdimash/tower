@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { FlawImportRun, FlawPackagePreview, FlawPreview } from "../../api/client.ts";
-import { flawAddsText, flawBatchChoices, flawDifferenceText, flawImportedText, flawInputCells, histogramDifferenceText, settledFlaws } from "./flawPackageText.ts";
+import { flawAddsText, flawBatchChoices, flawImportedText, flawInputCells, histogramDifferenceText, settledFlaws } from "./flawPackageText.ts";
 
 const histogram = (zone: "A" | "C") => ({
   fingerprint: zone, source: "\\\\server\\histograms\\Brava", source_name: "Brava", water_depth_ft: 5000, zone,
@@ -14,10 +14,7 @@ const flaw = (over: Partial<FlawPreview>): FlawPreview => ({
   inputs: [], histogram_differs: false, histogram_here: histogram("A"), histogram_package: histogram("A"), ...over,
 }) as FlawPreview;
 
-test("inputs and histograms that differ, in words", () => {
-  assert.equal(flawDifferenceText({ name: "initial_a_mm", here: 1.8, package: 2 }), "Depth (a): 1.8 mm here, 2 mm in the package");
-  assert.equal(flawDifferenceText({ name: "scf_pp_ktm", here: 1, package: 1.2 }).startsWith("Pipe-pipe "), true);   // a weld side's says which
-  assert.equal(flawDifferenceText({ name: "something_new", here: null, package: 3 }), "something_new: none here, 3 in the package");
+test("histograms that differ, in words", () => {
   assert.equal(histogramDifferenceText(flaw({ histogram_package: histogram("C") })), "5,000 ft · zone A · Brava here, 5,000 ft · zone C · Brava in the package");
   assert.equal(histogramDifferenceText(flaw({ histogram_here: null })), "– here, 5,000 ft · zone A · Brava in the package");
 });

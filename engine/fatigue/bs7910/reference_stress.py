@@ -1,4 +1,4 @@
-# app/services/fatigue/bs7910/reference_stress.py
+# engine/fatigue/bs7910/reference_stress.py
 """
 Reference stress (σref) solutions from BS7910 Annex P.
 

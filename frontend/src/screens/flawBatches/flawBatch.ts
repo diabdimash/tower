@@ -145,3 +145,21 @@ export function sourceSummary(checks: FlawSourceCheck[]): { differs: FlawSourceC
     unreachable: checks.filter((c) => c.check.state === "unreachable"),
   };
 }
+
+/**
+ * Whether another input rules this one out, as v1 does and as the flaw's own screen does (the
+ * backend's rules): p only for an embedded crack, L only for an external or internal surface crack, cathodic
+ * protection only in seawater, and the weld side the weld type doesn't use. `valueOf` gives the
+ * value the flaws share (or typed); null where they differ, and then nothing is ruled out.
+ */
+export function ruledOut(key: FlawKey, valueOf: (k: FlawKey) => string | null): boolean {
+  const weld = valueOf("weld_type");
+  const location = valueOf("crack_location");
+  const environment = valueOf("environment");
+  if (key.startsWith("pp_") || key === "scf_pp_ktm" || key === "scf_pp_ktb" || key === "scf_pp_ksr" || key === "ref_membrane_ratio_pp") return weld != null && weld !== "B";
+  if (key.startsWith("pf_") || key === "scf_pf_ktm" || key === "scf_pf_ktb" || key === "scf_pf_ksr" || key === "ref_membrane_ratio_pf") return weld != null && weld === "B";
+  if (key === "embedment_p_mm") return location != null && location !== "EMB" && location !== "EPL";
+  if (key === "weld_attachment_length_mm") return location != null && location !== "EXT" && location !== "INT";
+  if (key === "cathodic_protection") return environment != null && environment !== "MARINE";
+  return false;
+}

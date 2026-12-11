@@ -357,6 +357,26 @@ MIGRATIONS: Tuple[Migration, ...] = (
         # migration 14 did for corrosion assessments; NULL for one made here
         'ALTER TABLE fatigue_assessments ADD COLUMN origin_json TEXT',
     )),
+    Migration(19, 'internal_diameter_derived', (
+        # A scan's internal diameter is worked out, OD - 2 x nominal wall (2026-12), no longer
+        # typed: saved inputs that say otherwise are brought in line, so their assessments
+        # show as changed since. Assessments keep the inputs they were made with.
+        "UPDATE scans SET inputs_json = json_set(inputs_json, '$.internal_diameter_in', "
+        "max(0.0, round(json_extract(inputs_json, '$.external_diameter_in') - 2 * json_extract(inputs_json, '$.nominal_wall_in'), 9))) "
+        "WHERE inputs_json IS NOT NULL AND abs(json_extract(inputs_json, '$.internal_diameter_in') - "
+        "max(0.0, json_extract(inputs_json, '$.external_diameter_in') - 2 * json_extract(inputs_json, '$.nominal_wall_in'))) > 1e-9",
+    )),
+    Migration(20, 'preset_inputs', (
+        # What a preset holds (2026-12, backend.domain.preset.NOT_IN_PRESETS): no corrosion rate
+        # or years (each scan's and job's), no worked-out or scratch values; its own pipe type;
+        # and v1's riser models' presets get the collapse pressure some of them lacked.
+        "UPDATE presets SET inputs_json = json_remove(inputs_json, '$.corrosion_rate_lml_mm_per_yr', "
+        "'$.years_service', '$.internal_diameter_in', '$.start_column', '$.loss_mm', "
+        "'$.internal_design_pressure_psi', '$.bending_mx_ft_kips')",
+        "UPDATE presets SET inputs_json = json_set(inputs_json, '$.pipe_type', pipe_type) WHERE pipe_type IS NOT NULL",
+        "UPDATE presets SET inputs_json = json_set(inputs_json, '$.collapse_pressure_psi', 1996.0) "
+        "WHERE manufacturer IN ('FT-H', 'HMF', 'MR-6') AND json_extract(inputs_json, '$.collapse_pressure_psi') IS NULL",
+    )),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version

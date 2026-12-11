@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import { CHECKS, GROUPS, type Field, type InputKey } from "../assessment/inputFields";
-import { shownName, toDraft, type PresetForm } from "./presetForm";
+import { shownName, toDraft, type PresetForm, NOT_IN_PRESETS } from "./presetForm";
+import { errorText } from "@/lib/errors";
 
 type Props = {
   title: string;
@@ -49,7 +50,7 @@ export function PresetDialog({ title, start, editing, pipeTypes, models, mixed, 
     } catch (e) {
       if (e instanceof ApiFailure && e.body.problems?.length) {
         setProblems(Object.fromEntries(e.body.problems.map((p) => [String(p.loc[p.loc.length - 1]), p.msg])));
-      } else setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      } else setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -61,7 +62,7 @@ export function PresetDialog({ title, start, editing, pipeTypes, models, mixed, 
       const told = await deletePreset(editing.preset.id);
       onDeleted?.(`${told.name} deleted${told.scans_left ? `; the ${told.scans_left} scan${told.scans_left === 1 ? "" : "s"} filled from it keep their inputs` : ""}.`);
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -145,7 +146,7 @@ export function PresetDialog({ title, start, editing, pipeTypes, models, mixed, 
           {[...GROUPS, { title: "Checks to run", fields: CHECKS }].map((group) => (
             <section key={group.title}>
               <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.title}</h3>
-              {group.fields.map((field) => (
+              {group.fields.filter((field) => !NOT_IN_PRESETS.includes(field.key)).map((field) => (
                 <HeldRow
                   key={field.key}
                   field={field}

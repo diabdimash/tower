@@ -1,6 +1,6 @@
 # tests/test_updates.py
 """
-Updates (M11 slice 3): the shared latest.json read as v1 reads it, compared
+Updates: the shared latest.json read as v1 reads it, compared
 with the version running; an unreachable file is no news; and the installer
 shown is only ever the one the file names.
 """
@@ -35,7 +35,8 @@ def test_a_newer_version_is_news(tmp_path):
     news = check(f, '2.0.0')
     assert news.current == '2.0.0'
     assert news.update.model_dump() == {'version': '2.0.1', 'notes': ['Faster 3D'],
-                                        'installer': r'G:\Tower Updates\Setup_Tower2_2.0.1.exe', 'size_mb': 160.0}
+                                        'installer': r'G:\Tower Updates\Setup_Tower2_2.0.1.exe', 'size_mb': 160.0,
+                                        'sha256': None}
 
 
 def test_the_same_or_an_older_version_is_no_news(tmp_path):
@@ -81,6 +82,28 @@ def test_the_installer_is_shown_in_explorer(tmp_path, monkeypatch):
     monkeypatch.setattr(updates.sys, 'platform', 'win32')
     assert show_installer(f, '2.0.0').version == '2.0.1'
     assert started == [['explorer', f'/select,{installer}']]
+
+
+def test_an_installer_with_another_hash_is_not_shown(tmp_path, monkeypatch):
+    import hashlib
+    installer = tmp_path / 'Setup_Tower2_2.0.1.exe'
+    installer.write_bytes(b'MZ')
+    started = []
+    monkeypatch.setattr(updates.subprocess, 'Popen', lambda args: started.append(args))
+    good = hashlib.sha256(b'MZ').hexdigest()
+    assert show_installer(write(tmp_path / 'ok.json', entry('2.0.1', str(installer), [], sha256=good.upper())),
+                          '2.0.0').sha256 == good
+    with pytest.raises(NoUpdate, match='hash differs'):
+        show_installer(write(tmp_path / 'bad.json', entry('2.0.1', str(installer), [], sha256='0' * 64)), '2.0.0')
+    assert len(started) == 1
+
+
+def test_an_http_address_is_refused(tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr(updates.webbrowser, 'open', opened.append)
+    with pytest.raises(NoUpdate, match='only https'):
+        show_installer(write(tmp_path / 'latest.json', entry('2.0.1', 'HTTP://example.com/setup.exe', [])), '2.0.0')
+    assert opened == []
 
 
 def test_a_web_address_opens_in_the_browser(tmp_path, monkeypatch):

@@ -1,63 +1,93 @@
 // The sidebar: Go to, then one group per module. Corrosion has Scans (the scans in no batch, as the
-// Scans screen lists them) and Batches (every batch), with the most recent batches under it; Fatigue
-// has its flaws and flaw batches. Then Open package and Settings.
+// Scans screen lists them) and Batches (every batch), with the batches pinned under it; Fatigue has
+// its flaws and flaw batches, the same way. Only pinned batches are listed (lib/pins), and the one open
+// while it isn't pinned, so the sidebar never grows with the data folder. Then Import and Settings.
 // Presets, fatigue presets, histogram sources and the data folder are settings, with their own list.
-import { CircleDot, House, Layers, Package, ScanLine, Search, Settings, Spline } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+// It folds to a rail of icons by its own button, or while a screen needs the width (lib/sidebar).
+import { House, Layers, Moon, Pin, Package, PanelLeftClose, PanelLeftOpen, ScanLine, Search, Settings, Spline, Sun } from "lucide-react";
+import { useRef, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import { api, data } from "@/api/client";
 import { openPalette } from "@/components/CommandPalette";
 import { leaveTo } from "@/lib/leaving";
-import { openPackage } from "@/lib/openPackage";
+import { pickPackage } from "@/lib/openPackage";
+import { usePins } from "@/lib/pins";
+import { setSidebarOpenByHand, useSidebarFolded } from "@/lib/sidebar";
+import { setTheme, useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-const SHOWN = 5;   // batches listed under a module before "n more"
-
-type Counted = { id: string; name: string; n: number; created: string };
-
-// Batches that hold something first, newest first; empty ones only behind "n more"
-const byUse = (a: Counted, b: Counted) => Number(b.n > 0) - Number(a.n > 0) || b.created.localeCompare(a.created);
+type Counted = { id: string; name: string; n: number };
+type Lists = { scans: number; batchCount: number; flaws: number; flawBatchCount: number; batches: Counted[]; flawBatches: Counted[] };
 
 function useLists(location: string) {
-  const lists = useApi(() =>
-    Promise.all([
-      data(api.GET("/api/scans")),
-      data(api.GET("/api/batches")),
-      data(api.GET("/api/flaws")),
-      data(api.GET("/api/flaw-batches")),
-    ]).then(([scans, batches, flaws, flawBatches]) => ({
-      scans: scans.filter((s) => !s.batch_id).length,
-      batchCount: batches.length,
-      flaws: flaws.length,
-      batches: batches.map((b): Counted => ({ id: b.id, name: b.name, n: b.n_scans, created: b.created_at })).sort(byUse),
-      flawBatches: flawBatches.map((b): Counted => ({ id: b.id, name: b.name, n: b.n_flaws, created: b.created_at })).sort(byUse),
-    })),
-  );
+  // Counts and names only (/api/sidebar): read on every move, so it mustn't grow with the scans' states.
   // Lists change on other screens (a batch made, a scan imported): read them again on each move
-  const first = useRef(true);
-  const { reload } = lists;
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    reload();
-  }, [location, reload]);
-  return lists.state === "ready" ? lists.value : null;
+  const lists = useApi(
+    () =>
+      data(api.GET("/api/sidebar")).then((s): Lists => ({
+        scans: s.loose_scans,
+        batchCount: s.batches.length,
+        flaws: s.loose_flaws,
+        flawBatchCount: s.flaw_batches.length,
+        batches: s.batches,
+        flawBatches: s.flaw_batches,
+      })),
+    [location],
+  );
+  // The last counts stay up while they are read again, rather than blanking on every move
+  const last = useRef<Lists | null>(null);
+  if (lists.state === "ready") last.current = lists.value;
+  return last.current;
 }
 
 export function Sidebar() {
   const [location, navigate] = useLocation();
   const search = useSearch();
   const lists = useLists(location);
+  const pinnedBatches = usePins("batches");
+  const pinnedFlawBatches = usePins("flawBatches");
   const go = (to: string) => () => void leaveTo(navigate, to);
 
   const batchOfScan = location.startsWith("/scans") ? new URLSearchParams(search).get("batch") : null;
   const openBatch = location.match(/^\/batches\/([^/]+)/)?.[1] ?? batchOfScan;
   const openFlawBatch = location.match(/^\/flaw-batches\/([^/]+)/)?.[1] ?? null;
   const inSettings = location.startsWith("/settings");
+  const { folded, asked } = useSidebarFolded();
+  const theme = useTheme();
+  const night = (
+    <button
+      type="button"
+      aria-label={theme === "dark" ? "Day mode" : "Night mode"}
+      title={theme === "dark" ? "Day mode" : "Night mode"}
+      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+      className="grid size-7 place-items-center rounded-[4px] text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-4"
+    >
+      {theme === "dark" ? <Sun /> : <Moon />}
+    </button>
+  );
+
+  if (folded)
+    return (
+      <nav aria-label="Tower 2" className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 border-r bg-sidebar px-1.5 py-2">
+        <div className="flex h-9 items-center">
+          <span className="grid size-[22px] place-items-center rounded-[2px] bg-primary font-mono text-xs font-semibold text-primary-foreground">T</span>
+        </div>
+        <Row rail icon={<Search />} label="Go to… (Ctrl K)" onClick={openPalette} />
+        <Row rail icon={<House />} label="Home" active={location === "/"} onClick={go("/")} />
+        <ModuleHead rail kind="corrosion" label="Corrosion" />
+        <Row rail icon={<ScanLine />} label="Scans" active={location.startsWith("/scans") && !openBatch} onClick={go("/scans")} />
+        <Row rail icon={<Layers />} label="Batches" active={location.startsWith("/batches")} onClick={go("/batches")} />
+        <ModuleHead rail kind="fatigue" label="Fatigue" />
+        <Row rail icon={<Spline />} label="Flaws" active={location.startsWith("/flaws")} onClick={go("/flaws")} />
+        <Row rail icon={<Layers />} label="Flaw batches" active={location.startsWith("/flaw-batches")} onClick={go("/flaw-batches")} />
+        <div className="flex-1" />
+        {night}
+        <Row rail icon={<Settings />} label="Settings" active={inSettings} onClick={go("/settings")} />
+        <Row rail icon={<PanelLeftOpen />} label="Show the sidebar" onClick={() => setSidebarOpenByHand(true)} />
+      </nav>
+    );
 
   return (
     <nav aria-label="Tower 2" className="flex w-[232px] shrink-0 flex-col gap-0.5 border-r bg-sidebar p-2">
@@ -66,6 +96,10 @@ export function Sidebar() {
           T
         </span>
         <b className="font-semibold">Tower 2</b>
+        <span className="ml-auto">{night}</span>
+        <button type="button" aria-label="Fold the sidebar" className="rounded-[4px] p-1 text-muted-foreground hover:bg-hover hover:text-foreground" title={asked ? "Fold the sidebar (this screen needs the width)" : "Fold the sidebar to icons"} onClick={() => setSidebarOpenByHand(false)}>
+          <PanelLeftClose className="size-4" />
+        </button>
       </div>
       <Row icon={<Search />} label="Go to…" onClick={openPalette} end={<kbd className="t-kbd">Ctrl K</kbd>} />
       <Row icon={<House />} label="Home" active={location === "/"} onClick={go("/")} />
@@ -73,71 +107,40 @@ export function Sidebar() {
       <ModuleHead kind="corrosion" label="Corrosion" />
       <Row icon={<ScanLine />} label="Scans" count={lists?.scans} active={location.startsWith("/scans") && !openBatch} onClick={go("/scans")} />
       <Row icon={<Layers />} label="Batches" count={lists?.batchCount} active={location === "/batches"} onClick={go("/batches")} />
-      <Nested
-        items={lists?.batches}
-        open={openBatch}
-        icon={<Layers />}
-        to={(id) => `/batches/${id}`}
-        more={(n) => `${n} more batches`}
-        all="/batches"
-        allLabel={null}
-        allActive={false}
-        go={go}
-      />
+      <Nested items={lists?.batches} pinned={pinnedBatches} open={openBatch} to={(id) => `/batches/${id}`} go={go} />
 
       <ModuleHead kind="fatigue" label="Fatigue" />
-      <Row icon={<Spline />} label="Flaws" count={lists?.flaws} active={location.startsWith("/flaws")} onClick={go("/flaws")} />
-      <Nested
-        items={lists?.flawBatches}
-        open={openFlawBatch}
-        icon={<Layers />}
-        to={(id) => `/flaw-batches/${id}`}
-        more={(n) => `${n} more flaw batches`}
-        all="/flaw-batches"
-        allLabel="All flaw batches"
-        allActive={location === "/flaw-batches"}
-        go={go}
-      />
+      <Row icon={<Spline />} label="Flaws" count={lists?.flaws} active={location.startsWith("/flaws") && !openFlawBatch} onClick={go("/flaws")} />
+      <Row icon={<Layers />} label="Flaw batches" count={lists?.flawBatchCount} active={location === "/flaw-batches"} onClick={go("/flaw-batches")} />
+      <Nested items={lists?.flawBatches} pinned={pinnedFlawBatches} open={openFlawBatch} to={(id) => `/flaw-batches/${id}`} go={go} />
 
       <div className="flex-1" />
-      <Row icon={<Package />} label="Open package…" onClick={pickPackage} />
+      <Row icon={<Package />} label="Import…" onClick={pickPackage} />
       <Row icon={<Settings />} label="Settings" active={inSettings} onClick={go("/settings")} />
     </nav>
   );
 }
 
-function Nested(props: {
-  items: Counted[] | undefined;
-  open: string | null;
-  icon: ReactNode;
-  to: (id: string) => string;
-  more: (n: number) => string;
-  all: string;
-  allLabel: string | null;
-  allActive: boolean;
-  go: (to: string) => () => void;
-}) {
-  const { items, open, icon, to, more, all, allLabel, allActive, go } = props;
+/** Pinned batches in the order they were pinned, then the open batch if it isn't pinned (highlighted as open; it goes when left). */
+function Nested(props: { items: Counted[] | undefined; pinned: string[]; open: string | null; to: (id: string) => string; go: (to: string) => () => void }) {
+  const { items, pinned, open, to, go } = props;
   if (!items) return null;
-  // The open one always shows, even when it isn't among the first few
-  const shown = items.slice(0, SHOWN).filter((b) => b.n > 0);
-  const current = items.find((b) => b.id === open);
-  if (current && !shown.includes(current)) shown.push(current);
-  const rest = items.length - shown.length;
+  const byId = new Map(items.map((b) => [b.id, b]));
+  const shown = pinned.map((id) => byId.get(id)).filter((b): b is Counted => !!b);
+  const current = open && !pinned.includes(open) ? byId.get(open) : undefined;
   return (
     <>
       {shown.map((b) => (
-        <Row key={b.id} nested icon={icon} label={b.name} count={b.n} active={b.id === open} onClick={go(to(b.id))} />
+        <Row key={b.id} nested icon={<Pin />} label={b.name} count={b.n} active={b.id === open} onClick={go(to(b.id))} />
       ))}
-      {rest > 0 && <Row nested icon={<CircleDot />} label={more(rest)} active={allActive} onClick={go(all)} />}
-      {rest <= 0 && items.length > 0 && allLabel && <Row nested icon={<CircleDot />} label={allLabel} active={allActive} onClick={go(all)} />}
+      {current && <Row nested icon={<Layers />} label={current.name} count={current.n} active onClick={go(to(current.id))} />}
     </>
   );
 }
 
-function ModuleHead({ kind, label }: { kind: "corrosion" | "fatigue"; label: string }) {
+function ModuleHead({ kind, label, rail }: { kind: "corrosion" | "fatigue"; label: string; rail?: boolean }) {
   return (
-    <div className="flex items-center gap-2 px-2 pt-3.5 pb-1">
+    <div className={cn("flex items-center gap-2 pt-3.5 pb-1", rail ? "justify-center" : "px-2")} title={rail ? label : undefined}>
       <span
         className={cn(
           "grid size-[18px] place-items-center rounded-[2px] text-surface [&_svg]:size-3",
@@ -146,7 +149,7 @@ function ModuleHead({ kind, label }: { kind: "corrosion" | "fatigue"; label: str
       >
         {kind === "corrosion" ? <ScanLine /> : <Spline />}
       </span>
-      <span className="t-label text-ink-2">{label}</span>
+      {!rail && <span className="t-label text-ink-2">{label}</span>}
     </div>
   );
 }
@@ -158,9 +161,26 @@ function Row(props: {
   end?: ReactNode;
   active?: boolean;
   nested?: boolean;
+  rail?: boolean;   // the folded sidebar: the icon alone, the label as its tooltip
   onClick: () => void;
 }) {
-  const { icon, label, count, end, active, nested, onClick } = props;
+  const { icon, label, count, end, active, nested, rail, onClick } = props;
+  if (rail)
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-current={active ? "page" : undefined}
+        aria-label={label}
+        title={label}
+        className={cn(
+          "grid size-8 shrink-0 place-items-center rounded-[4px] text-ink-2 hover:bg-hover hover:text-foreground [&_svg]:size-4",
+          active && "bg-surface text-foreground shadow-[0_0_0_1px_var(--border)] hover:bg-surface",
+        )}
+      >
+        {icon}
+      </button>
+    );
   return (
     <button
       type="button"
@@ -181,13 +201,3 @@ function Row(props: {
   );
 }
 
-function pickPackage() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".corr,.flaw";
-  input.onchange = () => {
-    const file = input.files?.[0];
-    if (file) openPackage({ file });
-  };
-  input.click();
-}

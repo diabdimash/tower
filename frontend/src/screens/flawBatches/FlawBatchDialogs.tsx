@@ -6,7 +6,7 @@ import { Loader2, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  ApiFailure, createFlawBatch, deleteFlawBatch, fetchFlawBatchDeletion, fetchFlaws, moveFlaws, renameFlawBatch,
+  createFlawBatch, deleteFlawBatch, fetchFlawBatchDeletion, fetchFlaws, moveFlaws, renameFlawBatch,
   type FlawBatch, type FlawBatchDeletion, type FlawRow,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
 import { defaultBatchName } from "../batches/batchNames";
+import { errorText } from "@/lib/errors";
+import { plural } from "@/lib/format";
 
-const countFormat = new Intl.NumberFormat();
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
-const plural = (n: number, one: string) => `${countFormat.format(n)} ${one}${n === 1 ? "" : "s"}`;
 
 /** New (no batch given) or rename. */
 export function FlawBatchForm({ batch, onClose, onSaved }: { batch?: FlawBatch; onClose: () => void; onSaved: (b: FlawBatch) => void }) {
@@ -31,7 +30,7 @@ export function FlawBatchForm({ batch, onClose, onSaved }: { batch?: FlawBatch; 
       const desc = description.trim() || null;
       onSaved(batch ? await renameFlawBatch(batch.id, name.trim(), desc) : await createFlawBatch(name.trim(), desc));
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -79,7 +78,7 @@ export function DeleteFlawBatch({ batch, onClose, onDeleted }: { batch: FlawBatc
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    fetchFlawBatchDeletion(batch.id).then(setTold, (e: unknown) => setFailed(why(e)));
+    fetchFlawBatchDeletion(batch.id).then(setTold, (e: unknown) => setFailed(errorText(e)));
   }, [batch.id]);
 
   async function remove() {
@@ -89,7 +88,7 @@ export function DeleteFlawBatch({ batch, onClose, onDeleted }: { batch: FlawBatc
       await deleteFlawBatch(batch.id, withFlaws);
       onDeleted();
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -147,7 +146,7 @@ export function AddFlaws({ batch, onClose, onAdded }: { batch: FlawBatch; onClos
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    fetchFlaws().then((rows) => setFlaws(rows.filter((r) => r.batch?.id !== batch.id)), (e: unknown) => setFailed(why(e)));
+    fetchFlaws().then((rows) => setFlaws(rows.filter((r) => r.batch?.id !== batch.id)), (e: unknown) => setFailed(errorText(e)));
   }, [batch.id]);
 
   const shown = useMemo(() => {
@@ -163,7 +162,7 @@ export function AddFlaws({ batch, onClose, onAdded }: { batch: FlawBatch; onClos
       await moveFlaws(batch.id, ids);
       onAdded(ids.length);
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }

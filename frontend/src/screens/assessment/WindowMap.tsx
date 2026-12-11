@@ -145,7 +145,7 @@ function option(view: WindowView, height: number, marks: Marks | null): echarts.
   };
 }
 
-/** A CSS colour (a token, say) as the canvas takes it. */
+/** A CSS colour (for example, a token) as the canvas takes it. */
 function colourOf(css: string): string {
   const probe = document.createElement("span");
   probe.style.color = css;

@@ -1,6 +1,6 @@
 # backend/services/packages.py
 """
-Writing and reading packages (M7, ADR 0009; the format is in
+Writing and reading packages (ADR 0009; the format is in
 domain/package.py).
 
 A package is written from what is stored, nothing recomputed: each scan's
@@ -22,6 +22,7 @@ import io
 import json
 import os
 import platform
+import re
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -52,6 +53,9 @@ class PackageTooNew(UnreadablePackage):
 
 class DamagedPackage(UnreadablePackage):
     """Part of the package is missing or doesn't match its fingerprint."""
+
+
+_ID = re.compile(r'[A-Za-z0-9_-]{1,64}')   # as ScanStore takes them
 
 
 def scan_file(scan_id: str) -> str:
@@ -181,6 +185,9 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None, chec
             raise DamagedPackage(f'{label} has a manifest this Tower cannot read: {_first(e)}') from None
         if len(set(manifest.scan_ids)) != len(manifest.scan_ids):
             raise DamagedPackage(f'{label} lists a scan twice')
+        odd = [i for i in manifest.scan_ids if not _ID.fullmatch(i)]
+        if odd:   # ids name folders on this machine (ScanStore), so only plain ones are taken
+            raise DamagedPackage(f'{label} lists a scan id this Tower cannot take: {odd[0][:80]!r}')
         scans: Dict[str, PackagedScan] = {}
         for i, scan_id in enumerate(manifest.scan_ids):
             report(i / max(1, len(manifest.scan_ids)), scan_id)
@@ -194,6 +201,8 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None, chec
             for v in scan.versions:
                 if not check_readings:   # opened and checked before: its records only
                     break
+                if not _ID.fullmatch(v.fingerprint):
+                    raise DamagedPackage(f"{label}: {scan.scan.name}'s readings version {v.number} has a malformed fingerprint")
                 if not v.packed or v.fingerprint in checked:
                     continue
                 member = readings_member(scan_id, v.fingerprint)
@@ -215,9 +224,42 @@ def read_package(path: Path, report: Report = lambda fraction, stage: None, chec
 
 def open_package_zip(path: Path, label: str) -> zipfile.ZipFile:
     try:
-        return zipfile.ZipFile(path)
+        z = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as e:
         raise UnreadablePackage(f'{label} is not a package (not a zip file: {e})') from None
+    try:
+        check_sizes(z, label)
+    except DamagedPackage:
+        z.close()
+        raise
+    return z
+
+
+# Members are read whole into memory, so their stated sizes are checked first (zipfile never inflates
+# a member past its stated size). Tower's own packages compress about 20 to 1 at most; a zip bomb, 1000.
+MAX_MEMBER_BYTES = 1 << 30
+MAX_PACKAGE_BYTES = 16 << 30
+MAX_RATIO = 200
+RATIO_FROM_BYTES = 1 << 20   # small members can compress further without harm
+
+
+def check_sizes(z: zipfile.ZipFile, label: str) -> None:
+    total = 0
+    for m in z.infolist():
+        total += m.file_size
+        if m.file_size > MAX_MEMBER_BYTES or (m.file_size > RATIO_FROM_BYTES
+                                              and m.file_size > MAX_RATIO * max(1, m.compress_size)):
+            raise DamagedPackage(f'{label}: {m.filename} unpacks to {m.file_size >> 20} MB, '
+                                 f'far more than a package holds')
+    if total > MAX_PACKAGE_BYTES:
+        raise DamagedPackage(f'{label} unpacks to {total >> 30} GB, far more than a package holds')
+
+
+def small_manifest(z: zipfile.ZipFile) -> bytes:
+    """The manifest, read only when its stated size is a manifest's (before the package is checked)."""
+    if z.getinfo(MANIFEST).file_size > RATIO_FROM_BYTES * 16:
+        raise ValueError('the manifest is too large')
+    return z.read(MANIFEST)
 
 
 def package_header(z: zipfile.ZipFile, label: str, kind: PackageKind) -> Dict[str, Any]:
@@ -250,7 +292,7 @@ def package_kind(path: Path) -> Optional[str]:
     """What a v2 package says it carries ('corr', 'flaw'), before checking it; None when it doesn't say."""
     try:
         with zipfile.ZipFile(path) as z:
-            return json.loads(z.read(MANIFEST)).get('kind')
+            return json.loads(small_manifest(z)).get('kind')
     except Exception:   # not a package at all, or v1's: reading it says why
         return None
 

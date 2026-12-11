@@ -5,8 +5,9 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from backend.domain.flaw_view import FlawRow
-from backend.domain.home import (FLAWS_NEEDING_ASSESSMENT, CorrosionGroup, FatigueGroup, FlawGroup, FlawLowest, FlawsOverview,
-                                 FlawSummary, Home, ModuleCorrosion, ModuleFatigue)
+from backend.domain.home import (FLAWS_NEEDING_ASSESSMENT, CorrosionGroup, FatigueGroup, FlawGroup, FlawLowest,
+                                 FlawSummary, FlawsOverview, Home, ModuleCorrosion, ModuleFatigue, Sidebar,
+                                 SidebarBatch)
 from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
 from backend.services.batches import BatchService, summarise
 from backend.services.flaws import FlawService
@@ -28,13 +29,22 @@ class HomeService:
     def home(self) -> Home:
         return Home(limits=REMAINING_LIFE_LIMITS, corrosion=self._corrosion(), fatigue=self._fatigue())
 
+    def sidebar(self) -> Sidebar:
+        """Counts and names only: no states or answers, so it stays quick however many scans there are."""
+        return Sidebar(
+            loose_scans=self.batch_service.scans.count_in_no_batch(),
+            batches=[SidebarBatch(id=b.id, name=b.name, n=b.n_scans) for b in self.batches.list()],
+            loose_flaws=self.flaw_service.flaws.count_in_no_batch(),
+            flaw_batches=[SidebarBatch(id=b.id, name=b.name, n=b.n_flaws) for b in self.flaw_batches.list()])
+
     def _corrosion(self) -> ModuleCorrosion:
         scans = self.batch_service.scans.list()
-        rows = {r.scan.id: r for r in self.batch_service.rows([s.id for s in scans])}
+        rows = {r.scan.id: r for r in self.batch_service.rows([s.id for s in scans], scans)}
         groups: List[CorrosionGroup] = []
         batches = sorted(self.batches.list(), key=lambda b: _aware(b.created_at), reverse=True)
+        members = self.batches.all_scan_ids()
         for b in batches:
-            ids = self.batches.scan_ids(b.id)
+            ids = members.get(b.id, [])
             if ids:
                 groups.append(CorrosionGroup(id=b.id, name=b.name, summary=summarise([rows[i] for i in ids])))
         loose = [rows[s.id] for s in scans if s.batch_id is None]

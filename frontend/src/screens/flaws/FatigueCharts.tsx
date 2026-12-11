@@ -1,39 +1,42 @@
-// An answer's four charts: the crack's growth (a and 2c by year, two strips
-// sharing the year axis rather than two scales on one), the FAD with the
-// crack's path, ΔK by year, and the stress histogram it was assessed against.
-// Loaded in its own chunk, with ECharts, when results are first shown.
-import { BarChart, LineChart, ScatterChart } from "echarts/charts";
+// A fatigue answer's charts: the FAD with the crack's path, the crack's growth, and the largest ΔK by year.
+// Growth is two strips sharing the year axis (depth a over length 2c) rather than two scales on one chart.
+// Drawn like the crack card: thin lines, mono numbers, italic symbols, dashed references. The stress
+// histogram is drawn beside the inputs, not here. Loaded in its own chunk, with ECharts.
+import { LineChart, ScatterChart } from "echarts/charts";
 import { AxisPointerComponent, GridComponent, LegendComponent, MarkLineComponent, TitleComponent, TooltipComponent } from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 
-import type { GrowthHistory, HistogramBins } from "@/api/client";
+import type { GrowthHistory } from "@/api/client";
 
 import { onSchemeChange, tokens } from "../assessment/chartColors";
 import { chartData } from "./answers";
+import { Card } from "./ChartCard";
 
 echarts.use([
-  LineChart, ScatterChart, BarChart, GridComponent, LegendComponent, TooltipComponent, MarkLineComponent, TitleComponent,
+  LineChart, ScatterChart, GridComponent, LegendComponent, TooltipComponent, MarkLineComponent, TitleComponent,
   AxisPointerComponent, CanvasRenderer,
 ]);
 
 type T = ReturnType<typeof tokens>;
-const FONT = "Inter Variable, ui-sans-serif, system-ui, sans-serif";
+type Option = echarts.EChartsCoreOption;
+const SANS = "Geist Variable, Segoe UI, system-ui, sans-serif";
+const MONO = "Geist Mono Variable, Consolas, ui-monospace, monospace";
 const n1 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const n2 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 const n3 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
-const count = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
+/** An axis as the drawing's dimensions: mono numbers, its symbol in italic, a recessive grid. */
 const axis = (t: T, name: string, extra: object = {}) => ({
   name,
   nameLocation: "middle",
-  nameGap: 30,
-  nameTextStyle: { color: t.muted, fontSize: 11 },
-  axisLabel: { color: t.muted, fontSize: 11 },
-  axisLine: { lineStyle: { color: t.grid } },
-  axisTick: { lineStyle: { color: t.grid } },
-  splitLine: { lineStyle: { color: t.grid } },
+  nameGap: 26,
+  nameTextStyle: { color: t.ink2, fontSize: 11, fontStyle: "italic", fontFamily: SANS },
+  axisLabel: { color: t.muted, fontSize: 10, fontFamily: MONO },
+  axisLine: { lineStyle: { color: t.ink2, width: 0.75 } },
+  axisTick: { lineStyle: { color: t.ink2, width: 0.75 }, length: 3 },
+  splitLine: { lineStyle: { color: t.grid, width: 0.5 } },
   ...extra,
 });
 const tooltip = (t: T, extra: object) => ({
@@ -42,13 +45,20 @@ const tooltip = (t: T, extra: object) => ({
   textStyle: { color: t.text, fontSize: 12 },
   ...extra,
 });
+const reference = (t: T, label: string, at: { xAxis?: number; yAxis?: number }) => ({
+  silent: true,
+  symbol: "none",
+  lineStyle: { color: t.muted, type: [4, 3], width: 0.75 },
+  label: { color: t.muted, fontSize: 10, fontFamily: MONO, formatter: label },
+  data: [at],
+});
 
-function Chart({ option, height, label }: { option: (t: T) => echarts.EChartsCoreOption; height: number; label: string }) {
+function Chart({ option, height, label }: { option: (t: T) => Option; height: number; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
-  const make = useRef(option);
-  make.current = option;
-  const draw = () => chart.current?.setOption({ animation: false, textStyle: { fontFamily: FONT }, ...make.current(tokens()) }, { notMerge: true });
+  const made = useRef(option);
+  made.current = option;
+  const draw = () => chart.current?.setOption({ animation: false, textStyle: { fontFamily: SANS }, ...made.current(tokens()) }, { notMerge: true });
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -64,134 +74,115 @@ function Chart({ option, height, label }: { option: (t: T) => echarts.EChartsCor
       chart.current = null;
     };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(draw);   // the props it draws may have changed
+  useEffect(draw, [option]);   // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={box} role="img" aria-label={label} style={{ height }} />;
-}
-
-export function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="min-w-0 rounded-md border bg-surface px-4 py-3">
-      <h3 className="text-[13px] font-semibold">{title}</h3>
-      {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      {children}
-    </section>
-  );
 }
 
 type Props = {
   growth: GrowthHistory;
-  bins: HistogramBins | null;
   wallMm: number;
   finalLr: number | null;
   finalKr: number | null;
   thresholdDeltaK: number | null;
   lead?: ReactNode;          // a card before the charts (the crack in the wall, on the flaw's page)
-  histogram?: boolean;       // false where the histogram is drawn beside the inputs
 };
 
-export default function FatigueCharts({ growth, bins, wallMm, finalLr, finalKr, thresholdDeltaK, lead, histogram: withHistogram = true }: Props) {
-  const d = chartData(growth);
+export default function FatigueCharts({ growth, wallMm, finalLr, finalKr, thresholdDeltaK, lead }: Props) {
+  const d = useMemo(() => chartData(growth), [growth]);
   const years = Math.max(0, ...d.depth.map((p) => p[0]));
 
-  const crack = (t: T): echarts.EChartsCoreOption => ({
-    title: [
-      { text: "Depth a (mm)", left: 0, top: 0, textStyle: { fontSize: 11, fontWeight: 500, color: t.muted } },
-      { text: "Length 2c (mm)", left: 0, top: 138, textStyle: { fontSize: 11, fontWeight: 500, color: t.muted } },
-    ],
-    grid: [
-      { left: 44, right: 16, top: 20, height: 96 },
-      { left: 44, right: 16, top: 158, height: 96 },
-    ],
-    xAxis: [0, 1].map((i) => axis(t, i === 1 ? "Years" : "", { type: "value", gridIndex: i, min: 0, max: years || undefined, axisLabel: { show: i === 1, color: t.muted, fontSize: 11, formatter: (v: number) => n1.format(v) }, splitLine: { show: false } })),
-    yAxis: [0, 1].map((i) => axis(t, "", { type: "value", gridIndex: i, scale: true, splitNumber: 3 })),
-    axisPointer: { link: [{ xAxisIndex: "all" }], lineStyle: { color: t.muted } },
-    tooltip: tooltip(t, {
-      trigger: "axis",
-      formatter: (ps: { seriesName: string; data: [number, number] }[]) =>
-        ps.length ? [`Year ${n2.format(ps[0]!.data[0])}`, ...ps.map((p) => `${p.seriesName}&nbsp;&nbsp;<b>${n3.format(p.data[1])} mm</b>`)].join("<br/>") : "",
-    }),
-    series: [
-      {
-        type: "line", name: "Depth a", xAxisIndex: 0, yAxisIndex: 0, data: d.depth, color: t.series, showSymbol: false, lineStyle: { width: 2 },
-        markLine: wallMm > 0 && Math.max(...d.depth.map((p) => p[1])) > wallMm * 0.5
-          ? { silent: true, symbol: "none", lineStyle: { color: t.muted, type: "dashed" }, label: { color: t.muted, fontSize: 10, formatter: "wall" }, data: [{ yAxis: wallMm }] }
-          : undefined,
-      },
-      { type: "line", name: "Length 2c", xAxisIndex: 1, yAxisIndex: 1, data: d.length, color: t.series, showSymbol: false, lineStyle: { width: 2 } },
-    ],
-  });
-
-  const fad = (t: T): echarts.EChartsCoreOption => {
-    const lrMax = Math.max(1.2, ...d.fadCurve.map((p) => p[0]), ...d.designPath.map((p) => p[0]), ...d.cyclicPath.map((p) => p[0]));
-    const final = finalLr !== null && finalKr !== null ? [[finalLr, finalKr]] : [];
-    return {
-      legend: { top: 0, right: 0, itemWidth: 14, itemHeight: 8, textStyle: { color: t.muted, fontSize: 11 }, data: ["FAD boundary", "Design load", "Histogram stresses", "Final"] },
-      grid: { left: 44, right: 16, top: 28, bottom: 40 },
-      xAxis: axis(t, "Lr", { type: "value", min: 0, max: Math.ceil(lrMax * 10) / 10 }),
-      yAxis: axis(t, "Kr", { type: "value", min: 0, max: 1.2, nameGap: 32 }),
-      tooltip: tooltip(t, {
-        trigger: "item",
-        formatter: (p: { seriesName: string; data: [number, number] }) => `${p.seriesName}<br/>Lr <b>${n3.format(p.data[0])}</b> · Kr <b>${n3.format(p.data[1])}</b>`,
+  const crack = useMemo(
+    () =>
+      (t: T): Option => ({
+        grid: [
+          { left: 48, right: 12, top: 10, height: 104 },
+          { left: 48, right: 12, top: 146, height: 104 },
+        ],
+        xAxis: [0, 1].map((i) =>
+          axis(t, i === 1 ? "years" : "", {
+            type: "value", gridIndex: i, min: 0, max: years || undefined,
+            axisLabel: { show: i === 1, color: t.muted, fontSize: 10, fontFamily: MONO, formatter: (v: number) => n1.format(v) },
+            splitLine: { show: false },
+          }),
+        ),
+        yAxis: [0, 1].map((i) => axis(t, i === 0 ? "a, mm" : "2c, mm", { type: "value", gridIndex: i, scale: true, splitNumber: 3, nameGap: 34 })),
+        axisPointer: { link: [{ xAxisIndex: "all" }], lineStyle: { color: t.muted, width: 0.75 } },
+        tooltip: tooltip(t, {
+          trigger: "axis",
+          formatter: (ps: { seriesName: string; data: [number, number] }[]) => {
+            const lines = ps;
+            return lines.length ? [`Year ${n2.format(lines[0]!.data[0])}`, ...lines.map((p) => `${p.seriesName}&nbsp;&nbsp;<b>${n3.format(p.data[1])} mm</b>`)].join("<br/>") : "";
+          },
+        }),
+        series: [
+          {
+            type: "line", name: "Depth a", xAxisIndex: 0, yAxisIndex: 0, data: d.depth, color: t.series, showSymbol: false, lineStyle: { width: 1.5 },
+            markLine: wallMm > 0 && Math.max(...d.depth.map((p) => p[1])) > wallMm * 0.5 ? reference(t, "B", { yAxis: wallMm }) : undefined,
+          },
+          { type: "line", name: "Length 2c", xAxisIndex: 1, yAxisIndex: 1, data: d.length, color: t.series, showSymbol: false, lineStyle: { width: 1.5 } },
+        ],
       }),
-      series: [
-        { type: "line", name: "FAD boundary", data: d.fadCurve, color: t.text, showSymbol: false, lineStyle: { width: 2 }, z: 1 },
-        { type: "scatter", name: "Design load", data: d.designPath, color: t.series, symbolSize: 5, z: 2 },
-        { type: "scatter", name: "Histogram stresses", data: d.cyclicPath, color: t.series2, symbolSize: 4, z: 2 },
-        { type: "scatter", name: "Final", data: final, color: t.text, symbolSize: 11, itemStyle: { borderColor: t.surface, borderWidth: 2 }, z: 3 },
-      ],
-    };
-  };
-
-  const deltaK = (t: T): echarts.EChartsCoreOption => ({
-    grid: { left: 52, right: 16, top: 16, bottom: 40 },
-    xAxis: axis(t, "Years", { type: "value", min: 0, max: years || undefined, axisLabel: { color: t.muted, fontSize: 11, formatter: (v: number) => n1.format(v) }, splitLine: { show: false } }),
-    yAxis: axis(t, "ΔK (MPa√mm)", { type: "value", scale: true, nameGap: 40 }),
-    tooltip: tooltip(t, {
-      trigger: "axis",
-      formatter: (ps: { data: [number, number] }[]) => (ps[0] ? `Year ${n2.format(ps[0].data[0])}<br/>Largest ΔK <b>${n1.format(ps[0].data[1])} MPa√mm</b>` : ""),
-    }),
-    series: [
-      {
-        type: "line", name: "ΔK", data: d.deltaK, color: t.series, showSymbol: d.deltaK.length <= 60, symbolSize: 5, lineStyle: { width: 2 },
-        markLine: thresholdDeltaK
-          ? { silent: true, symbol: "none", lineStyle: { color: t.muted, type: "dashed" }, label: { color: t.muted, fontSize: 10, formatter: "ΔK threshold" }, data: [{ yAxis: thresholdDeltaK }] }
-          : undefined,
+    [d, years, wallMm],
+  );
+  const fad = useMemo(
+    () =>
+      (t: T): Option => {
+        const lrMax = Math.max(1.2, ...d.fadCurve.map((p) => p[0]), ...d.designPath.map((p) => p[0]), ...d.cyclicPath.map((p) => p[0]));
+        const final = finalLr !== null && finalKr !== null ? [[finalLr, finalKr]] : [];
+        return {
+          legend: { top: 0, right: 0, itemWidth: 14, itemHeight: 6, itemGap: 10, textStyle: { color: t.muted, fontSize: 11 }, data: ["FAD boundary", "Design load", "Histogram stresses"] },
+          grid: { left: 40, right: 12, top: 26, bottom: 34 },
+          xAxis: axis(t, "Lr", { type: "value", min: 0, max: Math.ceil(lrMax * 10) / 10 }),
+          yAxis: axis(t, "Kr", { type: "value", min: 0, max: 1.2, nameGap: 28 }),
+          tooltip: tooltip(t, {
+            trigger: "item",
+            formatter: (p: { seriesName: string; data: [number, number] }) => `${p.seriesName}<br/>Lr <b>${n3.format(p.data[0])}</b> · Kr <b>${n3.format(p.data[1])}</b>`,
+          }),
+          series: [
+            { type: "line", name: "FAD boundary", data: d.fadCurve, color: t.text, showSymbol: false, lineStyle: { width: 1.25 }, z: 1 },
+            { type: "line", name: "Design load", data: d.designPath, color: t.series, showSymbol: false, lineStyle: { width: 1.5 }, z: 2 },
+            { type: "scatter", name: "Histogram stresses", data: d.cyclicPath, color: t.series2, symbolSize: 3, itemStyle: { opacity: 0.7 }, z: 2 },
+            { type: "scatter", name: "Final", data: final, color: t.surface, symbolSize: 9, itemStyle: { borderColor: t.text, borderWidth: 1.25 }, z: 3 },
+          ],
+        };
       },
-    ],
-  });
-
-  const histogram = (t: T): echarts.EChartsCoreOption => {
-    const kept = bins ? bins.stress_ranges_mpa.map((s, i) => [s, bins.cycle_counts[i] ?? 0] as const).filter(([, c]) => c > 0) : [];
-    return {
-      grid: { left: 52, right: 16, top: 16, bottom: 40 },
-      xAxis: axis(t, "Stress range (MPa)", { type: "category", data: kept.map(([s]) => n1.format(s)), axisLabel: { color: t.muted, fontSize: 11, hideOverlap: true }, splitLine: { show: false } }),
-      yAxis: axis(t, "Cycles a year", { type: "log", nameGap: 40, axisLabel: { color: t.muted, fontSize: 11, formatter: (v: number) => (v >= 1000 ? `1e${Math.round(Math.log10(v))}` : count.format(v)) } }),
-      tooltip: tooltip(t, {
-        trigger: "axis",
-        axisPointer: { type: "shadow" },
-        formatter: (ps: { name: string; data: number }[]) => (ps[0] ? `${ps[0].name} MPa<br/><b>${count.format(ps[0].data)}</b> cycles a year` : ""),
+    [d, finalLr, finalKr],
+  );
+  const deltaK = useMemo(
+    () =>
+      (t: T): Option => ({
+        grid: { left: 48, right: 12, top: 12, bottom: 34 },
+        xAxis: axis(t, "years", { type: "value", min: 0, max: years || undefined, axisLabel: { color: t.muted, fontSize: 10, fontFamily: MONO, formatter: (v: number) => n1.format(v) }, splitLine: { show: false } }),
+        yAxis: axis(t, "ΔK, MPa√mm", { type: "value", scale: true, nameGap: 36 }),
+        tooltip: tooltip(t, {
+          trigger: "axis",
+          formatter: (ps: { seriesName: string; data: [number, number] }[]) => {
+            const p = ps.find((x) => x.seriesName === "ΔK");
+            return p ? `Year ${n2.format(p.data[0])}<br/>Largest ΔK <b>${n1.format(p.data[1])} MPa√mm</b>` : "";
+          },
+        }),
+        series: [
+          {
+            type: "line", name: "ΔK", data: d.deltaK, color: t.series, showSymbol: false, lineStyle: { width: 1.5 },
+            markLine: thresholdDeltaK ? reference(t, "ΔKth", { yAxis: thresholdDeltaK }) : undefined,
+          },
+        ],
       }),
-      series: [{ type: "bar", data: kept.map(([, c]) => c), color: t.series, barCategoryGap: "20%", itemStyle: { borderRadius: [2, 2, 0, 0] } }],
-    };
-  };
+    [d, years, thresholdDeltaK],
+  );
 
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(24rem,1fr))]">
+    <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(26rem,1fr))]">
       {lead}
-      <Card title="Failure assessment diagram" note="The crack's path at the design load and at each histogram stress; failure where it reaches the boundary">
-        <Chart option={fad} height={290} label="The FAD boundary with the crack's path and its final point" />
+      <Card title="Failure assessment diagram" note="the crack's path; it fails where it reaches the boundary">
+        <Chart option={fad} height={280} label="The FAD boundary with the crack's path and its final point" />
       </Card>
-      <Card title="Crack growth">
-        <Chart option={crack} height={290} label="The crack's depth a and length 2c by year" />
+      <Card title="Crack growth" note="depth over length, by year">
+        <Chart option={crack} height={286} label="The crack's depth a and length 2c by year" />
       </Card>
-      <Card title="ΔK by year" note="Its peak through time: the largest ΔK in each year (or shorter stretch, for a short life), from the histogram's highest stress ranges">
-        <Chart option={deltaK} height={260} label="The stress intensity range ΔK by year" />
+      <Card title="ΔK by year" note="the largest in each year, from the histogram's highest stress ranges">
+        <Chart option={deltaK} height={250} label="The stress intensity range ΔK by year" />
       </Card>
-      {withHistogram && (
-        <Card title="Stress histogram" note={bins ? undefined : "Its bins couldn't be read"}>
-          <Chart option={histogram} height={260} label="The stress histogram assessed against: cycles a year by stress range" />
-        </Card>
-      )}
     </div>
   );
 }

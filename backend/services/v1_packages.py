@@ -1,6 +1,6 @@
 # backend/services/v1_packages.py
 """
-v1's .corr packages (M7 slice 7): format 1 (a batch's inputs in a presets
+v1's .corr packages: format 1 (a batch's inputs in a presets
 table by preset name) and format 2 (each item's own inputs), a batch or one
 session, as v1's SharingService wrote them. Opening one turns it into a v2
 package (format 3) by the v1 import's rules (ADR 0004, services/v1_import.py)
@@ -30,7 +30,8 @@ from backend.domain.package import (PACKAGE_FORMAT, PackagedBatch, PackagedScan,
 from backend.domain.preset import Preset
 from backend.domain.scan import Scan
 from backend.domain.v1_import import convert_inputs, v2_id
-from backend.services.packages import MANIFEST, DamagedPackage, UnreadablePackage, readings_member, scan_file
+from backend.services.packages import (MANIFEST, DamagedPackage, UnreadablePackage, check_sizes, readings_member,
+                                       scan_file, small_manifest)
 from backend.services.v1_import import _v1_result
 from backend.store.scans import write_grid
 from backend.store.v1_folder import grid_from_v1_frame
@@ -42,7 +43,7 @@ def v1_format(path: Path) -> Optional[int]:
     """The package's format when it is one of v1's (1 or 2), else None."""
     try:
         with zipfile.ZipFile(path) as z:
-            version = json.loads(z.read(MANIFEST)).get('format_version')
+            version = json.loads(small_manifest(z)).get('format_version')
     except Exception:   # not a package at all: read_package says why
         return None
     return version if isinstance(version, int) and version < PACKAGE_FORMAT else None
@@ -53,6 +54,7 @@ def convert_v1_package(source: Path, target: Path, label: str, presets_here: Seq
     """Write v1's package at source as a v2 package at target; label names it in any refusal."""
     try:
         with zipfile.ZipFile(source) as z, tempfile.TemporaryDirectory() as tmp:
+            check_sizes(z, label)
             manifest = _member_json(z, MANIFEST, label)
             fmt, kind = manifest.get('format_version'), manifest.get('type')
             exported = _when(manifest.get('exported_at'))

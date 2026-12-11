@@ -30,6 +30,7 @@ def main() -> None:
         backend = build_backend(args.data_root)
     except DataFolderRefused as e:
         parser.exit(2, f'{e}\n')   # the reason, not a traceback
+    backend.tidy()
     uvicorn.run(create_app(backend, frontend_dist()), host=args.host, port=args.port,
                 ws='none')   # no websockets
 

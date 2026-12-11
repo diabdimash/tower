@@ -22,20 +22,21 @@ export const GROUPS: Group[] = [
     fields: [
       { key: "pipe_type", label: "Pipe type", kind: "choice", help: "Sets the floor for the auto corrosion rate" },
       n("external_diameter_in", "External diameter", "in"),
-      n("internal_diameter_in", "Internal diameter", "in"),
       n("nominal_wall_in", "Nominal wall thickness", "in"),
       n("yield_capacity_psi", "Yield capacity", "psi"),
       n("allowable_stress_psi", "Allowable stress", "psi"),
       n("weld_efficiency_ec", "Weld efficiency (Ec)", undefined, "0 to 1"),
     ],
-    derived: [{ key: "nominal_wall_mm", label: "Nominal wall thickness", unit: "mm", help: "The nominal wall in mm", digits: 3 }],
+    derived: [
+      { key: "internal_diameter_in", label: "Internal diameter", unit: "in", help: "External diameter - 2 × nominal wall", digits: 3 },
+      { key: "nominal_wall_mm", label: "Nominal wall thickness", unit: "mm", help: "The nominal wall in mm", digits: 3 },
+    ],
   },
   {
     title: "Corrosion",
     fields: [
       n("corrosion_rate_lml_mm_per_yr", "Corrosion rate", "mm/yr", "Also used as the general metal loss (GML) rate"),
-      n("years_service", "Years in service", "yr"),
-      n("loss_mm", "Loss", "mm", "Taken off the groove depth: nominal wall - thinnest reading - loss"),
+      n("years_service", "Years in service", "yr", "Gives each window's estimated corrosion rate in the results (as the workbook's WT Data sheet did) and the auto corrosion rate; the remaining lives use the corrosion rate above"),
     ],
     derived: [
       {
@@ -50,11 +51,9 @@ export const GROUPS: Group[] = [
   {
     title: "Design loads",
     fields: [
-      n("internal_design_pressure_psi", "Internal design pressure", "psi", "Used by the burst check"),
-      n("collapse_pressure_psi", "Collapse pressure", "psi"),
-      n("axial_tension_kips", "Axial tension", "kips"),
-      n("bending_mx_ft_kips", "Bending moment Mx", "ft·kips"),
-      n("bending_my_ft_kips", "Bending moment My", "ft·kips"),
+      n("collapse_pressure_psi", "Collapse pressure", "psi", "Used by the collapse check"),
+      n("axial_tension_kips", "Axial tension", "kips", "Used by the collapse check; the CF checks take the von Mises tensions"),
+      n("bending_my_ft_kips", "Bending moment My", "ft·kips", "Used by both CF checks at the flaw's edge; it decides the answer only when that point is the more stressed one"),
       n("rsfa", "Allowable remaining strength factor (RSFa)", undefined, "More than 0, at most 1"),
     ],
   },
@@ -66,15 +65,15 @@ export const GROUPS: Group[] = [
       n("von_mises_top_pressure_psi", "Top pressure", "psi"),
       n("von_mises_bottom_tension_kips", "Bottom tension", "kips"),
       n("von_mises_bottom_bending_ft_kips", "Bottom bending", "ft·kips"),
-      n("von_mises_bottom_pressure_psi", "Bottom pressure", "psi"),
+      n("von_mises_bottom_pressure_psi", "Bottom pressure", "psi", "Used by CF bottom, and as the burst check's design pressure"),
     ],
   },
   {
     title: "Hydrostatics",
     fields: [
-      n("top_internal_pressure_psi", "Top internal pressure", "psi"),
-      n("internal_mud_ppg", "Internal mud weight", "ppg"),
-      n("water_depth_ft", "Water depth", "ft"),
+      n("top_internal_pressure_psi", "Top internal pressure", "psi", "Works out the bottom and differential pressures shown below, as a guide for the von Mises bottom pressure; no check reads it (in the original workbook too, where that pressure was a typed input)"),
+      n("internal_mud_ppg", "Internal mud weight", "ppg", "Works out the bottom and differential pressures shown below, as a guide for the von Mises bottom pressure; no check reads it (in the original workbook too, where that pressure was a typed input)"),
+      n("water_depth_ft", "Water depth", "ft", "Works out the bottom and differential pressures shown below, as a guide for the von Mises bottom pressure; no check reads it (in the original workbook too, where that pressure was a typed input)"),
     ],
     derived: [
       { key: "bottom_internal_pressure_psi", label: "Bottom internal pressure", unit: "psi", help: "Top internal pressure plus the mud column", digits: 1 },
@@ -123,7 +122,7 @@ export const CHECKS: Field[] = [
   { key: "run_cf_sensitivity", label: "CF sensitivity study", kind: "check" },
 ];
 
-/** Kept with the inputs but not on the screen: local LML mode's, and ones the global windows don't read. */
+/** Kept with the inputs but not on the screen: local LML mode's, ones the global windows don't read, and the workbook's scratch cells. */
 export const NOT_SHOWN: InputKey[] = [
   "analysis_mode",
   "axial_lml_col_size",
@@ -135,6 +134,13 @@ export const NOT_SHOWN: InputKey[] = [
   "start_row",
   "global_no_overlap",
   "groove_angle_deg",
+  // Scratch cells in the original workbook, which its macros overwrote before each run (each window's own
+  // loss; the von Mises pressure and bending): the checks work these out themselves, so nobody types them.
+  "loss_mm",
+  "internal_design_pressure_psi",
+  // calculated, OD - 2 × nominal wall (shown with the derived values)
+  "internal_diameter_in",
+  "bending_mx_ft_kips",
 ];
 
 export const FIELDS: Field[] = [...GROUPS.flatMap((g) => g.fields), ...CHECKS];

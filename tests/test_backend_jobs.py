@@ -269,3 +269,19 @@ def test_the_estimate_covers_the_measured_peaks():
     # Fresh-process peaks measured on the corpus: (readings, MB)
     for readings, peak_mb in [(8_520, 110), (236_539, 293), (265_020, 324), (462_480, 415), (466_088, 362)]:
         assert memory.estimate_bytes(readings) / memory.MB > peak_mb * 1.2
+
+
+def test_a_job_starts_an_item_without_room_only_when_nothing_else_runs(monkeypatch):
+    # Every job in the process counts against one budget: a single run started during a batch run
+    # waits for memory, while a job alone always makes progress
+    monkeypatch.setattr(memory, 'available_bytes', lambda: 0)
+    assert memory.items_running() == 0
+    assert memory.may_start(400_000, own_in_flight=0)        # alone: goes
+    memory.items_started(3)                                  # another job's items
+    try:
+        assert not memory.may_start(400_000, own_in_flight=0)
+        monkeypatch.setattr(memory, 'available_bytes', lambda: 64 * 2 ** 30)
+        assert memory.may_start(400_000, own_in_flight=0)     # room now
+    finally:
+        memory.items_finished(3)
+    assert memory.items_running() == 0

@@ -13,7 +13,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { "/api": "http://127.0.0.1:8081" },
+    // changeOrigin off: the API checks a request's Origin against its Host (api/guard.py), so the
+    // Host must stay the page's own (localhost:5173)
+    proxy: { "/api": { target: "http://127.0.0.1:8081", changeOrigin: false } },
   },
   build: { outDir: "dist", emptyOutDir: true, sourcemap: false },
 });

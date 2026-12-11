@@ -109,6 +109,53 @@
   }
 }
 
+/* Night picked with the sun and moon button (lib/theme), whatever the system says */
+:root.dark {
+  --background: #0e0e0d;
+  --foreground: #edeae3;
+  --surface: #161614;
+  --sidebar: #121211;
+  --muted: #1d1c1a;
+  --muted-foreground: #8c8880;
+  --ink-2: #b4b0a7;
+  --hover: #24231f;
+  --border: #2a2926;
+  --line-strong: #3b3a36;
+  --input: #3b3a36;
+  --ring: #7d97ff;
+  --primary: #edeae3;
+  --primary-foreground: #0e0e0d;
+  --accent: #24231f;
+  --accent-foreground: #edeae3;
+  --link: #7d97ff;
+  --link-soft: #1c2340;
+  --destructive: #ff7a5c;
+  --destructive-foreground: #0e0e0d;
+  --warning: #2e2210;
+  --warning-foreground: #f0b44a;
+  --ok: #4cc38a;
+  --ok-soft: #12271d;
+  --mod-corrosion: #e0855c;
+  --mod-fatigue: #7fb2d4;
+  --band-0: oklch(0.42 0.12 22);
+  --band-1: oklch(0.44 0.1 50);
+  --band-2: oklch(0.46 0.09 80);
+  --band-3: oklch(0.47 0.09 100);
+  --band-4: oklch(0.45 0.09 125);
+  --band-5: oklch(0.42 0.08 150);
+  --band-6: oklch(0.4 0.06 170);
+  --excluded: #2b2a27;
+  --rl-red: #ff7a5c;
+  --rl-red-soft: #331812;
+  --rl-amber: #f0b44a;
+  --rl-amber-soft: #2e2210;
+  --rl-ok: #4cc38a;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #2fbf8a;
+  --series-4: #a581f0;
+}
+
 @theme inline {
   --font-sans: "Geist Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", Consolas, ui-monospace, monospace;

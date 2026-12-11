@@ -1,11 +1,15 @@
-// The Fatigue card's drawing (Home design, 2026-12): a flaw in a length of the wall as an engineering
-// section, read as the engine reads it (sketchGeometry.ts): a surface crack (EXT, INT, PLT) is a
-// half-ellipse a deep and 2c long at its face; an embedded one's (EMB, EPL) a is its full height, its
-// near edge p from the surface. The wall always fills the drawing's height, the same at every year.
-// Along the wall the scale is the same unless the longest the crack gets (`longest`, its length at
-// failure) would not fit; then the length is drawn shorter and the drawing says by how much depth is
-// exaggerated, as the corrosion drawing does for its radial scale. The crack as it is now (`now`, as it grows year by year) is solid and its dimensions follow it; as it
-// started, dashed, with a faint front at each year it has grown through; red once it fails. An embedded crack grows about its centre.
+// The Fatigue card's drawing: a flaw in a length of the wall, drawn as an engineering section and read
+// as the engine reads it (sketchGeometry.ts). A surface crack (EXT, INT, PLT) is a half-ellipse a deep
+// and 2c long at its face. An embedded crack's (EMB, EPL) a is its full height, with its near edge p
+// from the surface, and it grows about its centre.
+//
+// The wall always fills the drawing's height. Along the wall the scale is the same unless the crack's
+// longest length (`longest`, at failure) wouldn't fit; then the length is drawn shorter and the drawing
+// says how much depth is exaggerated, as the corrosion drawing does for its radial scale.
+//
+// The crack as it is now (`now`, which grows year by year) is solid and its dimensions follow it. The
+// crack as it started is dashed, with a faint front for each year it has grown through. It turns red
+// once it fails.
 import { useId } from "react";
 
 const VBW = 206;

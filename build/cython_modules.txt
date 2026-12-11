@@ -52,12 +52,11 @@ engine/fatigue/constants.py
 engine/fatigue/fad_constants.py
 engine/fatigue/validators.py
 engine/fatigue/bs7910/fad_curve.py
-# As in v1's list: left as Python
-# engine/fatigue/bs7910/geometry_limits.py
-# engine/fatigue/bs7910/misalignment.py
-# engine/fatigue/bs7910/reference_stress.py
-# engine/fatigue/bs7910/stress_intensity.py
-# engine/fatigue/bs7910/weld_factors.py
+engine/fatigue/bs7910/geometry_limits.py
+engine/fatigue/bs7910/misalignment.py
+engine/fatigue/bs7910/reference_stress.py
+engine/fatigue/bs7910/stress_intensity.py
+engine/fatigue/bs7910/weld_factors.py
 
 # ===========================================================================
 # BACKEND - calculations and rules
@@ -83,3 +82,4 @@ backend/services/v1_packages.py
 backend/services/batch_export.py
 backend/services/flaw_batch_export.py
 backend/services/readings_export.py
+backend/services/input_sheets.py

@@ -11,6 +11,7 @@ workers than it can hold.
 
 import os
 import sys
+import threading
 from typing import Iterable, Optional
 
 import psutil
@@ -33,6 +34,38 @@ def available_bytes() -> int:
 def fits(readings: int) -> bool:
     """Whether one more worker on a scan this size fits in free memory now."""
     return available_bytes() - RESERVE_BYTES >= estimate_bytes(readings)
+
+
+# Items running in this process's job pools, every job together. Each job sizes its own pool, so
+# without this a single run or an export started during a batch run would start its first item
+# whatever free memory said, on top of a pool already sized to all of it.
+_running = 0
+_running_lock = threading.Lock()
+
+
+def items_started(n: int = 1) -> None:
+    global _running
+    with _running_lock:
+        _running += n
+
+
+def items_finished(n: int = 1) -> None:
+    global _running
+    with _running_lock:
+        _running = max(0, _running - n)
+
+
+def items_running() -> int:
+    with _running_lock:
+        return _running
+
+
+def may_start(readings: int, own_in_flight: int) -> bool:
+    """
+    Whether a job may start an item this size now. It must fit in free memory, except a job's first
+    item while nothing else runs anywhere: a job alone always makes progress, even on a full machine.
+    """
+    return (own_in_flight == 0 and items_running() == 0) or fits(readings)
 
 
 def worker_count(sizes: Iterable[int], max_workers: Optional[int] = None) -> int:

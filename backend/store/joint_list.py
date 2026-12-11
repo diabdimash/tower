@@ -1,6 +1,6 @@
 # backend/store/joint_list.py
 """
-Joint lists (M8, CONTEXT.md): the MATLAB original's spreadsheet of flaws to
+Joint lists (CONTEXT.md): the MATLAB original's spreadsheet of flaws to
 assess, one per row, read as v1's JointLoader reads it
 (app/services/fatigue/joint_loader.py; tests/test_backend_joint_list.py keeps
 the two equal):
@@ -10,7 +10,7 @@ the two equal):
 
 A row with no joint id is not a flaw and is skipped. Every other row is a
 flaw or is refused with why. Where v1 quietly took a default, v2 refuses
-instead (M8's review of v1):
+instead:
 - a p that isn't a number (v1 took 0);
 - an embedded crack (EMB, EPL) without a p above 0 (v1 assessed it at p = 0).
 v2 also reads a column of numbers alone (joint ids 7, 8; zones 3, 1, with a

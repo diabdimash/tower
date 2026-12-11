@@ -1,6 +1,6 @@
 # tests/test_api_flaw_batches.py
 """
-A flaw batch's screen underneath (M8 slice 7): runs that assess the flaws
+A flaw batch's screen underneath: runs that assess the flaws
 that need it, or those chosen, with what they had when asked; inputs for many
 flaws at once, all or none, with a fatigue preset and its water depth; and
 the flaws' histograms checked against their sources together.

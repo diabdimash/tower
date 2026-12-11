@@ -38,7 +38,8 @@ test("each cell is a block with an outer and an inner face, walls where neighbou
     const s = pipeSurface(values, codes, 4, { first: 0, end: 2 }, sizes, 1, side);
     const radiusAt = (quad: number, corner: number) => Math.hypot(s.positions[quad * 12 + corner * 3 + 1]!, s.positions[quad * 12 + corner * 3 + 2]!);
     const flatAt = (cell: number, r: number) => Array.from({ length: s.quads }, (_, q) => q).some((q) => s.quadCell[q] === cell && [0, 1, 2, 3].every((k) => Math.abs(radiusAt(q, k) - r) < 1e-4));
-    // the thin cell (1,0): outside, its outer face at 110 and the bore round at 100; inside, the bore at 110 and the outside round at 120
+    // The thin cell (1,0). Outside: its outer face at 110 and the bore round at 100.
+    // Inside: the bore at 110 and the outside round at 120.
     assert.ok(flatAt(4, side === "outside" ? 110 : 110));
     assert.ok(flatAt(4, side === "outside" ? 100 : 120));
     // walls only on the loss's side: the thin cell differs from 3 neighbours

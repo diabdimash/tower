@@ -721,3 +721,42 @@ Slices, in order, each verifiable on its own:
    - Build the installer.
    - With the engineer's go-ahead: copy it to the shared drive and add its entry to `latest.json`.
    - Tag the commit `v2.0.0` and push.
+
+## M12 — Redesign after review (in progress)
+
+The engineer reviewed every screen in the built window and asked for changes screen by screen. No calculation changed, except the lowest remaining life's sensitivity rule (CHANGELOG). The direction:
+- Home's one job is choosing an analysis.
+- Each analysis has its own lists.
+- The sidebar holds fixed sections per analysis and only the batches pinned.
+- Corrosion and fatigue look and work alike, apart from what they show.
+
+1. **Home** (done) — analyses grouped by damage, each a card drawn from its latest work; planned analyses greyed, on Home only.
+2. **Scans and batches as in v1** (done) — Scans lists the scans in no batch; Batches lists every batch, each opening in place to its scans.
+3. **A scan's pages** (done):
+   - the preset card lighter, with sensitivity as an icon;
+   - the grid zooms (buttons, or Ctrl and the wheel, kept per machine);
+   - the result charts scaled to their values;
+   - the band classification on one row.
+4. **Night mode** (done) — a sun and moon button in the sidebar. The system's choice until one is picked, then that one, kept per machine. Charts, the strip and the 3D view redraw on a switch.
+5. **The fatigue screens** (done):
+   - **Lists and sidebar:** Flaws and Flaw batches are separate, as Scans and Batches are.
+   - **A flaw's page:**
+     - a strip with remaining life, final crack, the failure point and v1's answer;
+     - the crack drawn growing year by year, as on Home; only the drawing animates;
+     - the charts in Home's line style;
+     - the inputs in a shorter column with values side by side, scrolling on its own;
+     - an input another one rules out is hidden, as in v1, by the backend's rules: p only for an embedded crack, the weld side the weld type uses, CP only in seawater, L only where Mk is worked out.
+   - **A flaw batch:** the corrosion batch's header, state bar, Answers and Inputs views, and its inputs panel beside the table, which hides ruled-out inputs while the flaws agree on what rules them out.
+   - **Fatigue presets:** cards in columns by environment, with a side panel; a new preset is copied from one.
+6. **One layout for the lists** (done):
+   - Scans, Batches, Flaws and Flaw batches share the header, the search box, Recent, Made and Name, the columns and a preview on click.
+   - A search finds what is in batches too and says where.
+   - A row also opens by its own button, and on a batch's table a click selects and a double click opens, in both analyses.
+7. **Pinned batches** (done) — a batch is pinned from its header or its row on the batch list. The sidebar lists only those, in the order pinned, and the batch open while it isn't pinned. Pins are kept per machine, not in the data folder.
+8. **The 3D view's flicker** (done) — the canvas was sized in pixels from its box, so at some window sizes it pushed the page into scrollbars that narrowed the box, which shrank it, and so on, several times a second. It now fills its box by CSS. Checked at four window sizes with scrollbars shown.
+9. **Code review** (done; `docs/reviews/m12-code-review.md`) — four separate readings of `engine/`, `backend/`, `api/` and `frontend/src/`: architecture, performance, Cython coverage and error handling, and comments. Every finding is fixed except two left on purpose (moving the Pydantic models' methods out for Cython, and splitting `FlawService`), each with its reason. The regression check stayed identical; on Batches an opened batch now lists its scans in the batch's own order.
+10. **Still to do**:
+   - the Excel report's redesign;
+   - a batch's Answers view;
+   - checking night mode on every screen in the built window;
+   - a new installer.

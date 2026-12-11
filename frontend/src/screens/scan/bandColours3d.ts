@@ -1,5 +1,5 @@
 // The 3D view's colours: the same thickness bands as the grid (one set of bands for screen, export
-// and 3D, M4), drawn strong rather than as the grid's pale cell backgrounds, from red where the wall
+// and 3D), drawn strong rather than as the grid's pale cell backgrounds, from red where the wall
 // is thinnest through amber and yellow to green at nominal and teal above it, as v1's viewer ran from
 // red to green. Excluded readings are grey, missing ones darker grey.
 export const BAND_3D: Record<number, string> = {

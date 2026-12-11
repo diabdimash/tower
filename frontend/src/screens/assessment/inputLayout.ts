@@ -1,4 +1,4 @@
-// The inputs as the one-page assessment shows them (M9 slice 4): grouped by what they feed, each
+// The inputs as the one-page assessment shows them: grouped by what they feed, each
 // marked with the checks it feeds when that isn't all four. Which check reads which input was traced
 // in the engine's global windows (engine/corrosion/pipeline_analysis/mode_runners.py and
 // parameter_builders.py): collapse takes the outer diameter, yield, collapse pressure and axial
@@ -34,8 +34,8 @@ export type SideGroup = { title: string; fields: InputKey[]; derived?: Derived["
 
 /** The groups down the inputs column, after the checks, the preset and the readings. */
 export const SIDE_GROUPS: SideGroup[] = [
-  { title: "Pipe", fields: ["external_diameter_in", "internal_diameter_in", "nominal_wall_in"], derived: ["nominal_wall_mm"] },
-  { title: "Corrosion", fields: ["corrosion_rate_lml_mm_per_yr"], derived: ["corrosion_rate_floor_mm_per_yr"] },
+  { title: "Pipe", fields: ["external_diameter_in", "nominal_wall_in"], derived: ["internal_diameter_in", "nominal_wall_mm"] },
+  { title: "Corrosion", fields: ["corrosion_rate_lml_mm_per_yr", "years_service"], derived: ["corrosion_rate_floor_mm_per_yr"] },
   { title: "Material", fields: ["yield_capacity_psi", "allowable_stress_psi", "rsfa", "weld_efficiency_ec"] },
   { title: "Loads", fields: ["collapse_pressure_psi", "axial_tension_kips"] },
   { title: "Windows", fields: ["s_mm", "global_window_points", "global_window_step_points", "global_start_col_points"], derived: ["c_mm"] },
@@ -53,9 +53,10 @@ export const BOTH_ENDS: InputKey = "bending_my_ft_kips";
 export const READING_LIMITS: InputKey[] = ["minimum_real_value_mm", "upper_reading_limit"];
 
 /** Reported with the results but read by no check, and read by no check at all. */
-export const REPORTED: InputKey[] = ["years_service", "pipe_type", "top_internal_pressure_psi", "internal_mud_ppg", "water_depth_ft"];
+export const REPORTED: InputKey[] = ["top_internal_pressure_psi", "internal_mud_ppg", "water_depth_ft"];
+/** Placed with the preset: the scan's pipe type is the preset's Pipe (as v1). */
+export const WITH_PRESET: InputKey[] = ["pipe_type"];
 export const REPORTED_DERIVED: Derived["key"][] = ["bottom_internal_pressure_psi", "bottom_external_pressure_psi", "differential_pressure_psi"];
-export const UNUSED: InputKey[] = ["internal_design_pressure_psi", "loss_mm", "bending_mx_ft_kips"];
 export const WHY_REPORTED: Partial<Record<InputKey, string>> = {
   years_service: "Sets each window's estimated corrosion rate and the auto corrosion rate",
   pipe_type: "Sets the auto corrosion rate's floor and how compress resamples",
@@ -63,7 +64,6 @@ export const WHY_REPORTED: Partial<Record<InputKey, string>> = {
   internal_mud_ppg: "Gives the differential pressure, reported",
   water_depth_ft: "Gives the differential pressure, reported",
 };
-export const WHY_UNUSED = "no check of a global assessment reads it (kept from v1)";
 
 const byKey = new Map(FIELDS.map((f) => [f.key, f] as const));
 const derivedByKey = new Map(GROUPS.flatMap((g) => g.derived ?? []).map((d) => [d.key, d] as const));
@@ -78,6 +78,6 @@ export function placed(): InputKey[] {
     BOTH_ENDS,
     ...READING_LIMITS,
     ...REPORTED,
-    ...UNUSED,
+    ...WITH_PRESET,
   ];
 }

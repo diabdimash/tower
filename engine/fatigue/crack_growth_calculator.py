@@ -584,7 +584,7 @@ class CrackGrowthCalculator:
             if n_hist_loops % 10 == 0:
                 static_safe_now, Kr_lim_now, Lr_lim_now = self._check_static_fad_limit(a, c, p)
                 logger.debug(f"Loop {n_hist_loops}: a={a:.4f}mm (grew {a - initial_a:.4f}mm), "
-                            f"max_ΔK={max_delta_K_seen:.1f} MPa*sqrt(m)m, "
+                            f"max_dK={max_delta_K_seen:.1f} MPa*sqrt(m), "
                             f"Lr_lim={Lr_lim_now:.4f} (margin={self.Lr_max - Lr_lim_now:.4f})")
             
             # ===================================================================
@@ -622,7 +622,7 @@ class CrackGrowthCalculator:
         logger.info(f"Analysis complete: life={years_final:.2f} years, "
                     f"mode={failure_mode.value}, time={calc_time:.2f}s, "
                     f"final_a={a:.3f}mm (grew {a - initial_a:.3f}mm), "
-                    f"max_ΔK={max_delta_K_seen:.1f} MPa*sqrt(m)m")
+                    f"max_dK={max_delta_K_seen:.1f} MPa*sqrt(m)")
         
         # Add this just before return CrackGrowthResult(...)
         logger.debug(f"DEBUG RETURN: a_prev={a_prev:.4f}, c_prev={c_prev:.4f}")

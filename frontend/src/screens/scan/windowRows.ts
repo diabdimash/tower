@@ -1,5 +1,5 @@
 // The scan rows a global window covers, as the engine slices them (engine/corrosion/assessment.py's
-// window_rows, M9 review): the skipped rows go first unless that leaves none, a window is at most the
+// window_rows): the skipped rows go first unless that leaves none, a window is at most the
 // scan's length, and a step of 0 or less is half a window.
 
 /** Rows [first, end) of window k (1-based), or null when the scan has no such window. */

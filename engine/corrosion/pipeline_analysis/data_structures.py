@@ -60,7 +60,7 @@ class CircFlawParams:
     
     def __post_init__(self):
         debug_print("PARAMS", "CircFlawParams created",
-                   f"theta={self.theta_deg:.1f}°, groove={self.groove_depth_mm:.2f}mm")
+                   f"theta={self.theta_deg:.1f} deg, groove={self.groove_depth_mm:.2f}mm")
         
 
 @dataclass

@@ -3,7 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 
-import { ApiFailure, createBatch, fetchBatches, moveScans, type Batch, type Scan } from "@/api/client";
+import { createBatch, fetchBatches, moveScans, type Batch, type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
 
 import { defaultBatchName } from "./batchNames";
+import { errorText } from "@/lib/errors";
 
 type Props = {
   scans: Scan[];                 // in the order they go in
@@ -46,7 +47,7 @@ export function MoveToBatch({ scans, fromBatchId, onClose, onMoved }: Props) {
       await moveScans(batch.id, scans.map((s) => s.id));
       onMoved(batch);
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }

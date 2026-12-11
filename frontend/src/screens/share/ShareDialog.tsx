@@ -1,16 +1,17 @@
-// Share (M7 slice 2): a batch, a selection of scans or one scan as a .corr
-// package for another machine; or, the same way, flaws as a .flaw (M8 slice 10). The choice of history comes first, then Save
+// Share: a batch, a selection of scans or one scan as a .corr
+// package for another machine; or, the same way, flaws as a .flaw. The choice of history comes first, then Save
 // As (where the window has it), then the package is written by a job in the
 // background and saved where asked (ADR 0009).
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useState } from "react";
 
-import { ApiFailure, exportFileUrl, fetchExport, startFlawShare, startShare, type FlawShareOrder, type ShareOrder } from "@/api/client";
+import { exportFileUrl, fetchExport, startFlawShare, startShare, type FlawShareOrder, type ShareOrder } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { chooseSaveTarget, CORR, FLAW, saveTo } from "@/lib/saveFile";
 
 import { items, packageName, sharingText, shareTitle, type Sharing } from "./shareName";
+import { errorText } from "@/lib/errors";
 
 type Props = {
   /**
@@ -63,7 +64,7 @@ export function ShareDialog({ what, sharing, onClose }: Props) {
       if (status.state === "failed") throw new Error(status.error ?? "the package couldn't be written");
       setState({ state: "saved", name: await saveTo(target, exportFileUrl(status.job_id), status.filename) });
     } catch (error) {
-      setState({ state: "failed", why: error instanceof ApiFailure ? error.body.detail : (error as Error).message });
+      setState({ state: "failed", why: errorText(error) });
     }
   }
 
@@ -85,7 +86,7 @@ export function ShareDialog({ what, sharing, onClose }: Props) {
             </Button>
             <Button onClick={() => void go()} disabled={working}>
               {working && <Loader2 className="animate-spin" />}
-              {working ? sharingText(state.progress) : "Share…"}
+              {working ? sharingText(state.progress) : "Export…"}
             </Button>
           </>
         )

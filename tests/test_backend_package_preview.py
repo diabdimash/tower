@@ -1,6 +1,6 @@
 # tests/test_backend_package_preview.py
 """
-Opening a package (M7 slice 3): it is received, checked by a job, and
+Opening a package: it is received, checked by a job, and
 compared with this machine - which scans are new here and which are here
 already, and for those whether the readings are the same, newer in the
 package, newer here or changed on both sides, which inputs differ, and what

@@ -2,7 +2,7 @@
 """
 What each reading of a scan is, for showing and reporting it: missing,
 excluded by the reading limits (and why), or valid and in which thickness
-band. One definition for the grid, exports and 3D (M4 decision; v1 had four).
+band. One definition for the grid, exports and 3D (v1 had four).
 
 Validity is exactly cleanliness.py's (a test keeps them equal): no reading
 when missing or 0, then negative, then above the Upper Reading Limit x

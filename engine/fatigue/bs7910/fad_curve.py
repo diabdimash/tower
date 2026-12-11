@@ -1,4 +1,4 @@
-# app/services/fatigue/bs7910/fad_curve.py
+# engine/fatigue/bs7910/fad_curve.py
 """
 Failure Assessment Diagram (FAD) curve calculation.
 

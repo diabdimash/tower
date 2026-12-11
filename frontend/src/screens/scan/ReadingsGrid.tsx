@@ -25,16 +25,22 @@ import { towerGridTheme } from "@/grid/agGrid";
 import { parseReading, pasteChanges, type Change, type EditSession } from "./editSession";
 
 export type View = "all" | "valid";
-export type Density = "compact" | "normal" | "wide";
+/** The grid's zoom, as Excel's: a percentage scaling the text, rows and columns together. */
+export const ZOOMS = [50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200];
+export function nextZoom(zoom: number, step: 1 | -1): number {
+  return step > 0 ? (ZOOMS.find((z) => z > zoom) ?? zoom) : ([...ZOOMS].reverse().find((z) => z < zoom) ?? zoom);
+}
 export type FocusedCell = { row: number; col: number } | null;
 /** Rows outlined in the grid, first to end (exclusive): an assessment window's. */
 export type MarkedRows = { first: number; end: number } | null;
 
 type Row = { i: number };
 
-export const COLUMN_WIDTH: Record<Density, number> = { compact: 52, normal: 68, wide: 92 };
+const COLUMN_WIDTH = 68;   // at 100%
+const LABEL_WIDTH = 96;
+const scaled = (px: number, zoom: number) => Math.max(1, Math.round((px * zoom) / 100));
 const VALID_UNBANDED = 9; // codes below this are not used by an assessment (bands.py)
-export const readingFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+export const readingFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
 const BIG_REFRESH = 2000; // refreshing more cells than this one by one is slower than all at once
 
 /** A label as shown: numbers carrying float noise from the file (24.899999618530273) read 24.9; the tooltip keeps it exact. */
@@ -74,7 +80,8 @@ type Props = {
   codes: Uint8Array | null;
   session: EditSession | null;
   view: View;
-  density: Density;
+  zoom: number;   // percent
+  onZoom: (zoom: number) => void;
   onEdit: (changes: Change[]) => void;
   onRejected: (why: string) => void;
   onFocus: (cell: FocusedCell) => void;
@@ -84,9 +91,17 @@ type Props = {
 };
 
 const OWN_KEYS = new Set(["Delete"]); // handled here rather than by the grid when not editing
+// One object for the grid's life: AG Grid compares it by reference and rebuilds every column when it
+// changes, and the scan screen re-renders on every scroll stop and focus move
+const DEFAULT_COL_DEF: ColDef<Row> = {
+  sortable: false,
+  resizable: true,
+  suppressMovable: true,
+  suppressKeyboardEvent: (p: SuppressKeyboardEventParams<Row>) => !p.editing && OWN_KEYS.has(p.event.key),
+};
 
 export function ReadingsGrid(props: Props) {
-  const { readings, codes, session, view, density, onEdit, onRejected, onFocus, onReady, onRendered, marked = null } = props;
+  const { readings, codes, session, view, zoom, onZoom, onEdit, onRejected, onFocus, onReady, onRendered, marked = null } = props;
   // Cell callbacks read these refs, so new classes or a new view only need a refresh, not new columns
   const codesRef = useRef(codes);
   const viewRef = useRef(view);
@@ -104,12 +119,24 @@ export function ReadingsGrid(props: Props) {
     api.current?.refreshCells({ force: true });
   }, [codes, view, marked?.first, marked?.end]);
 
+  const theme = useMemo(
+    () => towerGridTheme.withParams({ fontSize: scaled(12, zoom), headerFontSize: scaled(12, zoom), rowHeight: scaled(24, zoom), headerHeight: scaled(28, zoom), spacing: Math.max(1, (4 * zoom) / 100) }),
+    [zoom],
+  );
+
+  // Ctrl + the mouse wheel over the grid zooms it, as in Excel (and not the whole window)
+  const zoomRef = useRef({ zoom, onZoom });
+  zoomRef.current = { zoom, onZoom };
   useEffect(() => {
-    const grid = api.current;
-    if (!grid) return;
-    const width = COLUMN_WIDTH[density];
-    grid.setColumnWidths(Array.from({ length: readings.nCols }, (_, j) => ({ key: `c${j}`, newWidth: width })));
-  }, [density, readings.nCols]);
+    const onWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !(event.target as HTMLElement | null)?.closest(".readings-grid")) return;
+      event.preventDefault();
+      const next = nextZoom(zoomRef.current.zoom, event.deltaY < 0 ? 1 : -1);
+      if (next !== zoomRef.current.zoom) zoomRef.current.onZoom(next);
+    };
+    document.addEventListener("wheel", onWheel, { passive: false });
+    return () => document.removeEventListener("wheel", onWheel);
+  }, []);
 
   // Pasting a block (as Excel copies it) at the focused reading
   useEffect(() => {
@@ -145,10 +172,10 @@ export function ReadingsGrid(props: Props) {
       colId: "label",
       headerName: "Position",
       pinned: "left",
-      width: 96,
+      width: scaled(LABEL_WIDTH, zoom),
       editable: false,
       valueGetter: (p: ValueGetterParams<Row>) => (p.data ? shownLabel(rowLabels[p.data.i] ?? "") : ""),
-      tooltipValueGetter: (p) => (p.data ? rowLabels[p.data.i] : undefined),
+      tooltip: (p) => (p.data ? rowLabels[p.data.i] : undefined),
       cellClass: (p: CellClassParams<Row>) => {
         const m = markedRef.current;
         const inside = p.data && m && p.data.i >= m.first && p.data.i < m.end;
@@ -159,7 +186,7 @@ export function ReadingsGrid(props: Props) {
       colId: `c${j}`,
       headerName: shownLabel(columnLabels[j] ?? ""),
       headerTooltip: columnLabels[j],
-      width: COLUMN_WIDTH.normal,
+      width: scaled(COLUMN_WIDTH, zoom),
       type: "rightAligned",
       editable: true,
       valueGetter: (p: ValueGetterParams<Row>) => (p.data ? values[p.data.i * nCols + j] : undefined),
@@ -186,19 +213,15 @@ export function ReadingsGrid(props: Props) {
       },
     });
     return [label, ...Array.from({ length: nCols }, (_, j) => reading(j))];
-  }, [readings]);
+  }, [readings, zoom]);   // a new zoom gives each column its zoomed width
 
   return (
     <AgGridReact<Row>
-      theme={towerGridTheme}
+      theme={theme}
+      className="readings-grid"
       rowData={rows}
       columnDefs={columns}
-      defaultColDef={{
-        sortable: false,
-        resizable: true,
-        suppressMovable: true,
-        suppressKeyboardEvent: (p: SuppressKeyboardEventParams<Row>) => !p.editing && OWN_KEYS.has(p.event.key),
-      }}
+      defaultColDef={DEFAULT_COL_DEF}
       getRowId={(p) => String(p.data.i)}
       tooltipShowDelay={400}
       singleClickEdit={false}

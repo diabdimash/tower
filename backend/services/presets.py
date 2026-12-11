@@ -1,13 +1,18 @@
 # backend/services/presets.py
 """
-Managing presets (M6 slice 5): making one (from a scan's inputs or the bulk
+Managing presets: making one (from a scan's inputs or the bulk
 panel's), editing, renaming and deleting. Editing a preset never changes a
 scan; each scan filled from it then shows where it differs from the preset.
 """
 
 from backend.domain.assessment import AssessmentInputs
+from datetime import datetime, timezone
+from typing import List
+
 from backend.domain.preset import Preset, PresetDeletion, PresetDraft, PresetsOverview, PresetUse
-from backend.services.scan_inputs import PIPE_TYPES, RejectedInputs
+from backend.domain.riser_presets import preset_name, riser_presets
+from backend.services.rejected import RejectedInputs
+from backend.services.scan_inputs import PIPE_TYPES
 from backend.store.presets import PresetStore
 from backend.store.scans import ScanStore
 
@@ -37,6 +42,23 @@ class PresetService:
     def update(self, preset_id: str, draft: PresetDraft) -> Preset:
         _check(draft)
         return self.presets.update(preset_id, draft)
+
+    def add_riser_presets(self) -> List[Preset]:
+        """
+        Add v1's riser presets (backend.domain.riser_presets) that aren't here: one is here when
+        a preset has its riser model, pipe type and joint type. Returns those added.
+        """
+        have = {(p.manufacturer, p.pipe_type, p.joint_type) for p in self.presets.list()}
+        added = []
+        for model, pipe, joint, inputs in riser_presets():
+            if (model, pipe, joint) in have:
+                continue
+            slug = '-'.join(x.lower().replace('/', '-').replace(' ', '-') for x in (model, pipe, joint) if x)
+            added.append(self.presets.add(Preset(
+                id=f'riser-{slug}', name=preset_name(model, pipe, joint), category='Manufacturer',
+                manufacturer=model, pipe_type=pipe, joint_type=joint, inputs=inputs,
+                created_at=datetime.now(timezone.utc)), came_from='Tower 2'))
+        return added
 
     def delete(self, preset_id: str) -> PresetDeletion:
         preset = self.presets.get(preset_id)

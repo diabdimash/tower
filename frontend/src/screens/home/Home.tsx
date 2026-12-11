@@ -1,4 +1,4 @@
-// Home (Home design D, 2026-12): the analyses, one card each, grouped by the damage they assess. A
+// Home (Home design D): the analyses, one card each, grouped by the damage they assess. A
 // card that works in this version shows its latest work as an engineering drawing (Local metal loss:
 // the wall through the window that governs the latest assessed scan, a probe walking it; Fatigue
 // crack growth: the latest assessed flaw in its wall, as it starts and as it fails, or an example
@@ -17,25 +17,25 @@ import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { NewBatch } from "@/screens/batches/BatchList";
 import { ImportJointList } from "@/screens/flawBatches/ImportJointList";
-import { failureLabel, LOCATION_LABEL } from "@/screens/flaws/listState";
+import { failureLabel, LOCATION_LABEL } from "@/screens/flaws/flawText";
 import { NewFlaw } from "@/screens/flaws/NewFlaw";
 import { ACCEPT, Uploads, useImports } from "@/screens/imports";
 import { lastActivity, when as ago } from "@/screens/scanList/lists";
-import { CHECK_NAME, LEVEL_TEXT } from "@/screens/scanList/ScanPreview";
+import { CHECK_NAME, LEVEL_TEXT } from "@/lib/checks";
 import { V1Offer } from "@/screens/v1import/V1Offer";
 
 import { DRAWING_CSS, PLANNED_CAPTIONS, PLANNED_DRAWINGS } from "./drawings";
-import { FlawDrawing, type FlawShape } from "./FlawDrawing";
+import { type FlawShape } from "./FlawDrawing";
+import { GrowingFlaw } from "@/screens/flaws/GrowingFlaw";
+import { growthOf, PauseBars, useGrowthPlayer, type Growth } from "@/screens/flaws/growthPlayer";
 import { probeMetres, useProbe, WallProfile } from "./WallProfile";
 
 type Job = Schemas["JobActivity"];
 type ScanRow = Schemas["BatchRow"];
 type FlawRow = Schemas["FlawRow"];
 
-const count = new Intl.NumberFormat("en-US");
-const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const ratio = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const mm = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const count = new Intl.NumberFormat("en-GB");
+const years = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 type Planned = { key: string; title: string; what: string; std: string; icon: LucideIcon; text: string };
 const PLANNED: Record<string, Planned> = {
@@ -98,7 +98,7 @@ export function Home() {
             actions={[
               ["Import scans", importFiles],
               ["New batch", () => setDialog("batch")],
-              ["Open package…", () => pickFile(".corr", (f) => openPackage({ file: f }))],
+              ["Import…", () => pickFile(".corr", (f) => openPackage({ file: f }))],
             ]}
           >
             {scans.state === "ready" && (latestScan ? <LatestScan row={latestScan} go={go} /> : <NothingYet text="No assessed scan yet. Import scans and assess one: its wall shows here." />)}
@@ -121,7 +121,7 @@ export function Home() {
             actions={[
               ["New flaw", () => setDialog("flaw")],
               ["Import joint list", () => setDialog("joints")],
-              ["Open package…", () => pickFile(".flaw", (f) => openPackage({ file: f }))],
+              ["Import…", () => pickFile(".flaw", (f) => openPackage({ file: f }))],
             ]}
           >
             {flaws.state === "ready" && <LatestFlaw row={latestFlaw ?? null} go={go} />}
@@ -266,11 +266,11 @@ function LatestScan({ row, go }: { row: ScanRow; go: (to: string) => void }) {
     let stop = false;
     (async () => {
       const results = await fetchAssessmentResults(assessmentId);
-      const lowest = results.checks.filter((c) => c.ran && c.remaining_life_years != null && c.window_num != null).sort((a, b) => a.remaining_life_years! - b.remaining_life_years!)[0];
-      if (!lowest) throw new Error("no window");
-      const view = await fetchWindow(assessmentId, lowest.check as CheckName, lowest.window_num!);
+      const governing = results.governing;   // the check that sets the answer, as the backend counts it
+      if (governing?.window_num == null) throw new Error("no window");
+      const view = await fetchWindow(assessmentId, governing.check as CheckName, governing.window_num);
       const tr = view.values["tr"];
-      if (!stop) setState({ view, check: lowest.check, tmin: typeof tr === "number" ? tr : null });
+      if (!stop) setState({ view, check: governing.check, tmin: typeof tr === "number" ? tr : null });
     })().catch(() => !stop && setState("failed"));
     return () => {
       stop = true;
@@ -313,77 +313,15 @@ function LatestScan({ row, go }: { row: ScanRow; go: (to: string) => void }) {
 
 const EXAMPLE: FlawShape = { a: 4.5, twoC: 12.1, p: 6.1, wall: 25.4, location: "EMB" };
 
-type Growth = { years: number[]; a: number[]; twoC: number[]; steps: number[]; fronts: { year: number; i: number }[] };
-
-const FRAMES = 60;   // the whole life plays in 60 steps of 0.1 s, evenly in years
-const HOLD = 15;     // then holds at failure for 1.5 s
-
-/** The growth history's step at each frame: evenly spaced in years, so the bar and the year move steadily. */
-function frameSteps(yearsList: number[]): number[] {
-  const life = yearsList[yearsList.length - 1] ?? 0;
-  const steps: number[] = [];
-  let i = 0;
-  for (let f = 0; f <= FRAMES; f++) {
-    const y = (life * f) / FRAMES;
-    while (i < yearsList.length - 1 && yearsList[i]! < y) i++;
-    steps.push(i);
-  }
-  return steps;
-}
-
-/** The history's step at each whole year (every few years for a long life, at most 60 fronts). */
-function yearFronts(yearsList: number[]): { year: number; i: number }[] {
-  const life = yearsList[yearsList.length - 1] ?? 0;
-  const every = Math.max(1, Math.ceil(life / 60));
-  const fronts: { year: number; i: number }[] = [];
-  let i = 0;
-  for (let y = every; y < life; y += every) {
-    while (i < yearsList.length - 1 && yearsList[i]! < y) i++;
-    fronts.push({ year: y, i });
-  }
-  return fronts;
-}
-
-/** Plays a crack's growth in about 6 s, holds at failure, then repeats; pausable. */
-function useGrowthPlayer(on: boolean): [{ f: number; playing: boolean }, () => void] {
-  const [s, setS] = useState({ t: 0, playing: true });
-  useEffect(() => {
-    if (!s.playing || !on) return;
-    const timer = setInterval(() => setS((p) => ({ ...p, t: p.t + 1 > FRAMES + HOLD ? 0 : p.t + 1 })), 100);
-    return () => clearInterval(timer);
-  }, [s.playing, on]);
-  return [{ f: Math.min(s.t, FRAMES), playing: s.playing }, () => setS((p) => ({ ...p, playing: !p.playing }))];
-}
-
 /** The latest flaw in its wall, growing year by year as its assessment found; an example until there is one. */
 function LatestFlaw({ row, go }: { row: FlawRow | null; go: (to: string) => void }) {
   const shape: FlawShape = row
     ? { a: row.initial_a_mm!, twoC: row.initial_2c_mm!, p: row.embedment_p_mm ?? 0, wall: row.wall_thickness_mm!, location: row.crack_location ?? "EXT" }
     : EXAMPLE;
   const assessmentId = row?.answer?.assessment_id ?? null;
-  const [growth, setGrowth] = useState<Growth | null>(null);
-  useEffect(() => {
-    setGrowth(null);
-    if (!assessmentId) return;
-    let stop = false;
-    fetchGrowth(assessmentId).then(
-      (g) => {
-        if (!stop && g.years.length > 1) setGrowth({ years: g.years, a: g.a_mm, twoC: g.two_c_mm, steps: frameSteps(g.years), fronts: yearFronts(g.years) });
-      },
-      () => undefined,
-    );
-    return () => {
-      stop = true;
-    };
-  }, [assessmentId]);
+  const loaded = useApi(async (): Promise<Growth | null> => (assessmentId ? growthOf(await fetchGrowth(assessmentId)) : null), [assessmentId]);
+  const growth = loaded.state === "ready" ? loaded.value : null;
   const [play, toggle] = useGrowthPlayer(growth != null);
-  const at = growth ? growth.steps[play.f]! : null;
-  const now = growth && at != null ? { a: growth.a[at]!, twoC: growth.twoC[at]! } : undefined;
-  const failed = growth != null && play.f === FRAMES;   // the end of its life (the history may repeat its last year)
-  const embedded = shape.location === "EMB" || shape.location === "EPL";
-  const a = now?.a ?? shape.a;
-  const twoC = now?.twoC ?? shape.twoC;
-  const p = shape.p + shape.a / 2 - a / 2;
   const answer = row?.answer;
 
   return (
@@ -403,58 +341,29 @@ function LatestFlaw({ row, go }: { row: FlawRow | null; go: (to: string) => void
           {row ? ` · ${ago(answer?.created_at ?? row.created_at)}` : ""}
         </span>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <FlawDrawing
-          shape={shape}
-          now={now}
-          longest={growth ? Math.max(...growth.twoC) : undefined}
-          fronts={growth && at != null ? growth.fronts.filter((f) => f.i <= at).map((f) => ({ a: growth.a[f.i]!, twoC: growth.twoC[f.i]! })) : undefined}
-          failed={failed}
-        />
-        <div className="self-center border-l pl-3">
-          <dl className="dv">
-            <dt title="Wall thickness">B</dt>
-            <dd>{mm.format(shape.wall)}</dd>
-            <dt title="Crack depth (embedded: its full height)">a</dt>
-            <dd className={cn(failed && "text-rl-red")}>{mm.format(a)}</dd>
-            <dt title="Crack length">2c</dt>
-            <dd className={cn(failed && "text-rl-red")}>{mm.format(twoC)}</dd>
-            <dt title="Embedded: distance from the surface to the crack">p</dt>
-            <dd>{embedded ? mm.format(Math.max(0, p)) : "–"}</dd>
-            <dt title="How far through the wall">a/B</dt>
-            <dd>{ratio.format(a / shape.wall)}</dd>
-            <dt title="The crack's aspect">a/2c</dt>
-            <dd>{ratio.format(a / twoC)}</dd>
-          </dl>
-          <div className="dvu">mm</div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 text-xs whitespace-nowrap">
-        {growth && at != null && (
+      <GrowingFlaw
+        shape={shape}
+        growth={growth}
+        player={play}
+        onToggle={toggle}
+        end={(failed) => (
           <>
-            <Button variant="ghost" size="icon" className="size-6 [&_svg]:size-3" title={play.playing ? "Pause the growth" : "Play the growth"} onClick={toggle}>
-              {play.playing ? <PauseBars /> : <Play />}
-            </Button>
-            <span className="font-mono tabular-nums">Year {years.format(growth.years[at]!)}</span>
-            <span className="h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-hover">
-              <i className="block h-full bg-series-1" style={{ width: `${(100 * play.f) / FRAMES}%` }} />
-            </span>
+            {answer ? (
+              <span className={cn(!growth && "ml-auto")}>
+                {failed ? (
+                  <b className="font-medium text-rl-red">{failureLabel(answer.failure_mode)}</b>
+                ) : (
+                  <>
+                    Life <b className={cn("font-mono font-medium", LEVEL_TEXT[answer.level ?? ""])}>{answer.remaining_life_years == null ? "–" : `${years.format(answer.remaining_life_years)} y`}</b>
+                  </>
+                )}
+              </span>
+            ) : (
+              <span className="whitespace-normal text-muted-foreground">{row ? "Not assessed yet" : "Your latest flaw shows here once you add one."}</span>
+            )}
           </>
         )}
-        {answer ? (
-          <span className={cn(!growth && "ml-auto")}>
-            {failed ? (
-              <b className="font-medium text-rl-red">{failureLabel(answer.failure_mode)}</b>
-            ) : (
-              <>
-                Life <b className={cn("font-mono font-medium", LEVEL_TEXT[answer.level ?? ""])}>{answer.remaining_life_years == null ? "–" : `${years.format(answer.remaining_life_years)} y`}</b>
-              </>
-            )}
-          </span>
-        ) : (
-          <span className="whitespace-normal text-muted-foreground">{row ? "Not assessed yet" : "Your latest flaw shows here once you add one."}</span>
-        )}
-      </div>
+      />
     </div>
   );
 }
@@ -538,8 +447,8 @@ const KIND_TEXT: Record<string, [string, string]> = {
   export_batch: ["Exporting", "Exported"],
   export_flaw_batch: ["Exporting", "Exported"],
   export_readings: ["Exporting", "Exported"],
-  share: ["Sharing", "Shared"],
-  share_flaws: ["Sharing", "Shared"],
+  share: ["Exporting", "Exported"],
+  share_flaws: ["Exporting", "Exported"],
   open_package: ["Opening", "Opened"],
   import_package: ["Importing", "Imported"],
   import_flaw_package: ["Importing", "Imported"],
@@ -585,11 +494,3 @@ function pickFile(accept: string, one: (f: File) => void, multiple = false, many
   input.click();
 }
 
-/** Pause as two plain bars (lucide's rounded pair reads as "00" this small). */
-function PauseBars() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
-      <path d="M8 5v14M16 5v14" />
-    </svg>
-  );
-}

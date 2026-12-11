@@ -33,6 +33,9 @@ class FlawStore:
         self.histogram_folder = Path(histogram_folder)
         self.histogram_folder.mkdir(parents=True, exist_ok=True)
 
+    def count_in_no_batch(self) -> int:
+        with self.db.read() as conn:
+            return conn.execute('SELECT COUNT(*) FROM flaws WHERE id NOT IN (SELECT flaw_id FROM flaw_batch_flaws)').fetchone()[0]
     def add(self, name: str, flaw_id: Optional[str] = None, created_at: Optional[str] = None) -> Flaw:
         """A new flaw with no inputs or histogram yet; an import passes the id, and adding it again changes nothing."""
         flaw_id = flaw_id or uuid.uuid4().hex
@@ -151,10 +154,16 @@ class FlawStore:
         fingerprint = data.fingerprint
         path = self._histogram_path(fingerprint)
         if not path.exists():
-            tmp = path.with_suffix('.tmp')
+            # A temp name of its own: two workers of one import can save the same bins at once
+            tmp = path.with_name(f'{path.name}.{uuid.uuid4().hex[:8]}.tmp')
             with open(tmp, 'wb') as f:
                 np.savez_compressed(f, stress_ranges_mpa=data.stress_ranges_mpa, cycle_counts=data.cycle_counts)
-            os.replace(tmp, path)   # never a half-written histogram under the real name
+            try:
+                os.replace(tmp, path)   # never a half-written histogram under the real name
+            except PermissionError:
+                if not path.exists():
+                    raise
+                tmp.unlink()   # the other saved the same bins first and has the file open (Windows)
         return fingerprint
 
     def histogram_data(self, fingerprint: str) -> HistogramData:

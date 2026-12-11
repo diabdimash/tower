@@ -7,17 +7,16 @@ shown when it was asked for, not whatever they are by the time it runs, and a
 flaw has at most one run going at a time.
 """
 
-from datetime import datetime, timezone
 from typing import Callable, Optional, Tuple
 
 from backend.domain.fatigue_assessment import FlawInputs
 from backend.domain.flaw_view import FatigueAssessOrder, FatigueRun
 from backend.domain.job import Job
 from backend.jobs.runner import JobRunner
+from backend.jobs.runs import RunTracker
 from backend.services.fatigue import NoHistogram, NoInputs
-from backend.services.single_runs import AlreadyBeingAssessed, ChangedSinceShown, _reason
+from backend.services.single_runs import AlreadyBeingAssessed, ChangedSinceShown
 from backend.store.flaws import FlawStore
-from backend.store.jobs import STALE_AFTER, JobNotFound, is_live
 
 FATIGUE_RUN_JOB = 'fatigue_run'
 
@@ -26,6 +25,7 @@ class FatigueRunService:
     def __init__(self, flaws: FlawStore, jobs: JobRunner):
         self.flaws = flaws
         self.jobs = jobs
+        self.runs = RunTracker(jobs, FATIGUE_RUN_JOB)
         self.assessing_in_batch: Callable[[str], bool] = lambda flaw_id: False   # set by the wiring
 
     def start(self, flaw_id: str, order: FatigueAssessOrder) -> Tuple[FatigueRun, bool]:
@@ -53,7 +53,7 @@ class FatigueRunService:
         if created:
             return self._run(job, launching=True), True
         same = self._pins(job.id) == (inputs.fingerprint, flaw.histogram.fingerprint)
-        if self._going(job):
+        if self.runs.going(job):
             if not same:
                 raise AlreadyBeingAssessed(f'{flaw.name} is being assessed already, with other inputs or another '
                                            'histogram; wait for it or cancel it first')
@@ -74,58 +74,22 @@ class FatigueRunService:
         return self._run(job) if job else None
 
     def get(self, job_id: str) -> FatigueRun:
-        return self._run(self._job(job_id))
+        return self._run(self.runs.job(job_id))
 
     def cancel(self, job_id: str) -> FatigueRun:
         """Stop the run: at once if it hasn't started, else at its next report. Nothing is stored."""
-        self._job(job_id)
-        self.jobs.cancel(job_id)
+        self.runs.cancel(job_id)
         return self.get(job_id)
-
-    def _job(self, job_id: str) -> Job:
-        job = self.jobs.get(job_id)
-        if job.kind != FATIGUE_RUN_JOB:
-            raise JobNotFound(job_id)
-        return job
 
     def _pins(self, job_id: str) -> Tuple[str, str]:
         params = self.jobs.store.params(job_id)
         return FlawInputs(**params['inputs']).fingerprint, params['histogram']['fingerprint']
 
-    def _going(self, job: Job) -> bool:
-        return (self.jobs.is_running_here(job.id) or is_live(job)
-                or (job.state == 'queued' and _now() - job.created_at < STALE_AFTER))
-
     def _run(self, job: Job, launching: bool = False) -> FatigueRun:
-        item = self.jobs.items(job.id)[0]
         inputs_fp, histogram_fp = self._pins(job.id)
-        fraction = stage = assessment_id = error = None
-        stopping = False
-        if item.state == 'done':
-            state, assessment_id = 'done', item.result
-        elif item.state == 'failed':
-            state, error = 'failed', _reason(item.error)
-        elif item.state == 'cancelled':
-            state = 'cancelled'
-        elif launching or self._going(job):
-            progress = self.jobs.progress(job.id)
-            state = 'running' if progress else 'starting'
-            if progress:
-                fraction, stage = progress[0].fraction, progress[0].stage
-            stopping = self.jobs.is_stopping(job.id)
-        else:
-            state = 'interrupted'
-        stopped = state not in ('starting', 'running')
-        finished = (item.finished_at or job.finished_at) if stopped else None
-        until = (finished or job.heartbeat_at or job.started_at or job.created_at) if stopped else _now()
+        at = self.runs.single(job, launching)
         return FatigueRun(
-            job_id=job.id, flaw_id=item.key, state=state, stopping=stopping, fraction=fraction, stage=stage,
-            inputs_fingerprint=inputs_fp, histogram_fingerprint=histogram_fp, created_at=job.created_at,
-            finished_at=finished,
-            seconds=item.seconds if state == 'done' and item.seconds is not None
-            else max(0.0, (until - job.created_at).total_seconds()),
-            assessment_id=assessment_id, error=error)
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+            job_id=job.id, flaw_id=self.jobs.items(job.id)[0].key, state=at.state, stopping=at.stopping,
+            fraction=at.fraction, stage=at.stage, inputs_fingerprint=inputs_fp, histogram_fingerprint=histogram_fp,
+            created_at=job.created_at, finished_at=at.finished_at, seconds=at.seconds,
+            assessment_id=at.result, error=at.error)

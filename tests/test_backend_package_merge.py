@@ -1,6 +1,6 @@
 # tests/test_backend_package_merge.py
 """
-Merging a package (M7 slice 5, ADR 0009): into the scans this machine
+Merging a package (ADR 0009): into the scans this machine
 already has, by their ids. Only what's missing is added - readings versions
 (under this machine's next numbers), assessments and v1 results, each with
 its origin - and nothing here is overwritten. The package's current readings

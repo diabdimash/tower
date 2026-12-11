@@ -9,6 +9,7 @@ import { ApiFailure, applyPreset, changeInputs, fetchInputSheet, problemsByInput
 
 import { KINDS, type FieldKind } from "./inputFields";
 import { InputsDraft, type Value } from "./inputsDraft";
+import { errorText } from "@/lib/errors";
 
 const SAVE_AFTER_MS = 500;
 const RETRY_MS = [1000, 3000, 10000, 30000];
@@ -65,7 +66,7 @@ export function useInputsSheet<I extends object, S extends Sheet<I>>(id: string,
     latest.current = null;
     ioNow.current.fetch().then(
       (s) => current && setSheet(s),
-      (e: unknown) => current && setFailed(e instanceof ApiFailure ? e.body.detail : String(e)),
+      (e: unknown) => current && setFailed(errorText(e)),
     );
     return () => {
       current = false;
@@ -167,7 +168,7 @@ export function useInputsSheet<I extends object, S extends Sheet<I>>(id: string,
     [draft, flush],   // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  /** A sheet another action returned (choosing a histogram, say): shown, and typed values kept over it. */
+  /** A sheet another action returned (for example, choosing a histogram): shown, and typed values kept over it. */
   const replace = useCallback(
     (next: S) => {
       draft?.rebase(next.inputs);

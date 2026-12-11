@@ -64,6 +64,10 @@ _Avoid_: analysis, calculation, result
 An assessment's worst remaining life for each check (collapse, burst, CF bottom, CF top, and the CF sensitivity study when it was asked for), with where along the scan it falls. It is what a report states and what v1 and v2 are compared on.
 _Avoid_: summary, min RL
 
+**Lowest remaining life**:
+A scan's headline: the lowest of its checks' remaining lives. A CF check run with the CF sensitivity study counts by its sensitivity answer, which replaces its own, lower or higher (CF bottom 8 years, with the study 10 years: 10 years).
+_Avoid_: min RL
+
 **Remaining life level**:
 How a remaining life is judged: red below 20 years, amber below 50, otherwise ok. One definition for every screen and report.
 _Avoid_: severity, RL colour

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import type { Derived, Field } from "./inputFields";
 import type { InputsDraft } from "./inputsDraft";
+import { CHECK_SERIES, checkInSentence } from "@/lib/checks";
 
 export function InputRow(props: {
   field: Field<string>;
@@ -93,16 +94,14 @@ export function InputRow(props: {
   );
 }
 
-const SERIES: Record<string, string> = { collapse: "var(--series-1)", burst: "var(--series-2)", cf_bottom: "var(--series-3)", cf_top: "var(--series-4)" };
-const CHECK_NAMES: Record<string, string> = { collapse: "collapse", burst: "burst", cf_bottom: "CF bottom", cf_top: "CF top" };
 
 /** Dots in the checks' series colours: the checks this input feeds. */
 export function UsedBy({ checks }: { checks: string[] }) {
-  const names = checks.map((c) => CHECK_NAMES[c] ?? c).join(", ");
+  const names = checks.map(checkInSentence).join(", ");
   return (
     <span className="ml-1 inline-flex shrink-0 gap-0.5" role="img" aria-label={`used by ${names}`} title={`Used by ${names}`}>
       {checks.map((c) => (
-        <i key={c} className="block size-1.5 rounded-full" style={{ background: SERIES[c] }} />
+        <i key={c} className="block size-1.5 rounded-full" style={{ background: CHECK_SERIES[c] }} />
       ))}
     </span>
   );

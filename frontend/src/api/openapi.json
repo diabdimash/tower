@@ -449,6 +449,16 @@
             "title": "Engine Version Now",
             "type": "string"
           },
+          "governing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Governing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "inputs": {
             "$ref": "#/components/schemas/AssessmentInputs"
           },
@@ -475,6 +485,7 @@
           "inputs",
           "limits",
           "checks",
+          "governing",
           "along",
           "derived",
           "changed"
@@ -570,7 +581,7 @@
         "type": "object"
       },
       "AutoCorrosionRate": {
-        "description": "The corrosion rate a scan's thinnest valid reading implies, and how it was worked out.",
+        "description": "The corrosion rate a scan's thinnest valid reading implies, and how it was calculated.",
         "properties": {
           "calculated_mm_per_yr": {
             "title": "Calculated Mm Per Yr",
@@ -954,6 +965,17 @@
           "inputs_cleared": {
             "title": "Inputs Cleared",
             "type": "boolean"
+          },
+          "lowest_check": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Check"
           },
           "lowest_level": {
             "anyOf": [
@@ -1402,6 +1424,21 @@
         "title": "Body_preview_joint_list",
         "type": "object"
       },
+      "Body_read_batch_input_sheet": {
+        "properties": {
+          "file": {
+            "description": "The filled-in sheet: .xlsx, or .csv / tab-separated text",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_read_batch_input_sheet",
+        "type": "object"
+      },
       "Body_receive": {
         "properties": {
           "file": {
@@ -1738,6 +1775,11 @@
       "CheckCell": {
         "description": "One check's lowest remaining life in the scan's newest assessment.",
         "properties": {
+          "by_sensitivity": {
+            "default": false,
+            "title": "By Sensitivity",
+            "type": "boolean"
+          },
           "check": {
             "title": "Check",
             "type": "string"
@@ -1757,6 +1799,33 @@
               }
             ],
             "title": "Level"
+          },
+          "life_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "amber",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Life Level"
+          },
+          "life_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Life Years"
           },
           "ran": {
             "title": "Ran",
@@ -2019,6 +2088,204 @@
         "title": "CorrosionGroup",
         "type": "object"
       },
+      "CrackGrowthResults": {
+        "additionalProperties": true,
+        "description": "A fatigue assessment's single-value results, named as the engine names them (CrackGrowthResult).\nEvery field is optional: an assessment keeps exactly the values it was stored with, so one made by\nan older engine may lack some, and keys this model doesn't name are kept too.",
+        "properties": {
+          "a_over_2c": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Over 2C"
+          },
+          "a_over_B": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Over B"
+          },
+          "cycles_to_failure": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycles To Failure"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "failure_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Mode"
+          },
+          "final_2c_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final 2C Mm"
+          },
+          "final_Kr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Kr"
+          },
+          "final_Lr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Lr"
+          },
+          "final_a_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final A Mm"
+          },
+          "histogram_loops": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Histogram Loops"
+          },
+          "kmat_mpa_sqrt_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kmat Mpa Sqrt M"
+          },
+          "remaining_life_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Life Years"
+          },
+          "stable_2c_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stable 2C Mm"
+          },
+          "stable_a_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stable A Mm"
+          }
+        },
+        "title": "CrackGrowthResults",
+        "type": "object"
+      },
       "DerivedInputs": {
         "description": "Worked out from the inputs and the scan by the same engine code an assessment uses; never typed in.",
         "properties": {
@@ -2042,6 +2309,10 @@
             "title": "Differential Pressure Psi",
             "type": "number"
           },
+          "internal_diameter_in": {
+            "title": "Internal Diameter In",
+            "type": "number"
+          },
           "nominal_wall_mm": {
             "title": "Nominal Wall Mm",
             "type": "number"
@@ -2050,12 +2321,37 @@
         "required": [
           "c_mm",
           "nominal_wall_mm",
+          "internal_diameter_in",
           "corrosion_rate_floor_mm_per_yr",
           "bottom_internal_pressure_psi",
           "bottom_external_pressure_psi",
           "differential_pressure_psi"
         ],
         "title": "DerivedInputs",
+        "type": "object"
+      },
+      "EachChange": {
+        "additionalProperties": false,
+        "description": "Set one input to each scan's own value (for example, 130 min real values from a sheet). Nothing else changes.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ScanValue"
+            },
+            "minItems": 1,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "values"
+        ],
+        "title": "EachChange",
         "type": "object"
       },
       "EditConflict": {
@@ -2370,27 +2666,7 @@
             ]
           },
           "results": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "title": "Results",
-            "type": "object"
+            "$ref": "#/components/schemas/CrackGrowthResults"
           },
           "seconds": {
             "title": "Seconds",
@@ -3513,7 +3789,7 @@
       },
       "FlawImportOrder": {
         "additionalProperties": false,
-        "description": "A .flaw's import (M8 slice 10), as ImportOrder: copies, or a merge into the\nflaws here by their ids, only adding what's missing but where chosen.",
+        "description": "A .flaw's import, as ImportOrder: copies, or a merge into the\nflaws here by their ids, only adding what's missing but where chosen.",
         "properties": {
           "batch": {
             "default": "keep_order",
@@ -4838,6 +5114,52 @@
         "title": "FlawsOverview",
         "type": "object"
       },
+      "Governing": {
+        "description": "The check that sets the headline answer, as every lowest counts it (check_life), and its worst window.",
+        "properties": {
+          "by_sensitivity": {
+            "title": "By Sensitivity",
+            "type": "boolean"
+          },
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "red",
+              "amber",
+              "ok"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "remaining_life_years": {
+            "title": "Remaining Life Years",
+            "type": "number"
+          },
+          "window_num": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Num"
+          }
+        },
+        "required": [
+          "check",
+          "remaining_life_years",
+          "level",
+          "by_sensitivity",
+          "window_num"
+        ],
+        "title": "Governing",
+        "type": "object"
+      },
       "GrowthHistory": {
         "description": "The crack's growth year by year and its FAD path, rebuilt from the assessment (ADR 0003).",
         "properties": {
@@ -6015,6 +6337,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "short_name": {
+            "default": "",
+            "title": "Short Name",
+            "type": "string"
           }
         },
         "required": [
@@ -6971,6 +7298,42 @@
         "title": "ScanRate",
         "type": "object"
       },
+      "ScanValue": {
+        "additionalProperties": false,
+        "description": "One scan's own value for an input.",
+        "properties": {
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "scan_id",
+          "value"
+        ],
+        "title": "ScanValue",
+        "type": "object"
+      },
       "ScansOverview": {
         "description": "Every scan, grouped by batch: batches holding scans newest first, then the scans in none (M9 slice 3).",
         "properties": {
@@ -7165,6 +7528,143 @@
           }
         },
         "title": "ShareOrder",
+        "type": "object"
+      },
+      "SheetRead": {
+        "description": "An input sheet read back: each value matched to a scan of the batch, and\nwhat couldn't be used, in words (a name no scan has, a value that isn't a\nnumber). Rows left blank are counted, not used: those scans keep theirs.",
+        "properties": {
+          "blank": {
+            "title": "Blank",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/SheetValue"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "values",
+          "blank",
+          "problems",
+          "missing"
+        ],
+        "title": "SheetRead",
+        "type": "object"
+      },
+      "SheetValue": {
+        "description": "A value read from an input sheet, matched to its scan, with what the scan has now.",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "scan_id",
+          "name",
+          "value",
+          "current"
+        ],
+        "title": "SheetValue",
+        "type": "object"
+      },
+      "Sidebar": {
+        "description": "What the sidebar shows: counts, and every batch's name for the pinned ones. Read on each move, so kept small.",
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/SidebarBatch"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "flaw_batches": {
+            "items": {
+              "$ref": "#/components/schemas/SidebarBatch"
+            },
+            "title": "Flaw Batches",
+            "type": "array"
+          },
+          "loose_flaws": {
+            "title": "Loose Flaws",
+            "type": "integer"
+          },
+          "loose_scans": {
+            "title": "Loose Scans",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "loose_scans",
+          "batches",
+          "loose_flaws",
+          "flaw_batches"
+        ],
+        "title": "Sidebar",
+        "type": "object"
+      },
+      "SidebarBatch": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "n"
+        ],
+        "title": "SidebarBatch",
         "type": "object"
       },
       "SingleRun": {
@@ -7467,6 +7967,17 @@
             "title": "Notes",
             "type": "array"
           },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
           "size_mb": {
             "anyOf": [
               {
@@ -7574,7 +8085,7 @@
         "type": "object"
       },
       "V1ImportOffer": {
-        "description": "What bringing in a v1 folder's work would do (M11 slice 2), worked out\nwithout writing anything; or why the folder can't be brought in.",
+        "description": "What bringing in a v1 folder's work would do, calculated\nwithout writing anything; or why the folder can't be brought in.",
         "properties": {
           "folder": {
             "title": "Folder",
@@ -8967,6 +9478,156 @@
           }
         },
         "summary": "Import Into Batch",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/input-sheets/{key}": {
+      "get": {
+        "description": "One input for the batch's scans as a workbook to fill in: a row per scan, with the value it has now.",
+        "operationId": "get_batch_input_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "The sheet, an .xlsx workbook"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Get Batch Input Sheet",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/input-sheets/{key}/read": {
+      "post": {
+        "description": "The values in a filled-in sheet matched to the batch's scans; nothing saved. Unreadable sheets are 422.",
+        "operationId": "read_batch_input_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_read_batch_input_sheet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Read Batch Input Sheet",
         "tags": [
           "batches"
         ]
@@ -14077,6 +14738,62 @@
         ]
       }
     },
+    "/api/presets/riser-models": {
+      "post": {
+        "description": "Add v1's riser presets (FT-H, HMF, MR-6) that aren't here yet; returns those added.",
+        "operationId": "add_riser_presets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Preset"
+                  },
+                  "title": "Response Add Riser Presets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Add Riser Presets",
+        "tags": [
+          "presets"
+        ]
+      }
+    },
     "/api/presets/{preset_id}": {
       "delete": {
         "description": "Scans filled from it keep their inputs, and no longer name it.",
@@ -14396,6 +15113,130 @@
           }
         },
         "summary": "Use Auto Corrosion Rates",
+        "tags": [
+          "scan inputs"
+        ]
+      }
+    },
+    "/api/scan-inputs/each": {
+      "post": {
+        "description": "One input set to each scan's own value, on every scan or (any value refused) none; 422 says which.",
+        "operationId": "each_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EachChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOutcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Each Change",
+        "tags": [
+          "scan inputs"
+        ]
+      }
+    },
+    "/api/scan-inputs/each/preview": {
+      "post": {
+        "description": "What each_change would do, or what it refuses; nothing saved.",
+        "operationId": "each_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EachChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOutcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Each Preview",
         "tags": [
           "scan inputs"
         ]
@@ -15162,77 +16003,6 @@
         "tags": [
           "scans"
         ]
-      },
-      "put": {
-        "description": "Replace the scan's current inputs; unknown or invalid values are rejected (422).",
-        "operationId": "set_inputs",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "scan_id",
-            "required": true,
-            "schema": {
-              "title": "Scan Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssessmentInputs"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssessmentInputs"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not possible in the current state"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Rejected request or inputs"
-          }
-        },
-        "summary": "Set Inputs",
-        "tags": [
-          "scans"
-        ]
       }
     },
     "/api/scans/{scan_id}/inputs/preset": {
@@ -15734,6 +16504,69 @@
         ]
       }
     },
+    "/api/scans/{scan_id}/result-exports": {
+      "post": {
+        "description": "Start writing the scan's results as the batch export's workbook, for this one scan; follow it at /api/exports/{job_id}.",
+        "operationId": "export_results",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Export Results",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
     "/api/scans/{scan_id}/single-runs": {
       "post": {
         "description": "Assess the scan's readings and inputs as the screen shows them, in the\nbackground; follow it at /api/single-runs/{job_id}. A run of the same\nalready going is returned rather than doubled. 409 when the scan has no\ninputs, when what was shown has since changed, or when it is being\nassessed with something else.",
@@ -15875,6 +16708,58 @@
         "summary": "Latest Single Run",
         "tags": [
           "single runs"
+        ]
+      }
+    },
+    "/api/sidebar": {
+      "get": {
+        "description": "How many scans and flaws are in no batch, and every batch and flaw batch with its count.",
+        "operationId": "sidebar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sidebar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Rejected request or inputs"
+          }
+        },
+        "summary": "Sidebar",
+        "tags": [
+          "home"
         ]
       }
     },

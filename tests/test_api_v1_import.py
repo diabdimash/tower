@@ -1,6 +1,6 @@
 # tests/test_api_v1_import.py
 """
-Bringing in v1's work (M11 slice 2): what a v1 folder would bring across,
+Bringing in v1's work: what a v1 folder would bring across,
 new and here already, without writing anything; starting it; following it;
 and running it again, which brings nothing twice.
 """

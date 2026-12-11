@@ -1,6 +1,6 @@
 # tests/test_backend_flaw_export.py
 """
-A flaw batch as an Excel workbook (M8 slice 9): the MATLAB original's output
+A flaw batch as an Excel workbook: the MATLAB original's output
 sheet column for column, v1's summary, then v2's sheets, written by a job.
 """
 

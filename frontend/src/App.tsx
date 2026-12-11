@@ -1,6 +1,6 @@
 // The app shell: navigation on the left, the current screen on the right, and
 // a status bar saying which engine and data folder this window is working on, and a newer version when
-// there is one (M11).
+// there is one.
 // Screens: the scan list (/), one scan's grid (/scans/<id>) and its assessment (/scans/<id>/assessment),
 // the batches (/batches) and one batch (/batches/<id>), and the settings (/settings/…: the data folder,
 // for fatigue, the flaw list (/flaws), one flaw (/flaws/<id>), the flaw batches (/flaw-batches) and one
@@ -8,10 +8,11 @@
 // groups them as Corrosion and Fatigue. Ctrl+K finds any scan or screen from anywhere.
 import { FolderOpen } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Redirect, Route, Switch } from "wouter";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 
 import { api, data } from "@/api/client";
 import { CommandPalette } from "@/components/CommandPalette";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Sidebar } from "@/components/Sidebar";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { isPackage, onOpenPackage, openPackage, type PackageToOpen } from "@/lib/openPackage";
@@ -41,6 +42,7 @@ const Pipe3DScreen = lazy(() => import("@/screens/scan/Pipe3DScreen").then((m) =
 import { useApi } from "@/lib/use-api";
 
 export function App() {
+  const [location] = useLocation();   // a crashed screen clears when you go elsewhere
   const health = useApi(() => data(api.GET("/api/health")));
   const [opening, setOpening] = useState<PackageToOpen | null>(null);
   const [imported, setImported] = useState(0);   // the screens load again after an import
@@ -91,56 +93,58 @@ export function App() {
       <div className="flex min-h-0 flex-1">
         <Sidebar />
         <main className="min-w-0 flex-1 overflow-auto">
-          <Switch key={imported}>
-            <Route path="/" component={Home} />
-            <Route path="/scans" component={ScanList} />
-            <Route path="/batches" component={BatchList} />
-            <Route path="/settings" component={DataFolder} />
-            <Route path="/settings/presets" component={PresetsScreen} />
-            <Route path="/settings/fatigue-presets" component={FatiguePresetsScreen} />
-            <Route path="/settings/sources" component={HistogramSources} />
-            <Route path="/presets">
-              <Redirect to={`/settings/presets${window.location.search}`} replace />
-            </Route>
-            <Route path="/fatigue-presets">
-              <Redirect to={`/settings/fatigue-presets${window.location.search}`} replace />
-            </Route>
-            <Route path="/flaws" component={FlawList} />
-            <Route path="/flaw-batches" component={FlawBatchList} />
-            <Route path="/flaw-batches/:id">{(params) => <FlawBatchScreen key={params.id} batchId={params.id} />}</Route>
-            <Route path="/flaws/:id">{(params) => <FlawScreen key={params.id} flawId={params.id} />}</Route>
-            <Route path="/batches/:id">
-              {(params) => (
-                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
-                  <BatchScreen key={params.id} batchId={params.id} />
-                </Suspense>
-              )}
-            </Route>
-            <Route path="/scans/:id/3d">
-              {(params) => (
-                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
-                  <Pipe3DScreen key={params.id} scanId={params.id} />
-                </Suspense>
-              )}
-            </Route>
-            <Route path="/scans/:id/assessment">
-              {(params) => (
-                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
-                  <AssessmentScreen key={params.id} scanId={params.id} />
-                </Suspense>
-              )}
-            </Route>
-            <Route path="/scans/:id">
-              {(params) => (
-                <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
-                  <ScanScreen key={params.id} scanId={params.id} />
-                </Suspense>
-              )}
-            </Route>
-            <Route>
-              <p className="p-6 text-muted-foreground">Nothing here.</p>
-            </Route>
-          </Switch>
+          <ErrorBoundary resetKey={location}>
+            <Switch key={imported}>
+              <Route path="/" component={Home} />
+              <Route path="/scans" component={ScanList} />
+              <Route path="/batches" component={BatchList} />
+              <Route path="/settings" component={DataFolder} />
+              <Route path="/settings/presets" component={PresetsScreen} />
+              <Route path="/settings/fatigue-presets" component={FatiguePresetsScreen} />
+              <Route path="/settings/sources" component={HistogramSources} />
+              <Route path="/presets">
+                <Redirect to={`/settings/presets${window.location.search}`} replace />
+              </Route>
+              <Route path="/fatigue-presets">
+                <Redirect to={`/settings/fatigue-presets${window.location.search}`} replace />
+              </Route>
+              <Route path="/flaws" component={FlawList} />
+              <Route path="/flaw-batches" component={FlawBatchList} />
+              <Route path="/flaw-batches/:id">{(params) => <FlawBatchScreen key={params.id} batchId={params.id} />}</Route>
+              <Route path="/flaws/:id">{(params) => <FlawScreen key={params.id} flawId={params.id} />}</Route>
+              <Route path="/batches/:id">
+                {(params) => (
+                  <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                    <BatchScreen key={params.id} batchId={params.id} />
+                  </Suspense>
+                )}
+              </Route>
+              <Route path="/scans/:id/3d">
+                {(params) => (
+                  <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                    <Pipe3DScreen key={params.id} scanId={params.id} />
+                  </Suspense>
+                )}
+              </Route>
+              <Route path="/scans/:id/assessment">
+                {(params) => (
+                  <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                    <AssessmentScreen key={params.id} scanId={params.id} />
+                  </Suspense>
+                )}
+              </Route>
+              <Route path="/scans/:id">
+                {(params) => (
+                  <Suspense fallback={<p className="p-6 text-muted-foreground">Opening…</p>}>
+                    <ScanScreen key={params.id} scanId={params.id} />
+                  </Suspense>
+                )}
+              </Route>
+              <Route>
+                <p className="p-6 text-muted-foreground">Nothing here.</p>
+              </Route>
+            </Switch>
+          </ErrorBoundary>
         </main>
       </div>
       <CommandPalette />

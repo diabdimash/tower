@@ -2,7 +2,7 @@
 // is done (by pipe type and readings round the pipe), and how a run went.
 import type { CompressPlan, CompressRun, Compression } from "../../api/client.ts";
 
-const count = new Intl.NumberFormat("en");
+const count = new Intl.NumberFormat("en-GB");
 export const scans = (n: number) => `${count.format(n)} scan${n === 1 ? "" : "s"}`;
 
 /** "164 → 64", as the batch table marks a compressed scan. */

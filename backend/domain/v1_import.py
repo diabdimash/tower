@@ -38,7 +38,7 @@ def v2_id(kind: str, v1_id: str) -> str:
     return uuid.uuid5(_NAMESPACE, f'{kind}/{v1_id}').hex
 
 
-# v1 input keys that v1's engine ignored or worked out for itself, so dropping
+# v1 input keys that v1's engine ignored or calculated for itself, so dropping
 # them changes nothing: screen state, preset bookkeeping, and values the
 # engine derives (circumferential spacing, the GML rate, groove depth, the
 # hydrostatic pressures).
@@ -110,7 +110,7 @@ class V1Scan(BaseModel):
 
 
 class ImportPlan(BaseModel):
-    """What an import from a v1 folder will bring across, worked out before anything is written."""
+    """What an import from a v1 folder will bring across, calculated before anything is written."""
     model_config = ConfigDict(frozen=True)
 
     v1_root: str
@@ -144,7 +144,7 @@ class V1ImportPart(BaseModel):
 
 class V1ImportOffer(BaseModel):
     """
-    What bringing in a v1 folder's work would do (M11 slice 2), worked out
+    What bringing in a v1 folder's work would do, calculated
     without writing anything; or why the folder can't be brought in.
     """
     model_config = ConfigDict(frozen=True)

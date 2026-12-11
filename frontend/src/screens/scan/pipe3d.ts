@@ -94,7 +94,8 @@ export function pipeSurface(values: ArrayLike<number>, codes: ArrayLike<number>,
   }
   const radius = side === "outside" ? outer : inner;
   const full = cells <= MAX_FULL_CELLS;
-  // Room for every quad there could be: two faces and two walls a cell (one side's walls only, as the other is round), the ends
+  // Room for every quad there could be: two faces and two walls a cell (walls on one side only, as the
+  // other is round), and the ends
   const most = (full ? 4 * cells : cells) + 2 * nCols;
   const positions = new Float32Array(most * 12);
   const corners = new Uint8Array(most * 8);

@@ -78,7 +78,10 @@ export function PipeView(props: Props) {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     el.appendChild(renderer.domElement);
-    renderer.domElement.style.display = "block";
+    // The canvas fills its box by CSS and its pixel size follows the box, never the other way: sized in
+    // pixels it could push the page past the window, bring in a scrollbar that narrows the box, shrink,
+    // drop the scrollbar and grow again, flickering for ever
+    renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
     const overlay = document.createElement("div");   // labels, placed over the canvas each draw
     overlay.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden";
     el.appendChild(overlay);
@@ -126,7 +129,7 @@ export function PipeView(props: Props) {
     const resized = new ResizeObserver(() => {
       const { clientWidth: w, clientHeight: h } = el;
       if (!w || !h) return;
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       for (const m of lineMaterials) m.resolution.set(w, h);
@@ -179,6 +182,7 @@ export function PipeView(props: Props) {
         (m.material as THREE.Material).dispose();
       }
       renderer.dispose();
+      renderer.forceContextLoss();   // free the GPU context now, not whenever the page is garbage collected
       canvas.remove();
       overlay.remove();
       world.current = null;
@@ -330,7 +334,7 @@ export function PipeView(props: Props) {
     w.draw();
   }, [fitKey]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={box} className="absolute inset-0 cursor-grab active:cursor-grabbing" role="img" aria-label="The pipe's wall in 3D, coloured by thickness band" />;
+  return <div ref={box} className="absolute inset-0 overflow-hidden cursor-grab active:cursor-grabbing" role="img" aria-label="The pipe's wall in 3D, coloured by thickness band" />;
 }
 
 /** Where the ruler runs: below the pipe and towards the camera's side, so the pipe doesn't hide it. */

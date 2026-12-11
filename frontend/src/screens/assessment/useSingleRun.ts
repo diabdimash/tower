@@ -15,6 +15,7 @@ import {
 } from "@/api/client";
 
 import { isGoing, type RunLike } from "./singleRun";
+import { errorText } from "@/lib/errors";
 
 const POLL_MS = 300;
 
@@ -104,7 +105,7 @@ export function useRun<R extends RunLike, O>(id: string, io: RunIO<R, O>, onStor
         }
         setRefused({
           error: error instanceof ApiFailure ? error.body.error : "Error",
-          why: error instanceof ApiFailure ? error.body.detail : (error as Error).message,
+          why: errorText(error),
         });
       }
     },

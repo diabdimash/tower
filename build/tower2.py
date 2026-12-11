@@ -1,6 +1,6 @@
 # build/tower2.py
 """
-Tower 2's build (M11 slice 4): the desktop window (api/desktop.py) bundled by
+Tower 2's build: the desktop window (api/desktop.py) bundled by
 PyInstaller with the built frontend and version2.json, and, for a release,
 the modules in cython_modules.txt compiled first. v1's app/ (NiceGUI,
 PyVista, VTK) is left out; v1 keeps its own build (build.py v1-*).
@@ -13,7 +13,7 @@ PyVista, VTK) is left out; v1 keeps its own build (build.py v1-*).
                                              # beside the sources, to run the tests against them
     python build/tower2.py clean
 
-The app lands in dist/Tower2 (Tower2.exe), the installer (M11 slice 5) in
+The app lands in dist/Tower2 (Tower2.exe), the installer in
 dist/installer/Setup_Tower2_<version>.exe. Each build counts up
 version2.json's `build`.
 """
@@ -72,7 +72,7 @@ IGNORED = {'__pycache__', '.pytest_cache', '.mypy_cache'}
 APP_ID = '687EF55F-5F2C-4B39-B9D5-18E87EDBAF89'
 PUBLISHER = 'Merton Riser'
 INSTALLER_DIR = OUTPUT_DIR / 'installer'
-# Package files Tower 2 opens (M7): extension, its file type, the type's name as Windows shows it
+# Package files Tower 2 opens: extension, its file type, the type's name as Windows shows it
 FILE_TYPES = (
     ('.corr', 'Tower2.corr', 'Tower 2 corrosion package'),
     ('.flaw', 'Tower2.flaw', 'Tower 2 flaw package'),
@@ -369,7 +369,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [InstallDelete]
 ; The old version's program files go first, so nothing of it outlives an update
-; (a module once compiled, say). The data folder is elsewhere and never touched.
+; (for example, a module once compiled). The data folder is elsewhere and never touched.
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]

@@ -1,6 +1,6 @@
 # tests/test_backend_joint_list.py
 """
-Joint lists (M8 slice 8): read as v1's JointLoader reads them, except where v1
+Joint lists: read as v1's JointLoader reads them, except where v1
 quietly took a default; then previewed and imported as a flaw batch through
 the API, with a fatigue preset and a histogram source.
 """

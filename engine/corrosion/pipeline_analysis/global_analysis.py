@@ -1,10 +1,13 @@
 """Global mode analysis functions (VBA GlobalExternalPressure, GlobalInternalPressure, etc.)."""
 
+import logging
 from typing import Dict, List, Optional
 from math import sin, cos, sqrt, pi
 from .constants import PSI_TO_PA, PA_TO_PSI, MM_PER_IN
 from .data_structures import InternalPressureParams, ExternalPressureParams, CircFlawParams, InternalPressureWindowResult, IPSubsectionResult, IPYearSummary, ExternalPressureWindowResult,CircFlawWindowResult
 from .debug_utils import debug_print
+
+logger = logging.getLogger(__name__)
 
 
 def _poly_mti(lam: float) -> float:
@@ -294,12 +297,14 @@ def global_external_pressure_analysis_detailed(params: ExternalPressureParams,
         try:
             discriminant = (a - 2.0) ** 2 + 8.0 * (b + C / max(Yap, 1e-6))
             yscp = (sqrt(max(0, discriminant)) + (a - 2.0)) / (2.0 * b + 2.0 * C / max(Yap, 1e-6))
-        except:
+        except (ArithmeticError, ValueError):   # a zero denominator: VBA's fallback
+            logger.debug('yscp fell back to a (a=%r, b=%r, C=%r, Yap=%r)', a, b, C, Yap)
             yscp = a
         
         try:
             pcp = Yap * (a - f) / (C + Yap * (b - G))
-        except:
+        except (ArithmeticError, ValueError):   # a zero denominator: VBA's fallback
+            logger.debug('pcp fell back to 2 yscp (a=%r, b=%r, C=%r, Yap=%r)', a, b, C, Yap)
             pcp = yscp * 2
         
         tcp = (2.0 + ba) / (3.0 * ba)

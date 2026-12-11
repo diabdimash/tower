@@ -1,6 +1,6 @@
 # backend/domain/bulk_inputs.py
 """
-Inputs for many scans at once (M6 slice 4): what they share and where they
+Inputs for many scans at once: what they share and where they
 differ, a change that sets only the inputs typed (and a preset's, if one is
 chosen), and each scan's auto corrosion rate.
 """
@@ -67,5 +67,46 @@ class ScanRate(BaseModel):
 class RatesUsed(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    rates: List[ScanRate]              # as worked out when used ("current" is what each had before)
+    rates: List[ScanRate]              # as calculated when used ("current" is what each had before)
     outcome: BulkOutcome
+
+
+class ScanValue(BaseModel):
+    """One scan's own value for an input."""
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    scan_id: str
+    value: Scalar
+
+
+class EachChange(BaseModel):
+    """Set one input to each scan's own value (for example, 130 min real values from a sheet). Nothing else changes."""
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    key: str
+    values: List[ScanValue] = Field(min_length=1)
+
+
+class SheetValue(BaseModel):
+    """A value read from an input sheet, matched to its scan, with what the scan has now."""
+    model_config = ConfigDict(frozen=True)
+
+    scan_id: str
+    name: str
+    value: float
+    current: Optional[float]
+
+
+class SheetRead(BaseModel):
+    """
+    An input sheet read back: each value matched to a scan of the batch, and
+    what couldn't be used, in words (a name no scan has, a value that isn't a
+    number). Rows left blank are counted, not used: those scans keep theirs.
+    """
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    values: List[SheetValue]
+    blank: int
+    problems: List[str]
+    missing: List[str]   # names of the batch's scans the sheet has no row for

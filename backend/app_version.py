@@ -1,6 +1,6 @@
 # backend/app_version.py
 """
-The app's name and version (M11): "Tower 2", 2.0.0. The engine keeps its own
+The app's name and version: "Tower 2", 2.0.0. The engine keeps its own
 number (engine.ENGINE_VERSION), shown beside it.
 
 They are read from version2.json at the project root - bundled beside the

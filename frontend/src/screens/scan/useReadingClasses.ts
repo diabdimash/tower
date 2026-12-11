@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { ApiFailure, fetchReadingClasses, fetchReadingSummary, type PreviewLimits, type ReadingSummary } from "@/api/client";
+import { fetchReadingClasses, fetchReadingSummary, type PreviewLimits, type ReadingSummary } from "@/api/client";
+import { errorText } from "@/lib/errors";
 
 export type Classes = { summary: ReadingSummary; codes: Uint8Array };
 
@@ -23,7 +24,7 @@ export function useReadingClasses(scanId: string, preview: PreviewLimits | null,
     ]).then(
       ([summary, codes]) => setClasses({ summary, codes }),
       (error: unknown) => {
-        if (!abort.signal.aborted) setFailed(error instanceof ApiFailure ? error.body.detail : String(error));
+        if (!abort.signal.aborted) setFailed(errorText(error));
       },
     );
     return () => abort.abort();

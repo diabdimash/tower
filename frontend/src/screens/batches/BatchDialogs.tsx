@@ -3,12 +3,13 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ApiFailure, deleteBatch, fetchBatchDeletion, renameBatch, type Batch, type BatchDeletion } from "@/api/client";
+import { deleteBatch, fetchBatchDeletion, renameBatch, type Batch, type BatchDeletion } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { errorText } from "@/lib/errors";
 
-const countFormat = new Intl.NumberFormat();
+const countFormat = new Intl.NumberFormat("en-GB");
 
 export function Rename({ batch, onClose, onSaved }: { batch: Batch; onClose: () => void; onSaved: (batch: Batch) => void }) {
   const [name, setName] = useState(batch.name);
@@ -20,7 +21,7 @@ export function Rename({ batch, onClose, onSaved }: { batch: Batch; onClose: () 
     try {
       onSaved(await renameBatch(batch.id, { name, description: description.trim() || null }));
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -68,7 +69,7 @@ export function DeleteBatch({ batch, onClose, onDeleted }: { batch: Batch; onClo
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    fetchBatchDeletion(batch.id).then(setTold, (e: unknown) => setFailed(e instanceof ApiFailure ? e.body.detail : String(e)));
+    fetchBatchDeletion(batch.id).then(setTold, (e: unknown) => setFailed(errorText(e)));
   }, [batch.id]);
 
   async function remove() {
@@ -78,7 +79,7 @@ export function DeleteBatch({ batch, onClose, onDeleted }: { batch: Batch; onClo
       await deleteBatch(batch.id, withScans);
       onDeleted();
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }

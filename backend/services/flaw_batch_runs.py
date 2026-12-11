@@ -4,43 +4,45 @@ Flaw batch runs (backend/domain/flaw_batch_run.py): assessing a flaw batch's
 flaws that need it, or those chosen, each with the inputs and histogram it
 had when Assess was pressed; following and cancelling a run. As corrosion's
 batch runs (services/batch_runs.py): a job of kind 'flaw_batch_run', one item
-per flaw, on its own lane so flaw batch runs go one after another. Asking
+per flaw, through the lane shared with corrosion's batch runs, so runs of
+either kind go one after another. Asking
 again while one goes joins it; one cut short by the app stopping is closed
 when asked again and the batch planned afresh.
 """
 
-from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional
 
+from backend.domain.batch_run import BATCH_RUN_JOB
 from backend.domain.flaw_batch_run import (FLAW_BATCH_RUN_JOB, FlawBatchRun, FlawBatchRunOrder, FlawBatchRunParams,
                                            FlawBatchRunStart, FlawProgress, FlawRunFailure, FlawRunPins)
 from backend.domain.job import Job
 from backend.jobs.lane import Lane
 from backend.jobs.runner import JobRunner
+from backend.jobs.runs import RunTracker, reason
 from backend.services.batch_runs import NothingToAssess
 from backend.services.flaws import NotInThisFlawBatch
 from backend.store.flaw_batches import FlawBatchStore
 from backend.store.flaws import FlawNotFound, FlawStore
-from backend.store.jobs import JobNotFound, is_live
 
 NEEDS_ASSESSING = ('never', 'stale', 'older_engine')
 
 
 class FlawBatchRunService:
     def __init__(self, batches: FlawBatchStore, flaws: FlawStore, jobs: JobRunner, rows: Callable,
-                 assessed_alone: Callable[[str], bool]):
+                 assessed_alone: Callable[[str], bool], lane: Optional[Lane] = None):
         self.batches = batches
         self.flaws = flaws
         self.jobs = jobs
         self.rows = rows                       # flaw ids -> their FlawRows (FlawService.rows), for each flaw's state
         self.assessed_alone = assessed_alone   # a flaw's own run (from its screen) is going
-        self.lane = Lane(jobs, name='flaw-batch-runs')
+        self.lane = lane or Lane(jobs, name='flaw-batch-runs')   # shared with corrosion's batch runs (wiring)
+        self.runs = RunTracker(jobs, FLAW_BATCH_RUN_JOB, lambda: self.lane, (FLAW_BATCH_RUN_JOB, BATCH_RUN_JOB))
 
     # ------------------------------------------------------------ start
     def start(self, batch_id: str, order: FlawBatchRunOrder) -> FlawBatchRunStart:
         """Assess what the order asks, pinned now; a run of the flaw batch already going is joined instead."""
         batch = self.batches.get(batch_id)
-        if order.flaw_ids is not None:   # checked before joining, so a wrong choice is said either way
+        if order.flaw_ids is not None:   # checked before joining, so a wrong choice is reported either way
             mine = set(self.batches.flaw_ids(batch_id))
             strangers = [f for f in order.flaw_ids if f not in mine]
             if strangers:
@@ -97,40 +99,21 @@ class FlawBatchRunService:
         return self._describe(job) if job else None
 
     def get(self, job_id: str) -> FlawBatchRun:
-        return self._describe(self._job(job_id))
+        return self._describe(self.runs.job(job_id))
 
     def cancel(self, job_id: str) -> FlawBatchRun:
         """Flaws not started aren't; a running one stops at its next report. Finished ones keep their answers."""
-        self._job(job_id)
-        self.jobs.cancel(job_id)
+        self.runs.cancel(job_id)
         return self.get(job_id)
 
     def assessing(self, flaw_id: str) -> bool:
         """A going flaw batch run still has the flaw to assess."""
-        return any(self._state(job) in ('queued', 'running')
+        return any(self.runs.going_batch(job)
                    for job in self.jobs.store.with_pending_key(FLAW_BATCH_RUN_JOB, flaw_id))
 
     # ------------------------------------------------------------ describing a run
-    def _job(self, job_id: str) -> Job:
-        job = self.jobs.get(job_id)
-        if job.kind != FLAW_BATCH_RUN_JOB:
-            raise JobNotFound(job_id)
-        return job
-
-    def _state(self, job: Job) -> str:
-        if job.state == 'finished' or (job.pending == 0 and job.state != 'running'):
-            return 'done' if job.cancelled == 0 else 'cancelled'
-        if job.state == 'cancelled':
-            return 'cancelled'
-        if self.jobs.is_running_here(job.id) or self.lane.current() == job.id or is_live(job):
-            return 'running'
-        if job.id in self.lane.waiting():
-            return 'queued'
-        return 'interrupted'
-
     def _describe(self, job: Job) -> FlawBatchRun:
         params = FlawBatchRunParams(**self.jobs.store.params(job.id))
-        state = self._state(job)
         names: Dict[str, str] = {}
 
         def name(flaw_id: str) -> str:
@@ -143,23 +126,12 @@ class FlawBatchRunService:
 
         running = [FlawProgress(flaw_id=p.key, name=name(p.key), fraction=p.fraction, stage=p.stage)
                    for p in self.jobs.progress(job.id)]
-        failures = [FlawRunFailure(flaw_id=i.key, name=name(i.key),
-                                   error=(i.error or 'it stopped without saying why').splitlines()[0])
+        failures = [FlawRunFailure(flaw_id=i.key, name=name(i.key), error=reason(i.error))
                     for i in self.jobs.store.items(job.id, 'failed')] if job.failed else []
-        now = datetime.now(timezone.utc)
-        until = job.finished_at if state not in ('running', 'queued') and job.finished_at else now
-        seconds = max(0.0, (until - job.started_at).total_seconds()) if job.started_at else 0.0
-        finished = job.done + job.failed
-        eta = seconds / finished * job.pending if state == 'running' and finished and job.pending else None
-        behind = None
-        if state == 'queued':
-            ahead = [j for j in self.jobs.store.by_kind(FLAW_BATCH_RUN_JOB, ('queued', 'running'))
-                     if j.created_at < job.created_at and self._state(j) in ('queued', 'running')]
-            behind = ahead[0].name if ahead else None
+        at = self.runs.batch(job)
         return FlawBatchRun(
-            job_id=job.id, batch_id=params.batch_id, state=state, stopping=self.jobs.is_stopping(job.id),
+            job_id=job.id, batch_id=params.batch_id, state=at.state, stopping=at.stopping,
             chosen=params.chosen, reasons=params.reasons, left_out=params.left_out,
             total=job.total, done=job.done, failed=job.failed, cancelled=job.cancelled, pending=job.pending,
             running=running, failures=failures, created_at=job.created_at, started_at=job.started_at,
-            finished_at=job.finished_at if state in ('done', 'cancelled') else None,
-            seconds=seconds, eta_seconds=eta, queued_behind=behind)
+            finished_at=at.finished_at, seconds=at.seconds, eta_seconds=at.eta_seconds, queued_behind=at.queued_behind)

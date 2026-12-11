@@ -1,4 +1,4 @@
-# app/screens/fatigue/shared/types.py
+# engine/fatigue/types.py
 """
 Fatigue module type definitions.
 

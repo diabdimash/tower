@@ -216,3 +216,68 @@ def test_the_batch_export_over_http(backend):
     download = client.get(f'/api/exports/{status["job_id"]}/file')
     assert download.status_code == 200 and 'Over%20HTTP%20export' in download.headers['content-disposition']
     assert client.post('/api/batches/nope/exports').status_code == 404
+
+
+def test_one_scans_results_in_the_same_workbook(backend):
+    b = backend.batch_service.create(BatchDraft(name='Campaign'))
+    scan = backend.scans.add('Riser 7.CSV', synthetic_grid(rows=60))
+    loose = backend.scans.add('loose.csv', synthetic_grid(rows=60, seed=3))
+    backend.batch_service.move(b.id, [scan.id])
+    backend.scans.set_inputs(scan.id, INPUTS)
+    backend.assessments.assess(scan.id)
+
+    started = backend.batch_export.start_scan(scan.id)
+    assert started.state == 'working' and started.filename.startswith('Riser 7 results ')
+    backend.jobs.run(started.job_id)
+    path, name = backend.exports.file(started.job_id)
+    book = openpyxl.load_workbook(path)
+    assert book.sheetnames == V1_SHEETS
+    summary = book['Summary']
+    assert summary.cell(1, 1).value == 'Scan Export Report' and summary.cell(4, 2).value == 'Riser 7.CSV'
+    detail = book['Detailed Results']
+    assert [detail.cell(2, 1).value, detail.cell(2, 2).value] == ['Riser 7.CSV', 'Up to date']
+    assert detail.cell(3, 1).value is None   # only this scan
+
+    plain = backend.batch_export.start_scan(loose.id)   # a scan in no batch, never assessed
+    backend.jobs.run(plain.job_id)
+    detail = openpyxl.load_workbook(backend.exports.file(plain.job_id)[0])['Detailed Results']
+    assert detail.cell(2, 1).value == 'loose.csv'
+
+
+def test_the_scan_results_export_over_http(backend):
+    app = create_app(backend)
+    client = TestClient(app)
+    launched = []
+    app.state.launch_job = launched.append
+    scan = backend.scans.add('joint.csv', synthetic_grid(rows=60))
+    response = client.post(f'/api/scans/{scan.id}/result-exports')
+    assert response.status_code == 202
+    status = response.json()
+    assert launched == [status['job_id']] and status['filename'].startswith('joint results ')
+    backend.jobs.run(status['job_id'])
+    assert client.get(f'/api/exports/{status["job_id"]}/file').status_code == 200
+    assert client.post('/api/scans/nope/result-exports').status_code == 404
+
+
+def test_the_scan_export_name():
+    when = datetime(2026, 12, 11, 9, 0)
+    from backend.services.batch_export import scan_export_filename
+    assert scan_export_filename('AMS-114-SCAN2-BR.CSV', when) == 'AMS-114-SCAN2-BR results 2026-12-11.xlsx'
+    assert scan_export_filename('Riser 7', when) == 'Riser 7 results 2026-12-11.xlsx'
+    assert scan_export_filename('a/b.xlsx', when) == 'a_b results 2026-12-11.xlsx'
+
+
+def test_a_cf_checks_sensitivity_answer_replaces_its_own_in_the_lowest():
+    """CF bottom 8 y, with the sensitivity study 10 y: the check counts as 10 y, lower or higher."""
+    from types import SimpleNamespace
+    from backend.domain.batch_view import CheckCell
+    from backend.domain.remaining_life import check_life
+    assert check_life(8.0, 10.0) == 10.0 and check_life(12.0, 9.0) == 9.0
+    assert check_life(8.0, None) == 8.0 and check_life(None, None) is None
+    row = SimpleNamespace(checks=[
+        CheckCell(check='collapse', ran=True, remaining_life_years=30.0),
+        CheckCell(check='burst', ran=True, remaining_life_years=25.0),
+        CheckCell(check='cf_bottom', ran=True, remaining_life_years=8.0, sensitivity_years=10.0),
+        CheckCell(check='cf_top', ran=True, remaining_life_years=14.0),
+    ])
+    assert results(row) == [30.0, 25.0, 8.0, 14.0, 10.0, None, 10.0]

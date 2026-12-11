@@ -1,6 +1,6 @@
 # backend/services/flaw_batch_export.py
 """
-A flaw batch as an Excel workbook (M8 slice 9), v1's sheets first, then v2's.
+A flaw batch as an Excel workbook, v1's sheets first, then v2's.
 
 - Output: the MATLAB original's output sheet, column for column, so the
   spreadsheets that read it keep working: headings in rows 2 to 5, a flaw a
@@ -159,7 +159,7 @@ def _put(ws, row: int, col: int, value: Any, fmt=None) -> None:
 
 def nc_over_ntot(answer: FatigueAssessment) -> Optional[float]:
     """MATLAB's Nc/Ntot: the cycles to failure over the histogram's cycles a year."""
-    nc = _number(answer.results.get('cycles_to_failure'))
+    nc = _number(answer.results.cycles_to_failure)
     per_year = answer.histogram.cycles_per_year
     return nc / per_year if nc is not None and per_year else None
 
@@ -185,12 +185,12 @@ def _output_sheet(ws, book: FlawBatchWorkbook, title, bold, head, sub) -> None:
         _put(ws, r, 6, zone)
         if e.answer:
             res = e.answer.results
-            _put(ws, r, 7, _number(res.get('final_a_mm')))
-            _put(ws, r, 8, _number(res.get('final_2c_mm')))
-            _put(ws, r, 9, _number(res.get('cycles_to_failure')))
-            _put(ws, r, 10, _number(res.get('remaining_life_years')))
+            _put(ws, r, 7, _number(res.final_a_mm))
+            _put(ws, r, 8, _number(res.final_2c_mm))
+            _put(ws, r, 9, _number(res.cycles_to_failure))
+            _put(ws, r, 10, _number(res.remaining_life_years))
             _put(ws, r, 11, nc_over_ntot(e.answer))
-            _put(ws, r, 12, res.get('failure_mode') if isinstance(res.get('failure_mode'), str) else None)
+            _put(ws, r, 12, res.failure_mode)
         ws.write(r, 13, STATE_TEXT[e.row.state])
     for c, width in enumerate([16, 9, 8, 8, 10, 8, 7, 12, 12, 16, 12, 12, 16, 14]):
         ws.set_column(c, c, width)

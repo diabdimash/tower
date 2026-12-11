@@ -3,13 +3,15 @@
 // way back to it. If the readings have been saved since that assessment, it
 // says the grid shows them as they are now, not as they were assessed.
 import { ArrowLeft, CircleAlert, Loader2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-import { ApiFailure, fetchAssessmentResults, fetchWindow, type AssessmentResults, type WindowView } from "@/api/client";
+import { fetchAssessmentResults, fetchWindow, type AssessmentResults, type WindowView } from "@/api/client";
 import { Button } from "@/components/ui/button";
 
-import { CHECK_LABELS } from "../assessment/results";
 import type { OpenWindow } from "../assessment/windows";
+import { errorText } from "@/lib/errors";
+import { useApi } from "@/lib/use-api";
+import { CHECK_NAME } from "@/lib/checks";
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const one = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -29,30 +31,21 @@ type Props = {
 type Loaded = { results: AssessmentResults; view: WindowView } | { failed: string };
 
 export function WindowBar({ assessmentId, open, currentVersion, onFound, onBack, onClose }: Props) {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const read = useApi(
+    () => Promise.all([fetchAssessmentResults(assessmentId), fetchWindow(assessmentId, open.check, open.window)]).then(([results, view]) => ({ results, view })),
+    [assessmentId, open.check, open.window],
+  );
+  const view = read.state === "ready" ? read.value.view : null;
+  const loaded: Loaded | null = read.state === "ready" ? read.value : read.state === "failed" ? { failed: errorText(read.error) } : null;
 
+  // The screen is told which rows it holds once it is read, or that there are none
   useEffect(() => {
-    let current = true;
-    setLoaded(null);
-    Promise.all([fetchAssessmentResults(assessmentId), fetchWindow(assessmentId, open.check, open.window)]).then(
-      ([results, view]) => {
-        if (!current) return;
-        setLoaded({ results, view });
-        const r = view.readings;
-        onFound({ first: r.first_row, end: r.first_row + r.values.length, thinnest: r.thinnest ? { row: r.first_row + r.thinnest.row, col: r.thinnest.col } : null });
-      },
-      (e: unknown) => {
-        if (!current) return;
-        setLoaded({ failed: e instanceof ApiFailure ? e.body.detail : e instanceof Error ? e.message : String(e) });
-        onFound(null);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [assessmentId, open.check, open.window]);   // onFound is the screen's state setter, which never changes
+    if (read.state === "loading") return;
+    const r = view?.readings;
+    onFound(r ? { first: r.first_row, end: r.first_row + r.values.length, thinnest: r.thinnest ? { row: r.first_row + r.thinnest.row, col: r.thinnest.col } : null } : null);
+  }, [read.state, view]);   // eslint-disable-line react-hooks/exhaustive-deps -- onFound is the screen's state setter, which never changes
 
-  const label = `${CHECK_LABELS[open.check] ?? open.check} window ${open.window}`;
+  const label = `${CHECK_NAME[open.check] ?? open.check} window ${open.window}`;
   return (
     <div role="status" className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-accent px-3 py-1.5 text-sm text-accent-foreground">
       {!loaded ? (

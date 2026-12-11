@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { FatiguePreset } from "../../api/client.ts";
-import { formFrom, formOf, PRESET_INPUTS, toDraft } from "./presetForm.ts";
+import { copyOf, environmentOf, formFrom, formOf, PRESET_INPUTS, toDraft } from "./presetForm.ts";
 
 const flaw = {
   outer_diameter_mm: 546.1, wall_thickness_mm: 25.4, environment: "MARINE", in_weld: true, bs7910_version: 2015, design_yield_mpa: null,
@@ -46,4 +46,18 @@ test("editing: the preset's inputs held, its depth shown", () => {
   assert.equal(form.waterDepth, "3000");
   const out = toDraft(form);
   assert.ok("draft" in out && out.draft.inputs.max_years === 40 && out.draft.water_depth_ft === 3000);
+});
+
+test("presets are grouped by environment, and a new one copies another's values or starts in an environment", () => {
+  assert.equal(environmentOf({ environment: "MARINE", cathodic_protection: "-1100" }), "MARINE|-1100");
+  assert.equal(environmentOf({ environment: "AIR", cathodic_protection: "-850" }), "AIR");
+  assert.equal(environmentOf({ outer_diameter_mm: 500 }), "");
+  const preset = { id: "p", name: "Gulf", description: "d", inputs: { outer_diameter_mm: 500, environment: "AIR" }, water_depth_ft: 3000 } as unknown as FatiguePreset;
+  const copy = copyOf(preset);
+  assert.equal(copy.name, "Gulf (copy)");
+  assert.deepEqual(copy.held, { outer_diameter_mm: true, environment: true });
+  assert.equal(copy.waterDepth, "3000");
+  const fresh = copyOf(null, "MARINE|-850");
+  assert.deepEqual(fresh.held, { environment: true, cathodic_protection: true });
+  assert.deepEqual(fresh.values, { environment: "MARINE", cathodic_protection: "-850" });
 });

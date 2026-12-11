@@ -1,6 +1,6 @@
 # tests/test_desktop_start.py
 """
-Starting the desktop window (M11 slice 1): the app's own version, the log a
+Starting the desktop window: the app's own version, the log a
 day in the data folder, and a failure at start shown rather than nothing.
 """
 
@@ -135,7 +135,7 @@ def test_the_failure_reaches_stderr_without_a_window(capsys, monkeypatch, tmp_pa
 
 
 # ---------------------------------------------------------------------------
-# One Tower 2 per data folder, its window's storage kept (M11 slice 6)
+# One Tower 2 per data folder, its window's storage kept
 
 import json  # noqa: E402
 import os  # noqa: E402
@@ -163,8 +163,8 @@ def test_a_taken_port_falls_back_to_a_free_one(tmp_path, monkeypatch):
 
 
 def test_the_instance_file_is_this_process_and_only_it_removes_it(tmp_path):
-    f = desktop.record_instance(tmp_path, 47123)
-    assert json.loads(f.read_text(encoding='utf-8')) == {'pid': os.getpid(), 'port': 47123}
+    f = desktop.record_instance(tmp_path, 47123, 'tok')
+    assert json.loads(f.read_text(encoding='utf-8')) == {'pid': os.getpid(), 'port': 47123, 'token': 'tok'}
     assert desktop.running_instance(tmp_path) is None   # ourselves
     desktop.forget_instance(tmp_path)
     assert not f.exists()
@@ -173,9 +173,9 @@ def test_the_instance_file_is_this_process_and_only_it_removes_it(tmp_path):
     assert f.exists()
 
 
-def other_instance(root, port, monkeypatch):
+def other_instance(root, port, monkeypatch, token=None):
     desktop.instance_file(root).parent.mkdir(parents=True, exist_ok=True)
-    desktop.instance_file(root).write_text(json.dumps({'pid': 4242, 'port': port}), encoding='utf-8')
+    desktop.instance_file(root).write_text(json.dumps({'pid': 4242, 'port': port, 'token': token}), encoding='utf-8')
     monkeypatch.setattr(desktop.psutil, 'pid_exists', lambda pid: pid == 4242)
 
 
@@ -224,7 +224,7 @@ def test_a_second_start_hands_its_package_to_the_tower_2_open_on_the_folder(tmp_
     package = there.packages.write(tmp_path / 'riser.corr', [there.scans.add('joint', synthetic_grid(rows=60, cols=45))],
                                    None)
     root = tmp_path / 'v2'
-    app = create_app(build_backend(root))
+    app = create_app(build_backend(root), token='this-run')   # as the installed window's API asks for one
     desktop.add_window_route(app)
     launched = []
     app.state.launch_job = launched.append
@@ -232,8 +232,10 @@ def test_a_second_start_hands_its_package_to_the_tower_2_open_on_the_folder(tmp_
     port = free_port()
     server = start_server(app, port)
     try:
-        other_instance(root, port, monkeypatch)
-        assert desktop.running_instance(root) == port
+        other_instance(root, port, monkeypatch, token='wrong')
+        assert desktop.running_instance(root) is None   # refused without this run's token
+        other_instance(root, port, monkeypatch, token='this-run')
+        assert desktop.running_instance(root) == desktop.Running(port, 'this-run')
         opened = []
         monkeypatch.setattr(desktop, 'serve', lambda *a: opened.append(a))
         assert desktop.main(['--data-root', str(root), str(package)]) == 0
@@ -258,3 +260,21 @@ def test_the_window_route_is_not_in_the_api_schema(tmp_path):
     app = create_app(build_backend(tmp_path / 'v2'))
     desktop.add_window_route(app)
     assert '/api/window/show' not in TestClient(app).get('/api/openapi.json').json()['paths']
+
+
+def test_a_job_worker_logs_its_warnings_to_the_apps_file(tmp_path):
+    import logging
+    from datetime import date
+    from backend.logs import LOGS, log_file_for, log_from_worker
+    root = logging.getLogger()
+    before = list(root.handlers)
+    try:
+        log_from_worker(tmp_path)
+        logging.getLogger('engine.fatigue').warning('crack grew past the wall, dK=12.0')
+        logging.getLogger('engine.fatigue').info('not kept')
+    finally:
+        for h in root.handlers[len(before):]:
+            h.close()
+            root.removeHandler(h)
+    text = log_file_for(tmp_path / LOGS, date.today()).read_text(encoding='ascii')
+    assert 'worker' in text and 'dK=12.0' in text and 'not kept' not in text

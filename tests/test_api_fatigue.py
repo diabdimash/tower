@@ -1,6 +1,6 @@
 # tests/test_api_fatigue.py
 """
-The fatigue API (M8 slice 2): flaws and their inputs, presets and
+The fatigue API: flaws and their inputs, presets and
 histograms, assessing a flaw from its screen and reading its answers, flaw
 batches, fatigue presets and histogram sources, through the routes the
 fatigue screens call.

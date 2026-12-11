@@ -4,10 +4,11 @@
 import { AlertCircle, CheckCircle2, Loader2, X } from "lucide-react";
 import { useState, type DragEvent } from "react";
 
-import { ApiFailure, type Scan } from "@/api/client";
+import { type Scan } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { openPackage, splitPackages } from "@/lib/openPackage";
 import { cn } from "@/lib/utils";
+import { errorText } from "@/lib/errors";
 
 export const ACCEPT = ".csv,.xlsx,.xls,.corr,.flaw";   // .corr, .flaw: a package, opened in its own dialog
 
@@ -33,7 +34,7 @@ export function useImports(importOne: (file: File) => Promise<Scan>, onDone: () 
       try {
         set({ name: file.name, state: "added", scan: await importOne(file) });
       } catch (error) {
-        set({ name: file.name, state: "failed", why: error instanceof ApiFailure ? error.body.detail : String(error) });
+        set({ name: file.name, state: "failed", why: errorText(error) });
       }
     }
     onDone();

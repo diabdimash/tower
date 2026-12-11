@@ -1,7 +1,7 @@
 # backend/domain/flaw_fields.py
 """
 Which of a flaw's inputs apply, given its weld type, crack location and
-environment (M8), as v1's input screen decides them
+environment, as v1's input screen decides them
 (app/screens/fatigue/shared/ui_rules.py compute_ui_state; a test keeps the
 two equal on every combination). An input that doesn't apply keeps its value
 and is shown as not applying, with why; the engine doesn't read it.

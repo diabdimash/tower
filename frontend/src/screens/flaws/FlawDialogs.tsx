@@ -1,12 +1,12 @@
 // A flaw's own dialogs: renaming it, and deleting it with its assessments.
 import { useState } from "react";
 
-import { ApiFailure, deleteFlaw, renameFlaw, type FlawSheet } from "@/api/client";
+import { deleteFlaw, renameFlaw, type FlawSheet } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { errorText } from "@/lib/errors";
 
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
 
 export function RenameFlaw({ sheet, onClose, onSaved }: { sheet: FlawSheet; onClose: () => void; onSaved: (next: FlawSheet) => void }) {
   const [name, setName] = useState(sheet.flaw.name);
@@ -17,7 +17,7 @@ export function RenameFlaw({ sheet, onClose, onSaved }: { sheet: FlawSheet; onCl
     try {
       onSaved(await renameFlaw(sheet.flaw.id, name.trim()));
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -65,7 +65,7 @@ export function DeleteFlaw({ sheet, onClose, onDeleted }: { sheet: FlawSheet; on
       await deleteFlaw(sheet.flaw.id);
       onDeleted();
     } catch (e) {
-      setFailed(why(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }

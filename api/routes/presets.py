@@ -29,6 +29,12 @@ def create_preset(draft: PresetDraft, backend: Backend = Depends(get_backend)) -
     return backend.preset_service.create(draft)
 
 
+@router.post('/riser-models', response_model=List[Preset])
+def add_riser_presets(backend: Backend = Depends(get_backend)) -> List[Preset]:
+    """Add v1's riser presets (FT-H, HMF, MR-6) that aren't here yet; returns those added."""
+    return backend.preset_service.add_riser_presets()
+
+
 @router.put('/{preset_id}', response_model=Preset)
 def update_preset(preset_id: str, draft: PresetDraft, backend: Backend = Depends(get_backend)) -> Preset:
     """Its name, offering and inputs. Scans filled from it keep theirs, and show where they now differ."""

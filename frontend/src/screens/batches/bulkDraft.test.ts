@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { BulkSheet } from "../../api/client.ts";
-import { mixedNote, shown, toValues, typedKeys, withPreset } from "./bulkDraft.ts";
+import { shown, toValues, typedKeys, withPreset } from "./bulkDraft.ts";
 
 const sheet = {
   scans: 3,
@@ -18,9 +18,6 @@ test("an input shows what the scans share, or that it is mixed, until something 
   assert.equal(shown("external_diameter_in", sheet, {}), "21.25");
   assert.equal(shown("minimum_real_value_mm", sheet, {}), "");   // shared: none
   assert.equal(shown("corrosion_rate_lml_mm_per_yr", sheet, {}), "");
-  assert.equal(mixedNote("corrosion_rate_lml_mm_per_yr", sheet, {}), "3 values");
-  assert.equal(mixedNote("corrosion_rate_lml_mm_per_yr", sheet, { corrosion_rate_lml_mm_per_yr: "0.2" }), null);
-  assert.equal(mixedNote("external_diameter_in", sheet, {}), null);
   assert.equal(shown("run_collapse", sheet, {}), true);
   assert.equal(shown("run_burst", sheet, { run_burst: false }), false);
 });

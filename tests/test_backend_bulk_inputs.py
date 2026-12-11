@@ -10,7 +10,7 @@ from api.app import create_app
 from backend.domain.assessment import AssessmentInputs
 from backend.domain.bulk_inputs import BulkChange
 from backend.domain.preset import Preset
-from backend.services.scan_inputs import RejectedInputs
+from backend.services.rejected import RejectedInputs
 from backend.store.scans import ScanNotFound
 from backend.wiring import build_backend
 from test_backend_assessments import INPUTS, synthetic_grid
@@ -61,9 +61,9 @@ def test_a_value_refused_for_any_scan_changes_none(backend, scans):
     backend.scans.set_inputs(scans[1], INPUTS.model_copy(update={'external_diameter_in': 16.0, 'internal_diameter_in': 14.0}))
     before = {s: backend.scans.inputs(s) for s in scans}
     with pytest.raises(RejectedInputs) as refused:
-        backend.bulk_inputs.change(BulkChange(scan_ids=scans, values={'internal_diameter_in': 17.0, 'years_service': 3.0}))
-    [problem] = refused.value.problems
-    assert problem['loc'] == ['internal_diameter_in'] and problem['msg'].endswith(': for joint 1')
+        backend.bulk_inputs.change(BulkChange(scan_ids=scans, values={'nominal_wall_in': 8.5, 'years_service': 3.0}))
+    [problem] = refused.value.problems   # 8.5 in is more than half joint 1's 16 in
+    assert problem['loc'] == ['nominal_wall_in'] and problem['msg'].endswith(': for joint 1')
     assert {s: backend.scans.inputs(s) for s in scans} == before
     with pytest.raises(RejectedInputs):   # one the model itself refuses
         backend.bulk_inputs.change(BulkChange(scan_ids=scans, values={'nonsense': 1}))
@@ -73,13 +73,13 @@ def test_a_value_refused_for_any_scan_changes_none(backend, scans):
 
 
 def test_a_preset_fills_what_it_holds_and_becomes_each_scans(backend, scans):
-    preset = backend.presets.add(Preset(id='p1', name='FT-H - Booster Line', inputs={'years_service': 7.0, 'rsfa': 0.85},
+    preset = backend.presets.add(Preset(id='p1', name='FT-H - Booster Line', inputs={'axial_tension_kips': 7.0, 'rsfa': 0.85},
                                         created_at=datetime.now(timezone.utc)))
     out = backend.bulk_inputs.change(BulkChange(scan_ids=scans[:3], preset_id=preset.id, values={'rsfa': 0.8}))
     assert out.preset.name == 'FT-H - Booster Line' and len(out.changed) == 3
     for scan_id in scans[:3]:
         sheet = backend.scan_inputs.get(scan_id)
-        assert sheet.preset.id == 'p1' and sheet.inputs.years_service == 7.0 and sheet.inputs.rsfa == 0.8
+        assert sheet.preset.id == 'p1' and sheet.inputs.axial_tension_kips == 7.0 and sheet.inputs.rsfa == 0.8
         assert sheet.changed_from_preset == ['rsfa']   # typed over the preset
     assert backend.bulk_inputs.sheet(scans).presets == {'FT-H - Booster Line': 3, '': 1}
 

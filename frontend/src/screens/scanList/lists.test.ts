@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Batch, Schemas } from "../../api/client.ts";
-import { batchEntries, lastActivity, lowestPerCheck, singles, sortRows, when } from "./lists.ts";
+import { batchEntries, lastActivity, singles, sortRows, when } from "./lists.ts";
 
 type Row = Schemas["BatchRow"];
 type Group = Schemas["ScanGroup"];
@@ -13,7 +13,7 @@ function row(name: string, made: string, assessed: string | null = null, batchId
     position: 0,
     scan: { id: `id-${name}`, name, created_at: made, batch_id: batchId, fingerprint: "f", n_rows: 10, n_cols: 4, source_filename: null, version: 1 },
     state: "up_to_date",
-    checks: checks.map(([check, v]) => ({ check, ran: true, remaining_life_years: v, level: v < 20 ? "red" : "ok" })),
+    checks: checks.map(([check, v]) => ({ check, ran: true, remaining_life_years: v, level: v < 20 ? "red" : "ok", by_sensitivity: false })),
     assessment: assessed
       ? { assessment_id: `a-${name}`, created_at: assessed, engine_version: "2.0.1", readings_version: 1, readings_changed: false, inputs_changed: false, older_engine: false, stale: false, lowest_level: null, lowest_remaining_life_years: null }
       : null,
@@ -86,11 +86,6 @@ test("a search finds a batch by name whole, and by its scans with only those", (
   ]);
 });
 
-test("the lowest life per check across a batch", () => {
-  const rows = [row("a", "2026-12-01T00:00:00Z", null, "b", [["collapse", 30], ["burst", 9]]), row("b", "2026-12-01T00:00:00Z", null, "b", [["collapse", 12], ["burst", 40]])];
-  assert.deepEqual(lowestPerCheck(rows).map((c) => [c.check, c.remaining_life_years, c.level]), [["collapse", 12, "red"], ["burst", 9, "red"]]);
-});
-
 test("when says how long ago at a glance", () => {
   const now = new Date(2026, 11, 11, 12, 0);
   assert.equal(when(new Date(2026, 11, 11, 8, 31).toISOString(), now), "today 08:31");
@@ -98,4 +93,11 @@ test("when says how long ago at a glance", () => {
   assert.match(when(new Date(2026, 11, 7, 15, 20).toISOString(), now), /^Mon 15:20$/);
   assert.equal(when(new Date(2026, 10, 20).toISOString(), now), "20 Nov");
   assert.equal(when(new Date(2025, 10, 20).toISOString(), now), "20 Nov 2025");
+});
+
+test("an opened batch lists its scans in the batch's order, as its screen does", () => {
+  const second = { ...row("Riser_0001_Pin", "2026-11-28T08:00:00Z", "2026-12-10T08:00:00Z", "b1"), position: 2 };
+  const first = { ...row("Riser_0040_Box", "2026-11-28T09:00:00Z", null, "b1"), position: 1 };
+  const entries = batchEntries([group(riser, [second, first])], [riser], "", "recent");
+  assert.deepEqual(entries[0]!.rows.map((r) => r.scan.name), ["Riser_0040_Box", "Riser_0001_Pin"]);
 });

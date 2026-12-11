@@ -17,9 +17,9 @@ const PH = 40;
 const MT = PT + PH + GAP; // the map
 const MH = 140;
 
-const one = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0, useGrouping: false });
+const one = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+const plain = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0, useGrouping: false });
 
 function fill(code: number): string {
   if (code >= 10 && code <= 16) return `var(--band-${code - 10})`;

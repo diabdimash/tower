@@ -1,5 +1,5 @@
-// Settings · Data folder (M9 slice 8): the folder this window works on, what it holds, bringing in
-// v1's work (M11 slice 2) from v1's own folder or another, and the versions reading it. The folder is
+// Settings · Data folder: the folder this window works on, what it holds, bringing in
+// v1's work from v1's own folder or another, and the versions reading it. The folder is
 // chosen when Tower starts (ADR 0004), not here.
 import { Check, Copy, FolderOpen, History } from "lucide-react";
 import { useState } from "react";

@@ -13,18 +13,19 @@ import { cn } from "@/lib/utils";
 
 import { GROUPS, type FlawField, type FlawKey } from "../flaws/flawFields";
 import { toDraft, type PresetForm } from "./presetForm";
+import { errorText } from "@/lib/errors";
+import { plural } from "@/lib/format";
 
 type Props = {
   title: string;
   start: PresetForm;
   editing?: FatiguePresetUse;          // an existing preset, with how many flaws were filled from it
-  depthHint?: string;                  // what the water depth would be from (the flaw's histogram, say)
+  depthHint?: string;                  // what the water depth would be from (for example, the flaw's histogram)
   onClose: () => void;
   onSaved: (preset: FatiguePreset) => void;
   onDeleted?: (text: string) => void;
 };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function PresetDialog({ title, start, editing, depthHint, onClose, onSaved, onDeleted }: Props) {
   const [form, setForm] = useState<PresetForm>(start);
@@ -49,7 +50,7 @@ export function PresetDialog({ title, start, editing, depthHint, onClose, onSave
     } catch (e) {
       if (e instanceof ApiFailure && e.body.problems?.length) {
         setProblems(Object.fromEntries(e.body.problems.map((p) => [String(p.loc[p.loc.length - 1]), p.msg])));
-      } else setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      } else setFailed(errorText(e));
       setBusy(false);
     }
   }
@@ -61,7 +62,7 @@ export function PresetDialog({ title, start, editing, depthHint, onClose, onSave
       const told = await deleteFatiguePreset(editing.preset.id);
       onDeleted?.(`${told.name} deleted${told.flaws_left ? `; the ${plural(told.flaws_left, "flaw")} filled from it keep their inputs` : ""}.`);
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : String(e));
+      setFailed(errorText(e));
       setBusy(false);
     }
   }

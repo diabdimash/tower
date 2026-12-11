@@ -1,11 +1,14 @@
-// A scan's 3D view (/scans/<id>/3d), the third tab beside Assessment and Readings: a section of the
-// pipe's wall drawn to scale round and along, each reading a cell out from the inner wall by its
-// thickness and in its band's colour, as the grid colours it. The loss below nominal can be
-// exaggerated so it shows, and drawn on the outside (the bore round, as v1 drew it) or in the bore (the
-// outside round). It is seen from outside or from inside the bore. The whole scan's strip above picks the section (click or drag); the
-// newest assessment's lowest windows are boxed on it, and the view opens on the thinnest reading.
-// Hovering a cell says what it is; a click picks it: outlined, with its angle round from 0° and its
-// place along on the ruler, as v1 showed them, and a card to open it in the Readings tab.
+// A scan's 3D view (/scans/<id>/3d), the third tab beside Assessment and Readings. It draws a section
+// of the pipe wall to scale, round and along: each reading is a cell out from the inner wall by its
+// thickness, in its band's colour as the grid colours it. The loss below nominal can be exaggerated so
+// it shows, and drawn on the outside (the bore round, as v1 drew it) or in the bore (the outside round).
+// The view looks from outside or from inside the bore.
+//
+// The whole-scan strip above picks the section (click or drag). The newest assessment's lowest windows
+// are boxed on it, and the view opens on the thinnest reading. Hovering a cell describes it; clicking
+// picks it: outlined, with its angle round from 0° and its place along on the ruler (as v1 showed
+// them), and a card to open it in the Readings tab.
+import { THEME_EVENT } from "@/lib/theme";
 import { Grid3x3, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -15,6 +18,7 @@ import { Crumbs } from "@/components/Crumbs";
 import { Button } from "@/components/ui/button";
 import { backToBatch, walkOf, withWalk } from "@/lib/batchWalk";
 import { leaveTo } from "@/lib/leaving";
+import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
 import { colour3d } from "./bandColours3d";
@@ -33,6 +37,7 @@ const IN = 25.4;
 const mm3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const metres = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 const one = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+const NO_WINDOWS: LowWindows = { windows: [], note: null };
 
 type Opened = { scan: Scan; readings: Readings; sheet: ScanInputs };
 
@@ -42,7 +47,6 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
   const leave = useCallback((to: string) => void leaveTo(navigate, to), [navigate]);
   const [opened, setOpened] = useState<Opened | { failed: string } | null>(null);
   const { classes, failed: classesFailed } = useReadingClasses(scanId, null, undefined);
-  const [low, setLow] = useState<LowWindows>({ windows: [], note: null });
   const [lengthMm, setLengthMm] = useState(3000);
   const [depth, setDepth] = useState(10);
   const [side, setSide] = useState<Side>("outside");
@@ -73,16 +77,8 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
   const nRows = ready?.readings.nRows ?? 0;
   const nCols = ready?.readings.nCols ?? 0;
 
-  useEffect(() => {
-    if (!nRows) return;
-    let current = true;
-    fetchAssessmentStates(scanId)
-      .then((states) => lowWindowsOf(states[0], nRows))
-      .then((w) => current && setLow(w), () => undefined);
-    return () => {
-      current = false;
-    };
-  }, [scanId, nRows]);
+  const lowWindows = useApi(async () => (nRows ? lowWindowsOf((await fetchAssessmentStates(scanId))[0], nRows) : NO_WINDOWS), [scanId, nRows]);
+  const low = lowWindows.state === "ready" ? lowWindows.value : NO_WINDOWS;
 
   const spacing = useMemo(() => (ready ? rowSpacing(ready.readings.rowLabels, ready.sheet.inputs.s_mm) : null), [ready]);
   const sizes: PipeSizes | null = ready && spacing
@@ -104,7 +100,12 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
     () => (ready && classes && section && sizes ? pipeSurface(ready.readings.values, classes.codes, nCols, section, sizes, depth, side) : null),
     [ready, classes, section, depth, side, sizes?.innerRadiusMm, sizes?.nominalMm],   // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const thinnest = ready && classes && section ? thinnestIn(ready.readings.values, classes.codes, nCols, section) : null;
+  // Memoised: hovering re-renders this screen on every pointer move, and the whole scan can be ~700k readings
+  const thinnest = useMemo(
+    () => (ready && classes && section ? thinnestIn(ready.readings.values, classes.codes, nCols, section) : null),
+    [ready, classes, section, nCols],
+  );
+  const endLabel = useMemo(() => (ready && section ? lastLabel(ready.readings.rowLabels, section.end) : ""), [ready, section]);
   const marker = useMemo(() => {
     if (!thinnest || !ready || !classes || !section || !sizes) return null;
     const i = thinnest[0] * nCols + thinnest[1];
@@ -156,7 +157,7 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
             windows={low.windows}
             windowsNote={low.note}
             startLabel={shownLabel(ready.readings.rowLabels[0] ?? "")}
-            endLabel={lastLabel(ready.readings.rowLabels)}
+            endLabel={lastLabel(ready.readings.rowLabels, ready.readings.rowLabels.length)}
             onJump={setCentre}
           />
           <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-surface px-4 py-1.5 text-[13px]">
@@ -185,7 +186,7 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
             </Button>
             <span className="hidden flex-1 xl:block" />
             <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
-              {shownLabel(ready.readings.rowLabels[section.first] ?? "")} – {lastLabel(ready.readings.rowLabels.slice(0, section.end))} · {metres.format(surface.lengthMm / 1000)} m
+              {shownLabel(ready.readings.rowLabels[section.first] ?? "")} – {endLabel} · {metres.format(surface.lengthMm / 1000)} m
               {spacing && !spacing.fromScan ? ` (rows ${metres.format(spacing.mm)} mm apart, the inputs' s)` : ""}
               {thinnest && (
                 <>
@@ -276,8 +277,9 @@ export function Pipe3DScreen({ scanId }: { scanId: string }) {
 }
 
 /** The last row label that is one (a scan's last rows can carry none). */
-function lastLabel(labels: string[]): string {
-  for (let i = labels.length - 1; i >= 0; i--) {
+/** The last row label before `end` that reads as a position. */
+function lastLabel(labels: string[], end: number): string {
+  for (let i = Math.min(end, labels.length) - 1; i >= 0; i--) {
     const shown = shownLabel(labels[i] ?? "");
     if (shown && shown.toLowerCase() !== "nan") return shown;
   }
@@ -338,9 +340,8 @@ function useBandColours(): { of: (code: number) => Rgb; background: Rgb; ink: Rg
       });
     };
     read();
-    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    scheme.addEventListener("change", read);
-    return () => scheme.removeEventListener("change", read);
+    window.addEventListener(THEME_EVENT, read);
+    return () => window.removeEventListener(THEME_EVENT, read);
   }, []);
   return colours;
 }

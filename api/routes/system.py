@@ -14,7 +14,7 @@ class Health(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     status: str
-    app_version: str      # Tower 2's own version (M11); the engine has its own
+    app_version: str      # Tower 2's own version; the engine has its own
     engine_version: str
     schema_version: int
     data_root: str

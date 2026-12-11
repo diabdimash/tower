@@ -10,18 +10,20 @@ request and checked against the stored summary row.
 
 import json
 import math
+import threading
 import time
 import uuid
+from collections import OrderedDict
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
 from backend.domain.assessment import CHECKS, Assessment, AssessmentInputs, AssessmentState, WindowSummary
 from backend.domain.reading_view import BandCount
-from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
-from backend.domain.results import (AlongScan, AssessmentResults, CheckAnswer,
+from backend.domain.remaining_life import REMAINING_LIFE_LIMITS, check_life, governing
+from backend.domain.results import (AlongScan, AssessmentResults, CheckAnswer, Governing,
                                     SensitivityAnswer, WhatChanged, input_changes)
 from backend.domain.window_view import Reading, SensitivityStudy, WindowReadings, WindowView
 from backend.store.assessments import AssessmentStore, to_json
@@ -52,6 +54,11 @@ class AssessmentService:
     def __init__(self, scans: ScanStore, store: AssessmentStore):
         self.scans = scans
         self.store = store
+        # The engine's run for one window: about 0.15 s on a 270k-reading scan, most of it whole-scan
+        # work, and the same for every check of that window. Assessments never change, so a run is
+        # kept by (assessment, window) for the next click; the few newest only, as each holds its readings.
+        self._windows: 'OrderedDict[Tuple[str, int], Tuple[Any, Any, Dict]]' = OrderedDict()
+        self._windows_lock = threading.Lock()
 
     def assess(self, scan_id: str, progress: Optional[Callable[..., None]] = None,
                assessment_id: Optional[str] = None, inputs: Optional[AssessmentInputs] = None,
@@ -126,12 +133,16 @@ class AssessmentService:
         numbers = self.scans.version_numbers(scan_id)
         return [_state(a, scan.fingerprint, current, numbers) for a in reversed(self.store.for_scan(scan_id))]
 
-    def latest_states(self) -> Dict[str, AssessmentState]:
-        """Scan id -> the state of its newest assessment, for every scan that has one."""
-        latest = self.store.latest_per_scan()
-        inputs, numbers = self.scans.all_inputs(), self.scans.all_version_numbers()
+    def latest_states(self, latest=None, inputs=None, scans=None) -> Dict[str, AssessmentState]:
+        """
+        Scan id -> the state of its newest assessment, for every scan that has one. A caller that has
+        just read the newest assessments, the inputs or the scans passes them, so they aren't read twice.
+        """
+        latest = self.store.latest_per_scan() if latest is None else latest
+        inputs = self.scans.all_inputs() if inputs is None else inputs
+        numbers = self.scans.all_version_numbers()
         return {scan.id: _state(latest[scan.id], scan.fingerprint, inputs[scan.id], numbers.get(scan.id, {}))
-                for scan in self.scans.list() if scan.id in latest}
+                for scan in (self.scans.list() if scans is None else scans) if scan.id in latest}
 
     def results(self, assessment_id: str) -> AssessmentResults:
         """The assessment's headline answer, each check's remaining life along the scan, and what has changed since."""
@@ -152,11 +163,12 @@ class AssessmentService:
                 readings_now_version=scan.version if state.readings_changed else None,
                 inputs=input_changes(assessment.inputs, current) if current is not None else [],
                 inputs_cleared=current is None)
+        checks = [_answer(assessment, check, windows[check]) for check in CHECKS]
         return AssessmentResults(
             state=state, engine_version_now=ENGINE_VERSION, scan_id=assessment.scan_id, seconds=assessment.seconds,
             inputs=assessment.inputs,
             limits=REMAINING_LIFE_LIMITS,
-            checks=[_answer(assessment, check, windows[check]) for check in CHECKS],
+            checks=checks, governing=_governing(checks),
             along=[AlongScan(check=check, window_num=[w.window_num for w in rows],
                              position_mm=[_number(w.position_mm) for w in rows],
                              remaining_life_years=[_number(w.remaining_life_years) for w in rows],
@@ -179,7 +191,7 @@ class AssessmentService:
         (DetailUnavailable) unless the readings found are exactly those the
         engine assessed.
         """
-        assessment, summary, grid, detail = self._rebuild(assessment_id, check, window_num)
+        assessment, summary, (grid, engine_grid), detail = self._rebuild(assessment_id, check, window_num)
         inputs = assessment.inputs.to_engine()
         span = window_rows(inputs, grid.shape[0], window_num)
         if span is None:
@@ -197,7 +209,7 @@ class AssessmentService:
             raise DetailUnavailable(f'the readings window {window_num} covers are not those it was assessed on')
 
         s_mm = assessment.inputs.s_mm
-        c_mm = circumferential_spacing_mm(inputs, grid.as_engine_grid())
+        c_mm = circumferential_spacing_mm(inputs, engine_grid)
         thinnest = None
         if valid.any():
             at = np.unravel_index(np.argmin(np.where(valid, values, np.inf)), values.shape)
@@ -237,19 +249,36 @@ class AssessmentService:
         """The assessment, the window's stored row, the readings it was made from, and the window rebuilt."""
         assessment = self.store.get(assessment_id)
         summary = self.store.window(assessment_id, check, window_num)
-        try:   # the readings it was made from, even if the scan has been edited since (ADR 0008)
-            grid = self.scans.grid(assessment.scan_id, assessment.scan_fingerprint)
-        except ReadingsVersionNotFound:
-            raise DetailUnavailable('the readings this assessment was made from are no longer kept') from None
-        result = engine_assess(grid.as_engine_grid(), assessment.inputs.to_engine(), only_window=window_num)
+        grid, engine_grid, result = self._engine_window(assessment, window_num)
         rebuilt = result['windows'].get(check) or []
         if len(rebuilt) != 1 or _canonical(_plain(_scalars(rebuilt[0]))) != _canonical(summary.values):
             raise DetailUnavailable(
                 f'window {window_num} ({check}) no longer reproduces its stored results '
                 f'(made by engine {assessment.engine_version}, this is {ENGINE_VERSION})')
         detail = {k: v for k, v in rebuilt[0].items() if not isinstance(v, SCALAR_TYPES)}
-        return assessment, summary, grid, _plain(detail)
+        return assessment, summary, (grid, engine_grid), _plain(detail)
 
+    def _engine_window(self, assessment: Assessment, window_num: int):
+        """The readings the assessment was made from, as they are and as the engine takes them, and its run for this window."""
+        key = (assessment.id, window_num)
+        with self._windows_lock:
+            if key in self._windows:
+                self._windows.move_to_end(key)
+                return self._windows[key]
+        try:   # the readings it was made from, even if the scan has been edited since (ADR 0008)
+            grid = self.scans.grid(assessment.scan_id, assessment.scan_fingerprint)
+        except ReadingsVersionNotFound:
+            raise DetailUnavailable('the readings this assessment was made from are no longer kept') from None
+        engine_grid = grid.as_engine_grid()
+        found = (grid, engine_grid, engine_assess(engine_grid, assessment.inputs.to_engine(), only_window=window_num))
+        with self._windows_lock:
+            self._windows[key] = found
+            while len(self._windows) > WINDOW_RUNS_KEPT:
+                self._windows.popitem(last=False)
+        return found
+
+
+WINDOW_RUNS_KEPT = 4   # engine runs kept for window detail (AssessmentService._engine_window)
 
 # The year-by-year tables a window's detail carries, by the engine's names
 WINDOW_TABLES = ('year_progression', 'point_details', 'year_summaries', 'subsection_details', 'year_results')
@@ -269,6 +298,11 @@ def _ran(assessment: Assessment, check: str) -> bool:
 
 def _sensitivity_asked(assessment: Assessment, check: str) -> bool:
     return bool(assessment.inputs.run_cf_sensitivity) and check in ('cf_bottom', 'cf_top')
+
+
+def _sensitivity(assessment: Assessment, check: str) -> Optional[float]:
+    """A CF check's sensitivity study answer, when the study was asked for."""
+    return _number(assessment.results.get(f'min_rl_{check}_sens_years')) if _sensitivity_asked(assessment, check) else None
 
 
 def _number(value: Optional[float]) -> Optional[float]:
@@ -296,10 +330,22 @@ def _answer(assessment: Assessment, check: str, rows: List[WindowSummary]) -> Ch
         sensitivity=sensitivity)
 
 
+def _governing(checks: List[CheckAnswer]) -> Optional[Governing]:
+    by_check = {c.check: c for c in checks}
+    sets = governing((c.check, c.remaining_life_years, c.sensitivity.remaining_life_years if c.sensitivity else None)
+                     for c in checks if c.ran)
+    if sets is None:
+        return None
+    check, life, by_sensitivity = sets
+    return Governing(check=check, remaining_life_years=life, level=REMAINING_LIFE_LIMITS.level(life),
+                     by_sensitivity=by_sensitivity, window_num=by_check[check].window_num)
+
+
 def _state(assessment: Assessment, fingerprint: str, inputs: Optional[AssessmentInputs],
            numbers: Dict[str, int]) -> AssessmentState:
     lives = [y for check in CHECKS if _ran(assessment, check)
-             for y in [_number(assessment.check(check).remaining_life_years)] if y is not None]
+             for y in [check_life(_number(assessment.check(check).remaining_life_years), _sensitivity(assessment, check))]
+             if y is not None]
     return AssessmentState(
         assessment_id=assessment.id, created_at=assessment.created_at, engine_version=assessment.engine_version,
         readings_version=numbers.get(assessment.scan_fingerprint),

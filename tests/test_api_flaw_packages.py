@@ -1,8 +1,8 @@
 # tests/test_api_flaw_packages.py
 """
-Sharing and opening .flaw packages through the API (M8 slice 10): a flaw
+Sharing and opening .flaw packages through the API: a flaw
 batch shared from one data folder and opened in another, merged there as the
-same flaws, then changed on both sides and merged back by M7's rules, with
+same flaws, then changed on both sides and merged back by the .corr merge rules, with
 the stress histogram where a scan has readings. Also copies, the names a
 package is offered under, and what is refused.
 """

@@ -1,4 +1,4 @@
-// Bringing in v1's work (M11 slice 2, ADR 0004). The dialog first says what the v1 folder would bring
+// Bringing in v1's work (ADR 0004). The dialog first says what the v1 folder would bring
 // across - each kind of thing, how much of it is here already, and what won't come across and why -
 // without writing anything. Bring in starts it: presets and batches at once, scans and flaws in the
 // background, with progress. At the end it names what came across and what couldn't. v1's folder is
@@ -7,13 +7,14 @@ import { AlertTriangle, History, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 
-import { ApiFailure, fetchV1Import, fetchV1Offer, startV1Import, type V1ImportOffer, type V1ImportRun } from "@/api/client";
+import { fetchV1Import, fetchV1Offer, startV1Import, type V1ImportOffer, type V1ImportRun } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Section } from "@/screens/packages/PackageParts";
 
 import { hereText, newText, partLabel, runText } from "./v1ImportText";
+import { errorText } from "@/lib/errors";
 
 type State =
   | { state: "reading" }
@@ -25,7 +26,6 @@ type State =
 
 const POLL_MS = 500;
 const count = new Intl.NumberFormat("en-GB");
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : (e as Error).message);
 const wait = () => new Promise((r) => setTimeout(r, POLL_MS));
 
 type Props = {
@@ -42,7 +42,7 @@ export function V1ImportDialog({ folder, onClose, onImported }: Props) {
     let live = true;
     fetchV1Offer(folder).then(
       (offer) => live && setState(offer.found ? { state: "ready", offer } : { state: "failed", why: `${offer.folder} can't be brought in: ${offer.why_not}` }),
-      (e: unknown) => live && setState({ state: "failed", why: why(e) }),
+      (e: unknown) => live && setState({ state: "failed", why: errorText(e) }),
     );
     return () => {
       live = false;
@@ -63,7 +63,7 @@ export function V1ImportDialog({ folder, onClose, onImported }: Props) {
       setState({ state: "done", offer, run });
       onImported();
     } catch (e) {
-      setState({ state: "failed", why: why(e) });
+      setState({ state: "failed", why: errorText(e) });
     }
   }
 

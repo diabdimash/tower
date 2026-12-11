@@ -85,8 +85,8 @@ class JobRunner:
     def get(self, job_id: str) -> Job:
         return self.store.get(job_id)
 
-    def list(self) -> List[Job]:
-        return self.store.list()
+    def list(self, limit: Optional[int] = None) -> List[Job]:
+        return self.store.list(limit=limit)
 
     def items(self, job_id: str) -> List[JobItem]:
         return self.store.items(job_id)
@@ -202,38 +202,50 @@ class _Run:
         with ProcessPoolExecutor(workers, mp_context=self.live.context, initializer=worker.init,
                                  initargs=(str(self.runner.backend.data_root), self.live.reports,
                                            self.live.stop)) as pool:
-            while in_flight or (queue and not self._cancelled()):
-                while (queue and not self._cancelled() and len(in_flight) < workers
-                       and (not in_flight or memory.fits(self.sizes[queue[0].position]))):
-                    item = queue.popleft()
-                    self.store.start_attempt(self.job_id, item.position)
-                    in_flight[pool.submit(worker.run_item, self.task_module, self.job_id, item.key)] = item
+            try:
+                self._drive(pool, queue, in_flight, workers, alone, beat)
+            finally:
+                memory.items_finished(len(in_flight))   # whatever was still running when the pool closed
 
+    def _drive(self, pool, queue: Deque[JobItem], in_flight: Dict, workers: int, alone: bool, beat: float) -> None:
+        while in_flight or (queue and not self._cancelled()):
+            while (queue and not self._cancelled() and len(in_flight) < workers
+                   and memory.may_start(self.sizes[queue[0].position], len(in_flight))):
+                item = queue.popleft()
+                self.store.start_attempt(self.job_id, item.position)
+                in_flight[pool.submit(worker.run_item, self.task_module, self.job_id, item.key)] = item
+                memory.items_started()
+
+            if in_flight:
                 done, _ = wait(in_flight, timeout=POLL_SECONDS, return_when=FIRST_COMPLETED)
-                self._take_reports({i.key for i in in_flight.values()})
-                if time.monotonic() - beat >= HEARTBEAT_SECONDS:
-                    self.store.heartbeat(self.job_id)
-                    beat = time.monotonic()
-                down = []
-                for future in done:
-                    item = in_flight.pop(future)
-                    try:
-                        out = future.result()
-                    except BrokenProcessPool:
-                        down.append(item)
-                        continue
-                    except Exception as e:   # the item couldn't reach or leave its worker
-                        out = {'result': None, 'error': f'{type(e).__name__}: {e}', 'seconds': None,
-                               'peak_mb': None}
-                    self._record(item, out)
-                if down:
-                    down += in_flight.values()   # every item still running went down with the pool
-                    if alone:
-                        self._record(down[0], {'result': None, 'error': WORKER_DIED, 'seconds': None,
-                                               'peak_mb': None})
-                    else:
-                        self.suspects.extend(sorted(down, key=lambda i: i.position))
-                    return
+            else:   # waiting for memory another job is using
+                time.sleep(POLL_SECONDS)
+                done = set()
+            self._take_reports({i.key for i in in_flight.values()})
+            if time.monotonic() - beat >= HEARTBEAT_SECONDS:
+                self.store.heartbeat(self.job_id)
+                beat = time.monotonic()
+            down = []
+            for future in done:
+                item = in_flight.pop(future)
+                memory.items_finished()
+                try:
+                    out = future.result()
+                except BrokenProcessPool:
+                    down.append(item)
+                    continue
+                except Exception as e:   # the item couldn't reach or leave its worker
+                    out = {'result': None, 'error': f'{type(e).__name__}: {e}', 'seconds': None,
+                           'peak_mb': None}
+                self._record(item, out)
+            if down:
+                down += in_flight.values()   # every item still running went down with the pool
+                if alone:
+                    self._record(down[0], {'result': None, 'error': WORKER_DIED, 'seconds': None,
+                                           'peak_mb': None})
+                else:
+                    self.suspects.extend(sorted(down, key=lambda i: i.position))
+                return
 
     def _record(self, item: JobItem, out: Dict) -> None:
         with self.runner._lock:

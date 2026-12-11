@@ -2,17 +2,22 @@
 // whether it still describes the flaw and why not, its headline, v1's answer
 // beside it for a flaw imported from v1, and its four charts.
 import { CircleAlert, Loader2 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useMemo } from "react";
 
 import {
-  ApiFailure, fetchGrowth, fetchHistogramBins, fetchV1Answer,
-  type FatigueResults, type FlawV1Answer, type GrowthHistory, type HistogramBins,
+  fetchGrowth, fetchV1Answer,
+  type FatigueResults, type FlawV1Answer, type GrowthHistory,
 } from "@/api/client";
 import { cn } from "@/lib/utils";
 
 import { changedText, compareWithV1 } from "./answers";
-import { CrackSketch } from "./CrackSketch";
-import { failureLabel } from "./listState";
+import { LEVEL_STYLE } from "../assessment/RemainingLife";
+import { Card } from "./ChartCard";
+import { GrowingFlaw } from "./GrowingFlaw";
+import { growthOf, useGrowthPlayer } from "./growthPlayer";
+import { failureLabel } from "./flawText";
+import { errorText } from "@/lib/errors";
+import { useApi } from "@/lib/use-api";
 
 const FatigueCharts = lazy(() => import("./FatigueCharts"));
 
@@ -21,7 +26,6 @@ const mm = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 const r3 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const depthFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
 const years = (v: number | null | undefined) => (v == null ? "–" : `${life.format(v)} years`);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
@@ -35,14 +39,8 @@ type Props = {
 };
 
 export function ResultsPanel({ flawId, answers, chosen, onChoose, engineNow, notReady }: Props) {
-  const [v1, setV1] = useState<FlawV1Answer | null>(null);
-  useEffect(() => {
-    let current = true;
-    fetchV1Answer(flawId).then((a) => current && setV1(a ?? null), () => undefined);
-    return () => {
-      current = false;
-    };
-  }, [flawId]);
+  const v1Answer = useApi(() => fetchV1Answer(flawId), [flawId]);
+  const v1 = v1Answer.state === "ready" ? (v1Answer.value ?? null) : null;
 
   if (answers === null) return <p className="p-5 text-muted-foreground">Loading…</p>;
   const shown = answers.find((a) => a.assessment.id === chosen) ?? answers[0];
@@ -57,22 +55,11 @@ export function ResultsPanel({ flawId, answers, chosen, onChoose, engineNow, not
   return <Answer key={shown.assessment.id} shown={shown} answers={answers} onChoose={onChoose} v1={v1} engineNow={engineNow} />;
 }
 
-const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
-
 function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueResults; answers: FatigueResults[]; onChoose: (id: string | null) => void; v1: FlawV1Answer | null; engineNow?: string }) {
   const a = shown.assessment;
-  const r = a.results as Record<string, unknown>;
-  const [growth, setGrowth] = useState<GrowthHistory | "loading" | string>("loading");
-  const [bins, setBins] = useState<HistogramBins | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    fetchGrowth(a.id).then((g) => current && setGrowth(g), (e: unknown) => current && setGrowth(why(e)));
-    fetchHistogramBins(a.histogram.fingerprint).then((b) => current && setBins(b), () => undefined);
-    return () => {
-      current = false;
-    };
-  }, [a.id, a.histogram.fingerprint]);
+  const r = a.results;
+  const loaded = useApi(() => fetchGrowth(a.id), [a.id]);
+  const growth: GrowthHistory | "loading" | string = loaded.state === "ready" ? loaded.value : loaded.state === "failed" ? errorText(loaded.error) : "loading";
 
   const newest = answers[0]?.assessment.id === a.id;
   const stale = changedText(shown.changed, a.engine_version, engineNow);
@@ -81,61 +68,88 @@ function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueRes
   const finalA = num(r.final_a_mm);
   const final2c = num(r.final_2c_mm);
   const ins = a.inputs;
+  const played = useMemo(() => (typeof growth === "object" ? growthOf(growth) : null), [growth]);
+  const [player, toggle, seek] = useGrowthPlayer(played != null);
+  const level = shown.answer.level ?? null;
+  const compared = v1 ? compareWithV1(v1, a, shown.answer.remaining_life_years) : null;
+
+  const crackCard = (
+    <Card title="The crack in the wall" note={played ? "as it grows, year by year" : "as assessed"}>
+      <GrowingFlaw
+        large
+        shape={{ a: ins.initial_a_mm, twoC: ins.initial_2c_mm, p: ins.embedment_p_mm, wall: ins.wall_thickness_mm, location: ins.crack_location }}
+        growth={played}
+        player={player}
+        onToggle={toggle}
+        onSeek={seek}
+        end={(gone) => (gone ? <b className="font-medium text-rl-red">{failureLabel(shown.answer.failure_mode)}</b> : null)}
+      />
+    </Card>
+  );
+
   return (
-    <div className="flex flex-col gap-4 p-5">
-      {(!shown.up_to_date || answers.length > 1) && (
-        <div className="flex items-center gap-3 text-[13px]">
-          {!shown.up_to_date && (
-            <p className="flex min-w-0 items-center gap-1.5 text-rl-amber" title={stale}>
-              <CircleAlert className="size-4 shrink-0" />
-              <span className="truncate">
-                {newest ? "This answer" : "An older answer"} is from {when.format(new Date(a.created_at))}. {stale}.
-              </span>
-            </p>
-          )}
-          <span className="flex-1" />
-          {answers.length > 1 && (
-            <select
-              aria-label="Assessment shown"
-              value={a.id}
-              onChange={(e) => onChoose(e.target.value === answers[0]?.assessment.id ? null : e.target.value)}
-              className="h-7 shrink-0 rounded-[4px] border bg-surface px-2 text-xs"
-            >
-              {answers.map((x, i) => (
-                <option key={x.assessment.id} value={x.assessment.id}>
-                  {i === 0 ? `${answers.length} assessments · newest, ` : ""}
-                  {when.format(new Date(x.assessment.created_at))} · {years(x.answer.remaining_life_years)}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+    <div className="flex flex-col gap-3 p-4">
+      {!shown.up_to_date && (
+        <p className="flex min-w-0 items-center gap-2 rounded-md bg-warning px-3 py-2 text-[13px] text-warning-foreground" title={stale}>
+          <CircleAlert className="size-4 shrink-0" />
+          <span className="truncate">
+            {newest ? "This answer" : "An older answer"} is from {when.format(new Date(a.created_at))}. {stale}.
+          </span>
+        </p>
       )}
 
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-        <div>
-          <p className="t-label">Remaining life</p>
-          <p className="flex items-baseline gap-2">
-            <span className={cn("font-mono text-[34px] leading-none font-semibold tabular-nums", LEVEL_TEXT[shown.answer.level ?? ""] ?? "text-foreground", !shown.up_to_date && "opacity-80")}>
-              {shown.answer.remaining_life_years == null ? "–" : life.format(shown.answer.remaining_life_years)}
-            </span>
-            <span className="text-muted-foreground">years</span>
-            <span className="font-medium">{failureLabel(shown.answer.failure_mode)}</span>
-          </p>
+      <section className="overflow-hidden rounded-md border bg-surface">
+        <div className="flex items-stretch border-b bg-muted">
+          <Figure
+            name="Remaining life"
+            value={shown.answer.remaining_life_years == null ? "–" : `${life.format(shown.answer.remaining_life_years)} y`}
+            note={failureLabel(shown.answer.failure_mode)}
+            ink={level ? LEVEL_STYLE[level as keyof typeof LEVEL_STYLE]?.ink : undefined}
+            faded={!shown.up_to_date}
+          />
+          <Figure name="Final crack" value={finalA === null || final2c === null ? "–" : `${mm.format(finalA)} × ${mm.format(final2c)}`} note="a × 2c, mm" />
+          <Figure name="At failure" value={lr === null || kr === null ? "–" : `${r3.format(lr)} · ${r3.format(kr)}`} note="Lr · Kr" />
+          {v1 && (
+            <Figure
+              name="v1 showed"
+              value={v1.remaining_life_years == null ? "–" : `${life.format(v1.remaining_life_years)} y`}
+              note={compared?.lifeDifference == null ? undefined : Math.abs(compared.lifeDifference) < 0.05 ? "the same" : `v2 ${compared.lifeDifference > 0 ? "+" : "−"}${life.format(Math.abs(compared.lifeDifference))} y`}
+            />
+          )}
+          {answers.length > 1 && (
+            <div className="flex shrink-0 items-center px-3">
+              <select
+                aria-label="Assessment shown"
+                title="The assessment shown"
+                value={a.id}
+                onChange={(e) => onChoose(e.target.value === answers[0]?.assessment.id ? null : e.target.value)}
+                className="h-7 max-w-44 rounded-[4px] border bg-surface px-2 text-xs"
+              >
+                {answers.map((x, i) => (
+                  <option key={x.assessment.id} value={x.assessment.id}>
+                    {i === 0 ? "Newest · " : ""}
+                    {when.format(new Date(x.assessment.created_at))} · {years(x.answer.remaining_life_years)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
-        <Stat label="Final a" value={finalA === null ? "–" : `${mm.format(finalA)} mm`} />
-        <Stat label="Final 2c" value={final2c === null ? "–" : `${mm.format(final2c)} mm`} />
-        <Stat label="Lr · Kr at failure" value={lr === null || kr === null ? "–" : `${r3.format(lr)} · ${r3.format(kr)}`} />
-        {v1 && <Stat label="v1" value={v1.remaining_life_years == null ? "–" : `${life.format(v1.remaining_life_years)} y`} />}
-        <span className="flex-1" />
-        <p className="text-right text-xs text-muted-foreground">
-          {depthFormat.format(a.histogram.water_depth_ft)} ft · zone {a.histogram.zone} · {a.histogram.source_name || a.histogram.source}
-          <br />
-          engine {a.engine_version} · {life.format(a.seconds)} s{a.origin ? ` · received from ${a.origin.machine ?? "another machine"}` : ""}
+        <p className="flex flex-wrap gap-x-4 px-4 py-1.5 text-xs text-muted-foreground">
+          <span>
+            Histogram <span className="text-ink-2">{depthFormat.format(a.histogram.water_depth_ft)} ft · zone {a.histogram.zone} · {a.histogram.source_name || a.histogram.source}</span>
+          </span>
+          <span>
+            Assessed <span className="text-ink-2">{when.format(new Date(a.created_at))}</span>
+          </span>
+          <span>
+            Engine <span className="font-mono text-ink-2">{a.engine_version}</span> · {life.format(a.seconds)} s
+          </span>
+          {a.origin && <span>Received from {a.origin.machine ?? "another machine"}</span>}
         </p>
-      </div>
+      </section>
 
-      {v1 && <V1Card v1={v1} shown={shown} />}
+      {v1 && compared && <V1Card v1={v1} shown={shown} />}
 
       {growth === "loading" && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -143,33 +157,21 @@ function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueRes
           Rebuilding the crack's growth for the charts…
         </p>
       )}
-      {typeof growth === "string" && growth !== "loading" && <p className="text-sm text-destructive">The charts can't be drawn: {growth}</p>}
+      {typeof growth === "string" && growth !== "loading" && (
+        <>
+          <p className="text-sm text-destructive">The charts can't be drawn: {growth}</p>
+          {crackCard}
+        </>
+      )}
       {typeof growth === "object" && (
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the charts…</p>}>
           <FatigueCharts
             growth={growth}
-            bins={bins}
             wallMm={ins.wall_thickness_mm}
             finalLr={lr}
             finalKr={kr}
             thresholdDeltaK={ins.paris_delta_K_th ?? null}
-            histogram={false}
-            lead={
-              <section className="min-w-0 rounded-md border bg-surface px-4 py-3">
-                <h3 className="text-[13px] font-semibold">The crack in the wall</h3>
-                <p className="mb-1 text-xs text-muted-foreground">To scale: as assessed, and when it fails (dashed)</p>
-                <CrackSketch
-                  shape={{
-                    a: ins.initial_a_mm,
-                    twoC: ins.initial_2c_mm,
-                    p: ins.embedment_p_mm,
-                    wall: ins.wall_thickness_mm,
-                    location: ins.crack_location,
-                    final: finalA !== null && final2c !== null ? { a: finalA, twoC: final2c } : undefined,
-                  }}
-                />
-              </section>
-            }
+            lead={crackCard}
           />
         </Suspense>
       )}
@@ -177,11 +179,15 @@ function Answer({ shown, answers, onChoose, v1, engineNow }: { shown: FatigueRes
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** One figure of the answer, in the strip across its top (as the corrosion results' tabs). */
+function Figure({ name, value, note, ink, faded }: { name: string; value: string; note?: string; ink?: string; faded?: boolean }) {
   return (
-    <div>
-      <p className="t-label">{label}</p>
-      <p className="font-mono text-[15px] font-medium tabular-nums">{value}</p>
+    <div className={cn("flex min-w-0 flex-1 basis-0 flex-col gap-0.5 border-r px-4 py-2", faded && "opacity-80")}>
+      <span className="truncate text-[13px] font-medium text-ink-2">{name}</span>
+      <span className="flex min-w-0 items-baseline gap-1.5">
+        <span className={cn("shrink-0 font-mono text-[15px] tabular-nums", ink ?? "text-foreground")}>{value}</span>
+        {note && <span className="truncate text-[11px] text-muted-foreground" title={note}>{note}</span>}
+      </span>
     </div>
   );
 }

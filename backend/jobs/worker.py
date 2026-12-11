@@ -44,7 +44,9 @@ def init(data_root: str, reports=None, stop=None) -> None:
     _reports, _stop = reports, stop
     if _reports is not None:
         _reports.cancel_join_thread()   # a last report not yet sent never holds up the worker's exit
+    from backend.logs import log_from_worker
     from backend.wiring import build_backend
+    log_from_worker(Path(data_root))
     _backend = build_backend(Path(data_root))
 
 

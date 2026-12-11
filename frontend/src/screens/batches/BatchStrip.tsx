@@ -38,9 +38,9 @@ export function BatchStrip({ scanId, walk, kind, onGo }: Props) {
       const overview = await fetchBatchOverview(walk.batchId);
       const inBatch = new Set(overview.rows.map((r) => r.scan.id));
       let order = keptOrder(walk)?.filter((id) => inBatch.has(id)) ?? null;
-      if (!order) {   // opened from a link: the table's order worked out again, as the table does
+      if (!order) {   // opened from a link: the table's order is calculated again, as the table does
         const asked = parseTable(walk.table);
-        const columns = columnsFor(asked.view, overview, asked.all);
+        const columns = columnsFor(asked.view, overview, asked.cols);
         const table = withValidSort(asked, columns);
         const needsQuality = table.sort !== null && columns.some((c) => c.key === table.sort && (c.format === "pct" || c.format === "int"));
         const quality = needsQuality ? Object.fromEntries((await fetchBatchQuality(walk.batchId)).map((q) => [q.scan_id, q.summary])) : {};
@@ -80,22 +80,21 @@ export function BatchStrip({ scanId, walk, kind, onGo }: Props) {
         <Layers />
         <span className="max-w-64 truncate">{overview.batch.name}</span>
       </Button>
-      {where ? (
-        <span className="text-muted-foreground tabular-nums">
-          scan {where.index + 1} of {where.total}
-          {narrowed && ` (only ${narrowed})`}
-          {table.sort && ", in the table's order"}
-        </span>
-      ) : (
-        <span className="text-muted-foreground">not among the scans the table showed now</span>
-      )}
+      {!where && <span className="text-muted-foreground">not among the scans the table showed now</span>}
       <div className="ml-auto flex items-center gap-1">
-        <Button variant="outline" size="sm" disabled={!where?.previous} onClick={() => where?.previous && go(where.previous)} title="The previous scan in the table">
+        <Button variant="outline" size="icon" className="size-8" aria-label="Previous scan" disabled={!where?.previous} onClick={() => where?.previous && go(where.previous)} title="The previous scan in the table">
           <ChevronLeft />
-          Previous
         </Button>
-        <Button variant="outline" size="sm" disabled={!where?.next} onClick={() => where?.next && go(where.next)} title="The next scan in the table">
-          Next
+        {where && (
+          <span
+            className="min-w-20 px-1.5 text-center text-muted-foreground tabular-nums"
+            title={[narrowed && `Only ${narrowed}`, table.sort && "In the table's order"].filter(Boolean).join("; ") || "In the table's order"}
+          >
+            scan {where.index + 1} of {where.total}
+            {narrowed && "*"}
+          </span>
+        )}
+        <Button variant="outline" size="icon" className="size-8" aria-label="Next scan" disabled={!where?.next} onClick={() => where?.next && go(where.next)} title="The next scan in the table">
           <ChevronRight />
         </Button>
       </div>

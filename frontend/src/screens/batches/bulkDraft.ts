@@ -17,11 +17,6 @@ export function shown(key: InputKey, sheet: BulkSheet, typed: Typed): string | b
   return key in sheet.agreed ? format(agreed ?? null) : "";
 }
 
-/** Said where the scans differ and nothing has been typed: "3 values". */
-export function mixedNote(key: InputKey, sheet: BulkSheet, typed: Typed): string | null {
-  return key in typed || !(key in sheet.mixed) ? null : `${sheet.mixed[key]} values`;
-}
-
 /** The typed inputs as values to send, and why any can't be sent. A typed value equal to the shared one is still sent (it changes nothing). */
 export function toValues(typed: Typed): { values: Record<string, string | number | boolean | null>; problems: Partial<Record<InputKey, string>> } {
   const values: Record<string, string | number | boolean | null> = {};

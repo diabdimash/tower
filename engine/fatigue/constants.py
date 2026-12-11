@@ -1,4 +1,4 @@
-# app/screens/fatigue/shared/constants.py
+# engine/fatigue/constants.py
 """
 Constants and default values for fatigue module.
 Values from MATLAB UnstableFractureInputData.m and BS7910.

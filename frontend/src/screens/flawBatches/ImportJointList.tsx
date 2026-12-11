@@ -8,7 +8,7 @@ import { FileSpreadsheet, Loader2, Plus, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
-  ApiFailure, fetchFatiguePresets, fetchHistogramSources, fetchSourceDepths, importJointList, previewJointList,
+  fetchFatiguePresets, fetchHistogramSources, fetchSourceDepths, importJointList, previewJointList,
   type FatiguePreset, type FlawBatch, type HistogramSource, type JointListPreview, type SourceDepth,
 } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -18,17 +18,20 @@ import { cn } from "@/lib/utils";
 
 import { AddSource } from "../flaws/HistogramPanel";
 import { batchNameOf } from "./flawBatch";
-import { LOCATION_LABEL } from "../flaws/listState";
+import { LOCATION_LABEL } from "../flaws/flawText";
+import { errorText } from "@/lib/errors";
+import { plural } from "@/lib/format";
+import { useApi } from "@/lib/use-api";
 
 const depthFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const mm = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const select = "h-8 w-full rounded-md border border-input bg-surface px-2 text-sm";
+const NO_PRESETS: FatiguePreset[] = [];
 
 export function ImportJointList({ onClose, onImported }: { onClose: () => void; onImported: (batch: FlawBatch, text: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
-  const [presets, setPresets] = useState<FatiguePreset[]>([]);
+  const presetList = useApi(fetchFatiguePresets);
+  const presets = presetList.state === "ready" ? presetList.value : NO_PRESETS;
   const [presetId, setPresetId] = useState("");
   const [sources, setSources] = useState<HistogramSource[] | null>(null);
   const [sourceId, setSourceId] = useState("");
@@ -41,12 +44,17 @@ export function ImportJointList({ onClose, onImported }: { onClose: () => void; 
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
+  // Kept by hand rather than on useApi: a source added here joins the list
   useEffect(() => {
-    fetchFatiguePresets().then(setPresets, () => undefined);
+    let current = true;
     fetchHistogramSources().then((list) => {
+      if (!current) return;
       setSources(list);
       if (list.length === 1) setSourceId(list[0]!.id);
-    }, (e: unknown) => setProblem(why(e)));
+    }, (e: unknown) => current && setProblem(errorText(e)));
+    return () => {
+      current = false;
+    };
   }, []);
 
   // A preset with a water depth suggests it
@@ -65,7 +73,7 @@ export function ImportJointList({ onClose, onImported }: { onClose: () => void; 
         setDepths(list);
         setDepth((d) => (list.some((x) => String(x.water_depth_ft) === d) ? d : list.length === 1 ? String(list[0]!.water_depth_ft) : ""));
       },
-      (e: unknown) => current && setProblem(`The source couldn't be read: ${why(e)}`),
+      (e: unknown) => current && setProblem(`The source couldn't be read: ${errorText(e)}`),
     );
     return () => {
       current = false;
@@ -85,7 +93,7 @@ export function ImportJointList({ onClose, onImported }: { onClose: () => void; 
       (e: unknown) => {
         if (!current) return;
         setPreview(null);
-        setProblem(why(e));
+        setProblem(errorText(e));
       },
     );
     return () => {
@@ -100,7 +108,7 @@ export function ImportJointList({ onClose, onImported }: { onClose: () => void; 
       const made = await importJointList(ask, name.trim() || batchNameOf(ask.file.name));
       onImported(made.batch, `${plural(made.flaws, "flaw")} made from ${ask.file.name}${made.refused.length ? `; ${plural(made.refused.length, "row")} left out` : ""}.`);
     } catch (e) {
-      setProblem(why(e));
+      setProblem(errorText(e));
       setBusy(false);
     }
   }

@@ -7,10 +7,14 @@ Backend exceptions as HTTP responses, in one shape the frontend can rely on:
 Anything not found is 404; anything that can't be done in the current state
 (no inputs yet, a job already running, detail that no longer reproduces) is
 409; inputs the backend rejects are 422. An unexpected error is 500 with its
-name, never a stack trace.
+name, never a stack trace; a full disk, a file held by another program and a
+stored record that no longer reads get a plain message instead of the OS's.
 """
 
+import errno
 import logging
+import traceback
+from pathlib import Path
 from typing import List, Optional, Union
 
 from fastapi import FastAPI, Request
@@ -30,7 +34,9 @@ from backend.services.flaws import FatiguePresetNameTaken, FlawBusy, HistogramNo
 from backend.services.compress import NotCompressible, NothingToCompress, ReadingsSavedSince
 from backend.services.readings_edit import ReadingsBusy, ReadingsReshaped, RejectedEdit
 from backend.services.readings_export import ExportNotFound, ExportNotReady, TooWideForExcel
-from backend.services.scan_inputs import NoCorrosionRate, RejectedInputs
+from backend.services.rejected import RejectedInputs
+from backend.services.scan_inputs import NoCorrosionRate
+from backend.services.input_sheets import UnknownSheetInput, UnreadableSheet
 from backend.store.assessments import AssessmentNotFound
 from backend.store.batches import BatchNotFound
 from backend.store.fatigue_assessments import FatigueAssessmentNotFound
@@ -46,7 +52,7 @@ from backend.store.presets import PresetNameTaken, PresetNotFound
 from backend.services.package_import import PackageNotReady
 from backend.services.updates import NoUpdate
 from backend.services.v1_import import V1FolderRefused, V1ImportRunning
-from backend.store.scans import ReadingsVersionNotFound, ScanNotFound
+from backend.store.scans import ReadingsMissing, ReadingsVersionNotFound, ScanNotFound
 
 logger = logging.getLogger(__name__)
 
@@ -54,11 +60,11 @@ NOT_FOUND = (ScanNotFound, AssessmentNotFound, BatchNotFound, PresetNotFound, Fl
              FatigueAssessmentNotFound, FlawBatchNotFound, FatiguePresetNotFound, JobNotFound,
              ReadingsVersionNotFound, ExportNotFound, HistogramSourceNotFound, HistogramNotFound)
 REJECTED = (UnreadableFile, RejectedEdit, NotInBatch, NotInThisBatch, NotInThisFlawBatch, JointListRefused,
-            V1FolderRefused)   # a file or value the backend can't use: 422, like rejected inputs
+            V1FolderRefused, UnknownSheetInput, UnreadableSheet)   # a file or value the backend can't use: 422, like rejected inputs
 CONFLICTS = (PackageNotReady, NoScanInputs, NoFlawInputs, NoHistogram, DetailUnavailable, HistoryUnavailable,
              HistogramUnavailable, JobBusy, JobFinished, ReadingsBusy, TooWideForExcel, ExportNotReady,
              NoCorrosionRate, ChangedSinceShown, AlreadyBeingAssessed, ScanBusy, AssessedInBatch, NothingToAssess, PresetNameTaken,
-             HistogramSourceTaken, FlawBusy, FatiguePresetNameTaken,
+             HistogramSourceTaken, FlawBusy, FatiguePresetNameTaken, ReadingsMissing,
              ReadingsReshaped, NothingToCompress, ReadingsSavedSince, NotCompressible, V1ImportRunning,
              NoUpdate)
 
@@ -90,6 +96,11 @@ def body(error: Exception) -> dict:
 def install(app: FastAPI) -> None:
     @app.exception_handler(ValidationError)
     async def rejected(request: Request, error: ValidationError):
+        if _raised_in_store(error):   # a stored record that no longer fits its model: not the user's input
+            logger.exception('unreadable record on %s %s', request.method, request.url.path)
+            return JSONResponse(status_code=500, content={
+                'error': 'UnreadableRecord',
+                'detail': 'Tower found a saved record it cannot read. The log in the data folder names it.'})
         return _rejected(error.errors(include_url=False), str(error))
 
     @app.exception_handler(RequestValidationError)
@@ -116,7 +127,7 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception):
         logger.exception('unexpected error on %s %s', request.method, request.url.path)
-        return JSONResponse(status_code=500, content=body(error))
+        return JSONResponse(status_code=500, content=_plain(error) or body(error))
 
 
 def _rejected(problems, detail: str) -> JSONResponse:
@@ -134,3 +145,27 @@ async def _unusable(request: Request, error: Exception):
 
 async def _conflict(request: Request, error: Exception):
     return JSONResponse(status_code=409, content=body(error))
+
+
+def _raised_in_store(error: Exception) -> bool:
+    """Whether the error came from reading the database or the data folder (backend/store), not from a request."""
+    return any(Path(f.filename).parent == _STORE for f in traceback.extract_tb(error.__traceback__))
+
+
+_STORE = Path(__file__).resolve().parent.parent / 'backend' / 'store'
+
+
+# Windows reports a file open in another program as errno 13 with winerror 32 (sharing) or 33 (lock)
+_IN_USE = {32, 33}
+
+
+def _plain(error: Exception) -> Optional[dict]:
+    """The OS errors a user can act on, in words; None for any other error."""
+    if not isinstance(error, OSError):
+        return None
+    if error.errno == errno.ENOSPC:
+        return {'error': 'DiskFull', 'detail': 'The disk is full. Free some space and try again.'}
+    if getattr(error, 'winerror', None) in _IN_USE:
+        name = f' ({Path(error.filename).name})' if error.filename else ''
+        return {'error': 'FileInUse', 'detail': f'A file Tower needs is open in another program{name}. Close it and try again.'}
+    return None

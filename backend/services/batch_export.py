@@ -1,6 +1,6 @@
 # backend/services/batch_export.py
 """
-A batch as an Excel workbook (M6 slice 7): v1's sheets with v1's content,
+A batch as an Excel workbook: v1's sheets with v1's content,
 so a client's reports look as they always have - Summary, Detailed Results,
 Input Parameters, Data Cleanliness, Window Summary, and each scan's window
 mean and minimum thickness by axial position.
@@ -28,15 +28,20 @@ from typing import Callable, Dict, List, Optional
 
 import xlsxwriter
 
+from backend.domain.batch import Batch
 from backend.domain.batch_run import BatchRun
 from backend.domain.batch_view import BatchOverview, BatchRow, CheckCell, ScanState
 from backend.domain.preset import Preset
 from backend.domain.reading_view import ReadingSummary
+from backend.domain.remaining_life import REMAINING_LIFE_LIMITS, check_life
+from backend.services.batches import summarise
 from backend.services.export_jobs import ExportJobs, ExportStatus, safe_filename
 from backend.store.presets import PresetNotFound
+from engine import ENGINE_VERSION
 from engine.corrosion.window_stats import FileWindowStats, stats_from_inputs
 
 BATCH_EXPORT_JOB = 'export_batch'
+SCAN_EXPORT_JOB = 'export_scan_results'   # one scan's answer in the same workbook, as a batch of one
 
 POSITION_DP = 3   # positions are compared at this precision when lining scans up (as v1)
 
@@ -86,6 +91,7 @@ class BatchWorkbook:
     scans: List[ScanEntry]
     written_at: datetime                 # local time
     run: Optional[BatchRun]              # a batch run going (queued or running) as it was written
+    one_scan: bool = False               # one scan's export: its summary names the scan, not a batch
 
 
 class BatchExportService:
@@ -116,11 +122,47 @@ class BatchExportService:
             write_batch_workbook(path, self.collect(batch_id, report))
         return path.name
 
+    # ---- one scan, in the same workbook ----------------------------------------------
+    def start_scan(self, scan_id: str) -> ExportStatus:
+        """Queue writing one scan's results workbook as a job; the caller runs the job."""
+        scan = self.scans.get(scan_id)
+        self.files.prune()
+        job = self.jobs.create(SCAN_EXPORT_JOB, [scan_id], name=scan_export_filename(scan.name, datetime.now()),
+                               params={'scan_id': scan_id})
+        return self.files.status(job.id)
+
+    def size_scan(self, scan_id: str) -> int:
+        scan = self.scans.get(scan_id)
+        return scan.n_rows * scan.n_cols
+
+    def write_scan(self, job_id: str, scan_id: str, report: Report = lambda fraction, stage: None) -> str:
+        path = self.files.path(job_id)
+        if not path.exists():
+            write_batch_workbook(path, self.collect_scan(scan_id, report))
+        return path.name
+
+    def collect_scan(self, scan_id: str, report: Report = lambda fraction, stage: None) -> BatchWorkbook:
+        """The workbook for one scan: the batch export's sheets with its one row."""
+        scan = self.scans.get(scan_id)
+        rows = self.batch_service.rows([scan_id])
+        itself = Batch(id=scan.batch_id or '', name=scan.name, created_at=scan.created_at, n_scans=1)
+        overview = BatchOverview(batch=itself, engine_version_now=ENGINE_VERSION, limits=REMAINING_LIFE_LIMITS,
+                                 rows=rows, summary=summarise(rows))
+        report(0.0, 'Reading the valid readings')
+        quality = {q.scan_id: q.summary for q in self.batch_service.quality_of([scan_id])}
+        return self._collect(overview, quality, None, report, one_scan=True)
+
     def collect(self, batch_id: str, report: Report = lambda fraction, stage: None) -> BatchWorkbook:
         """Everything the workbook says, read from the store; nothing is assessed."""
         overview = self.batch_service.overview(batch_id)
         report(0.0, 'Reading the valid readings')
         quality = {q.scan_id: q.summary for q in self.batch_service.quality(batch_id)}
+        run = self.batch_runs.latest(batch_id)
+        going = run if run is not None and run.state in ('queued', 'running') else None
+        return self._collect(overview, quality, going, report)
+
+    def _collect(self, overview: BatchOverview, quality: Dict[str, ReadingSummary], going: Optional[BatchRun],
+                 report: Report, one_scan: bool = False) -> BatchWorkbook:
         presets: Dict[str, Optional[Preset]] = {}
         entries = []
         n = len(overview.rows)
@@ -132,10 +174,8 @@ class BatchExportService:
                 windows = stats_from_inputs(grid, row.inputs.model_dump())
             entries.append(ScanEntry(row=row, quality=quality.get(row.scan.id), windows=windows,
                                      preset=self._preset(row, presets)))
-        run = self.batch_runs.latest(batch_id)
-        going = run if run is not None and run.state in ('queued', 'running') else None
         report(1.0, 'Writing the workbook')
-        return BatchWorkbook(overview=overview, scans=entries, written_at=datetime.now(), run=going)
+        return BatchWorkbook(overview=overview, scans=entries, written_at=datetime.now(), run=going, one_scan=one_scan)
 
     def _preset(self, row: BatchRow, seen: Dict[str, Optional[Preset]]) -> Optional[Preset]:
         if row.preset is None:
@@ -151,6 +191,12 @@ class BatchExportService:
 def batch_export_filename(batch_name: str, when: datetime) -> str:
     """The name the workbook is offered under (frontend/src/screens/batches/exportName.ts says the same)."""
     return f'{safe_filename(batch_name, "batch")} export {when:%Y-%m-%d}.xlsx'
+
+
+def scan_export_filename(scan_name: str, when: datetime) -> str:
+    """One scan's: its name without the measurement file's extension, then 'results' (exportName.ts too)."""
+    stem = scan_name[:-len(ext)] if (ext := os.path.splitext(scan_name)[1]).lower() in ('.csv', '.xlsx', '.xls') else scan_name
+    return f'{safe_filename(stem, "scan")} results {when:%Y-%m-%d}.xlsx'
 
 
 # ---- what each row says -------------------------------------------------------
@@ -194,8 +240,10 @@ def results(row: BatchRow) -> List[Optional[float]]:
     life = lambda check: cells[check].remaining_life_years if check in cells and cells[check].ran else None
     sens = lambda check: cells[check].sensitivity_years if check in cells and cells[check].ran else None
     values = [life('collapse'), life('burst'), life('cf_bottom'), life('cf_top'), sens('cf_bottom'), sens('cf_top')]
-    present = [v for v in values if v is not None]
-    return values + [min(present) if present else None]   # v1's Min RL counts the sensitivity answers too
+    answers = [life('collapse'), life('burst'), check_life(life('cf_bottom'), sens('cf_bottom')),
+               check_life(life('cf_top'), sens('cf_top'))]
+    present = [v for v in answers if v is not None]
+    return values + [min(present) if present else None]   # a CF check's sensitivity answer replaces its own
 
 
 def cleanliness_pct(q: ReadingSummary) -> Optional[float]:
@@ -289,11 +337,12 @@ def _cleanliness_style(styles: _Styles, pct: float, four_levels: bool, **extra):
 def _summary_sheet(ws, styles: _Styles, book: BatchWorkbook) -> None:
     o = book.overview
     s = o.summary
-    ws.merge_range(0, 0, 0, 3, 'Batch Export Report', styles(bold=True, font_size=16, font_color=TITLE_COLOUR))
-    ws.write_string(2, 0, 'Batch Information', styles(bold=True, font_size=12))
+    what = 'Scan' if book.one_scan else 'Batch'
+    ws.merge_range(0, 0, 0, 3, f'{what} Export Report', styles(bold=True, font_size=16, font_color=TITLE_COLOUR))
+    ws.write_string(2, 0, f'{what} Information', styles(bold=True, font_size=12))
     lowest = (f'{s.lowest.remaining_life_years:.1f} years ({s.lowest.name})' if s.lowest else '-')
     info = [
-        ('Batch Name:', o.batch.name),
+        (f'{what} Name:', o.batch.name),
         ('Description:', o.batch.description or ''),
         ('Created:', _local(o.batch.created_at)),
         ('Written:', book.written_at.strftime('%Y-%m-%d %H:%M:%S')),
@@ -322,8 +371,8 @@ def _summary_sheet(ws, styles: _Styles, book: BatchWorkbook) -> None:
     ws.write_string(notes, 0, "Each scan's answer is its newest assessment, as the batch table shows it. When its "
                               'State is not Up to date, the answer (in grey) no longer describes its readings and '
                               'inputs; Detailed Results says why.', italic)
-    ws.write_string(notes + 1, 0, 'Min RL is the lowest of the remaining lives before it, the sensitivity answers '
-                                  'included.', italic)
+    ws.write_string(notes + 1, 0, "Min RL is the lowest of the checks' remaining lives; a CF check run with the "
+                                  'sensitivity study counts with its sensitivity answer (S) in place of its own.', italic)
 
     row = notes + 3
     ws.write_string(row, 0, 'Results Summary', styles(bold=True, font_size=12))

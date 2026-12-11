@@ -56,6 +56,44 @@ def test_a_failed_transaction_leaves_nothing(tmp_path):
         assert conn.execute('SELECT COUNT(*) FROM scans').fetchone()[0] == 0
 
 
+def test_saved_inputs_get_the_internal_diameter_worked_out(tmp_path):
+    # a choke/kill scan saved with wall 0.5 but v1's ID 4.5 becomes 5.5; one that agrees isn't touched
+    from backend.domain.assessment import AssessmentInputs
+    db = Database(tmp_path / 'tower2.db')
+    migrate(db)
+    off = AssessmentInputs(external_diameter_in=6.5, internal_diameter_in=4.5, nominal_wall_in=0.5).model_dump_json()
+    agrees = AssessmentInputs().model_dump_json()
+    with db.transaction() as conn:
+        for id_, inputs in (('off', off), ('ok', agrees)):
+            conn.execute("INSERT INTO scans (id, name, n_rows, n_cols, fingerprint, created_at, inputs_json) "
+                         "VALUES (?, 'n', 1, 1, 'f', 'now', ?)", (id_, inputs))
+        conn.execute("INSERT INTO scans (id, name, n_rows, n_cols, fingerprint, created_at) VALUES ('none', 'n', 1, 1, 'f', 'now')")
+        for statement in next(m for m in MIGRATIONS if m.name == 'internal_diameter_derived').statements:
+            conn.execute(statement)
+    with db.read() as conn:
+        saved = {r['id']: r['inputs_json'] for r in conn.execute('SELECT id, inputs_json FROM scans')}
+    assert AssessmentInputs.model_validate_json(saved['off']).internal_diameter_in == 5.5
+    assert saved['ok'] == agrees and saved['none'] is None
+
+
+def test_saved_presets_lose_rate_and_years_and_riser_ones_get_a_collapse_pressure(tmp_path):
+    import json
+    db = Database(tmp_path / 'tower2.db')
+    migrate(db)
+    with db.transaction() as conn:
+        for id_, maker in (('v1', 'HMF'), ('mine', 'Merton')):
+            conn.execute("INSERT INTO presets (id, name, category, manufacturer, pipe_type, inputs_json, created_at) "
+                         "VALUES (?, ?, 'Manufacturer', ?, 'Choke/Kill Line', ?, 'now')",
+                         (id_, id_, maker, json.dumps({'nominal_wall_in': 1, 'years_service': 9, 'start_column': 10,
+                                                       'corrosion_rate_lml_mm_per_yr': 0.231, 'internal_diameter_in': 4.5})))
+        for statement in next(m for m in MIGRATIONS if m.name == 'preset_inputs').statements:
+            conn.execute(statement)
+    with db.read() as conn:
+        saved = {r['id']: json.loads(r['inputs_json']) for r in conn.execute('SELECT id, inputs_json FROM presets')}
+    assert saved['v1'] == {'nominal_wall_in': 1, 'pipe_type': 'Choke/Kill Line', 'collapse_pressure_psi': 1996.0}
+    assert saved['mine'] == {'nominal_wall_in': 1, 'pipe_type': 'Choke/Kill Line'}   # not a v1 riser model
+
+
 # ---------------------------------------------------------------- scan grid
 def test_grid_is_read_only_and_checked():
     g = grid()

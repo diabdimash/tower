@@ -1,7 +1,7 @@
 # backend/domain/joint_list.py
 """
 A joint list (CONTEXT.md): the MATLAB original's spreadsheet of flaws, one
-per row, imported as a flaw batch (M8). Its rows as read
+per row, imported as a flaw batch. Its rows as read
 (store/joint_list.py), what an import would make of them, and what it made.
 """
 

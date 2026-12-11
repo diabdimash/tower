@@ -1,4 +1,4 @@
-// Go to (Ctrl+K or ⌘K, M9 slice 9): type to find a scan, batch, flaw, flaw batch, screen or action,
+// Go to (Ctrl+K or ⌘K): type to find a scan, batch, flaw, flaw batch, screen or action,
 // arrows to choose, Enter to go. Each scan, batch and flaw shows its lowest remaining life in its
 // level's colour, from the backend's overviews; what matched is marked. Going asks the open screen
 // first, as its own buttons do (lib/leaving.ts), so edits are flushed and conflicts confirmed.
@@ -8,9 +8,10 @@ import { useLocation } from "wouter";
 
 import { api, data, fetchBatches, fetchFlawBatches } from "@/api/client";
 import { leaveTo } from "@/lib/leaving";
-import { openPackage } from "@/lib/openPackage";
+import { pickPackage } from "@/lib/openPackage";
 import { entriesFor, marks, narrow, type Entry, type Group, type Kind, type Lists } from "@/lib/palette";
 import { cn } from "@/lib/utils";
+import { LEVEL_TEXT } from "@/lib/checks";
 
 /** Open Go to from elsewhere (the sidebar's search). */
 export function openPalette(): void {
@@ -18,7 +19,6 @@ export function openPalette(): void {
 }
 
 const years = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
 const ICON: Record<Kind, ReactNode> = {
   screen: <ArrowRight />,
   action: <ListPlus />,
@@ -252,13 +252,3 @@ function withEmpty(lists: Lists, batches: { id: string; name: string }[], flawBa
   return { ...lists, batches: [...lists.batches, ...missing(lists.batches, batches)], flawBatches: [...lists.flawBatches, ...missing(lists.flawBatches, flawBatches)] };
 }
 
-function pickPackage() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".corr,.flaw";
-  input.onchange = () => {
-    const file = input.files?.[0];
-    if (file) openPackage({ file });
-  };
-  input.click();
-}

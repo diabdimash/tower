@@ -1,5 +1,7 @@
 // ECharts paints on a canvas, which takes plain colours: the theme's tokens
 // (index.css), resolved for the theme the page is showing now.
+import { THEME_EVENT } from "@/lib/theme";
+
 export function tokens() {
   const css = getComputedStyle(document.documentElement);
   const canvas = document.createElement("canvas");
@@ -36,7 +38,7 @@ export function tokens() {
 
 /** Redraw when the system switches between light and dark. */
 export function onSchemeChange(redraw: () => void): () => void {
-  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-  scheme.addEventListener("change", redraw);
-  return () => scheme.removeEventListener("change", redraw);
+  // the theme module applies the system's switch, and the sun and moon button's, then says so
+  window.addEventListener(THEME_EVENT, redraw);
+  return () => window.removeEventListener(THEME_EVENT, redraw);
 }

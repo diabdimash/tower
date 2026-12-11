@@ -7,14 +7,13 @@ params the readings version and inputs it assesses. The caller launches the
 job when start() says to (api/background.py runs it on a thread).
 """
 
-from datetime import datetime, timezone
 from typing import Callable, Optional, Tuple
 
 from backend.domain.single_run import SingleRun, AssessOrder, RunPins
 from backend.domain.job import Job
 from backend.jobs.runner import JobRunner
+from backend.jobs.runs import RunTracker
 from backend.services.assessments import NoInputs
-from backend.store.jobs import STALE_AFTER, JobNotFound, is_live
 from backend.store.scans import ScanStore
 
 RUN_JOB = 'single_run'
@@ -36,6 +35,7 @@ class SingleRunService:
     def __init__(self, scans: ScanStore, jobs: JobRunner):
         self.scans = scans
         self.jobs = jobs
+        self.runs = RunTracker(jobs, RUN_JOB)
         # Set by the wiring: the name of the batch whose going run still has the scan to assess, if any
         self.assessing_in_batch: Callable[[str], Optional[str]] = lambda scan_id: None
 
@@ -66,7 +66,7 @@ class SingleRunService:
                                                              params=pins.model_dump(mode='json'))
         if created:
             return self._run(job, launching=True), True
-        if self._going(job):
+        if self.runs.going(job):
             if RunPins(**self.jobs.store.params(job.id)) != pins:
                 raise AlreadyBeingAssessed(f'{scan.name} is being assessed already, with other readings or inputs; '
                                         'wait for it or cancel it first')
@@ -84,62 +84,20 @@ class SingleRunService:
         return self._run(job) if job else None
 
     def get(self, job_id: str) -> SingleRun:
-        return self._run(self._job(job_id))
+        return self._run(self.runs.job(job_id))
 
     def cancel(self, job_id: str) -> SingleRun:
         """Stop the run: at once if it hasn't started, else at its next window. Nothing is stored."""
-        self._job(job_id)
-        self.jobs.cancel(job_id)
+        self.runs.cancel(job_id)
         return self.get(job_id)
-
-    def _job(self, job_id: str) -> Job:
-        job = self.jobs.get(job_id)
-        if job.kind != RUN_JOB:
-            raise JobNotFound(job_id)
-        return job
-
-    def _going(self, job: Job) -> bool:
-        """Some process is running it, or it was asked for moments ago and is about to be."""
-        return (self.jobs.is_running_here(job.id) or is_live(job)
-                or (job.state == 'queued' and _now() - job.created_at < STALE_AFTER))
 
     def _run(self, job: Job, launching: bool = False) -> SingleRun:
         """launching: the caller is about to launch it, so it is starting whatever its job says now."""
-        item = self.jobs.items(job.id)[0]
+        item_key = self.jobs.items(job.id)[0].key
         pins = RunPins(**self.jobs.store.params(job.id))
-        fraction = stage = assessment_id = error = None
-        stopping = False
-        if item.state == 'done':
-            state, assessment_id = 'done', item.result
-        elif item.state == 'failed':
-            state, error = 'failed', _reason(item.error)
-        elif item.state == 'cancelled':
-            state = 'cancelled'
-        elif launching or self._going(job):
-            progress = self.jobs.progress(job.id)
-            state = 'running' if progress else 'starting'
-            if progress:
-                fraction, stage = progress[0].fraction, progress[0].stage
-            stopping = self.jobs.is_stopping(job.id)
-        else:
-            state = 'interrupted'
-        stopped = state not in ('starting', 'running')
-        finished = (item.finished_at or job.finished_at) if stopped else None
-        until = (finished or job.heartbeat_at or job.started_at or job.created_at) if stopped else _now()
+        at = self.runs.single(job, launching)
         return SingleRun(
-            job_id=job.id, scan_id=item.key, state=state, stopping=stopping, fraction=fraction, stage=stage,
-            readings_version=self.scans.version_numbers(item.key).get(pins.readings_fingerprint),
-            inputs_fingerprint=pins.inputs.fingerprint, created_at=job.created_at, finished_at=finished,
-            # Done: how long the assessment itself took, not counting a wait while the app was stopped
-            seconds=item.seconds if state == 'done' and item.seconds is not None
-            else max(0.0, (until - job.created_at).total_seconds()),
-            assessment_id=assessment_id, error=error)
-
-
-def _reason(error: Optional[str]) -> str:
-    """The message, not the traceback."""
-    return (error or 'it stopped without saying why').splitlines()[0]
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+            job_id=job.id, scan_id=item_key, state=at.state, stopping=at.stopping, fraction=at.fraction,
+            stage=at.stage, readings_version=self.scans.version_numbers(item_key).get(pins.readings_fingerprint),
+            inputs_fingerprint=pins.inputs.fingerprint, created_at=job.created_at, finished_at=at.finished_at,
+            seconds=at.seconds, assessment_id=at.result, error=at.error)

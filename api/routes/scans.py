@@ -53,12 +53,16 @@ def get_scan(scan_id: str, backend: Backend = Depends(get_backend)) -> Scan:
     304: {'description': 'Unchanged since the ETag sent in If-None-Match'}})
 def get_readings(scan_id: str, request: Request, backend: Backend = Depends(get_backend)) -> Response:
     """The scan's readings and labels in one binary response, revalidated by ETag."""
-    grid = backend.scans.grid(scan_id)
-    tag = readings_format.etag(grid)
+    scan = backend.scans.get(scan_id)
+    file = backend.scans.readings_file(scan_id, scan.fingerprint)
+    if not file.exists():
+        backend.scans.grid(scan_id)   # raises ReadingsMissing, naming the scan
+    tag = readings_format.etag(scan.fingerprint, file)
     headers = {'ETag': tag, 'Cache-Control': 'no-cache'}
     if request.headers.get('if-none-match') == tag:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
-    return Response(readings_format.encode(grid), media_type=readings_format.MEDIA_TYPE, headers=headers)
+    grid = backend.scans.grid(scan_id, scan.fingerprint)
+    return Response(readings_format.encode(grid, scan.fingerprint), media_type=readings_format.MEDIA_TYPE, headers=headers)
 
 
 class PreviewLimits:
@@ -149,6 +153,15 @@ def export_readings(scan_id: str, order: ExportOrder, backend: Backend = Depends
     return started
 
 
+@router.post('/{scan_id}/result-exports', response_model=ExportStatus, status_code=status.HTTP_202_ACCEPTED)
+def export_results(scan_id: str, backend: Backend = Depends(get_backend),
+                   launch: JobLauncher = Depends(get_job_launcher)) -> ExportStatus:
+    """Start writing the scan's results as the batch export's workbook, for this one scan; follow it at /api/exports/{job_id}."""
+    started = backend.batch_export.start_scan(scan_id)
+    launch(started.job_id)
+    return started
+
+
 @router.get('/{scan_id}/inputs', response_model=Optional[AssessmentInputs])
 def get_inputs(scan_id: str, backend: Backend = Depends(get_backend)) -> Optional[AssessmentInputs]:
     """The scan's current inputs; null until set."""
@@ -180,10 +193,3 @@ def apply_preset(scan_id: str, choice: PresetChoice, backend: Backend = Depends(
 def get_auto_corrosion_rate(scan_id: str, backend: Backend = Depends(get_backend)) -> AutoCorrosionRate:
     """The corrosion rate the scan's thinnest valid reading implies with its saved inputs; not saved. 409 when there is none."""
     return backend.scan_inputs.auto_corrosion_rate(scan_id)
-
-
-@router.put('/{scan_id}/inputs', response_model=AssessmentInputs)
-def set_inputs(scan_id: str, inputs: AssessmentInputs, backend: Backend = Depends(get_backend)) -> AssessmentInputs:
-    """Replace the scan's current inputs; unknown or invalid values are rejected (422)."""
-    backend.scans.set_inputs(scan_id, inputs)
-    return backend.scans.inputs(scan_id)

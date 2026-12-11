@@ -1,18 +1,21 @@
 # backend/services/updates.py
 """
-Updates (M11 slice 3): the same latest.json on the shared drive that v1
+Updates: the same latest.json on the shared drive that v1
 checks, in the same format v1's update client reads (update/update_client.py):
 
     {"version": "2.0.1",
      "download_url": "G:\\\\...\\\\Setup_Tower2_2.0.1.exe",
      "release_notes": ["...", "..."]   (or one string),
-     "size_mb": 160}
+     "size_mb": 160,
+     "sha256": "..."}   (v2 only, optional: the installer's hash, checked before it is shown)
 
-One entry tells v1's users and v2's alike. A file that can't be reached or
+One entry tells v1's users and v2's alike (v1 ignores keys it doesn't know).
+Only an https web address is opened; an http one is refused. A file that can't be reached or
 read is not an error, only no news: the drive may be offline, or not there at
 all off the company network.
 """
 
+import hashlib
 import json
 import os
 import subprocess
@@ -38,6 +41,7 @@ class Update(BaseModel):
     notes: List[str]                 # one per change, as the file lists them
     installer: str                   # the file's download_url: a path on the drive, or a web address
     size_mb: Optional[float] = None
+    sha256: Optional[str] = None     # the installer's, when the file gives it
 
 
 class UpdateNews(BaseModel):
@@ -52,12 +56,23 @@ class NoUpdate(Exception):
     """There is no newer version (now) whose installer could be shown."""
 
 
-def entry(version: str, installer: str, notes: List[str], size_mb: Optional[float] = None) -> dict:
+def entry(version: str, installer: str, notes: List[str], size_mb: Optional[float] = None,
+          sha256: Optional[str] = None) -> dict:
     """A release's entry for the update file, in v1's format (what the release writes to latest.json)."""
     raw = {'version': version, 'download_url': installer, 'release_notes': list(notes)}
     if size_mb:
         raw['size_mb'] = round(size_mb)
+    if sha256:
+        raw['sha256'] = sha256.lower()
     return raw
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def update_file() -> Path:
@@ -96,10 +111,11 @@ def check(path: Optional[Path] = None, current: Optional[str] = None) -> UpdateN
         return UpdateNews(current=current)
     notes = raw.get('release_notes') or []
     notes = [str(n) for n in notes] if isinstance(notes, list) else [str(notes)]
-    size = raw.get('size_mb')
+    size, sha = raw.get('size_mb'), raw.get('sha256')
     return UpdateNews(current=current, update=Update(
         version=str(raw['version']).strip(), notes=notes, installer=str(raw.get('download_url') or ''),
-        size_mb=float(size) if isinstance(size, (int, float)) and size > 0 else None))
+        size_mb=float(size) if isinstance(size, (int, float)) and size > 0 else None,
+        sha256=sha.strip().lower() if isinstance(sha, str) and sha.strip() else None))
 
 
 def show_installer(path: Optional[Path] = None, current: Optional[str] = None) -> Update:
@@ -111,12 +127,17 @@ def show_installer(path: Optional[Path] = None, current: Optional[str] = None) -
     update = check(path, current).update
     if update is None or not update.installer:
         raise NoUpdate('there is no newer version to install')
-    if update.installer.lower().startswith(('http://', 'https://')):
+    if update.installer.lower().startswith('http://'):   # anyone on the way could swap what it downloads
+        raise NoUpdate('the update file gives the installer as an http address; only https is opened')
+    if update.installer.lower().startswith('https://'):
         webbrowser.open(update.installer)
         return update
     installer = Path(update.installer)
     if not installer.is_file():
         raise NoUpdate(f"the installer isn't where the update file says: {installer}")
+    if update.sha256 and file_sha256(installer) != update.sha256:
+        raise NoUpdate(f"the installer at {installer} isn't the one the update file describes "
+                       '(its hash differs); ask whoever released it')
     if sys.platform == 'win32':
         subprocess.Popen(['explorer', f'/select,{installer}'])
     else:

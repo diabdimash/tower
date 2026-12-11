@@ -101,9 +101,9 @@ def test_assess_stores_the_engines_results(backend, flaw):
     assert backend.fatigue.get(assessment.id) == assessment
     assert assessment.histogram == flaw.histogram and assessment.inputs == INPUTS
     assert assessment.remaining_life_years > 0
-    assert {'failure_mode', 'final_a_mm', 'final_2c_mm', 'final_Kr', 'final_Lr', 'cycles_to_failure'} <= set(
-        assessment.results)
-    assert 'history' not in assessment.results and 'paris_law' not in assessment.results
+    stored = assessment.results.as_stored()
+    assert {'failure_mode', 'final_a_mm', 'final_2c_mm', 'final_Kr', 'final_Lr', 'cycles_to_failure'} <= set(stored)
+    assert 'history' not in stored and 'paris_law' not in stored
     assert not backend.fatigue.is_stale(assessment)
 
 

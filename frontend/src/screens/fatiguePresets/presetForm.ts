@@ -73,3 +73,33 @@ export function toDraft(form: PresetForm): { draft: FatiguePresetDraft } | { pro
   if (Object.keys(problems).length) return { problems };
   return { draft: { name: form.name.trim(), description: form.description.trim() || null, inputs, water_depth_ft: water } };
 }
+
+/** The environments fatigue presets are grouped by on their screen: what picks BS7910's Paris law. */
+export const ENVIRONMENTS: { key: string; label: string; environment: string; cp: string }[] = [
+  { key: "MARINE|-850", label: "Marine · −850 mV CP", environment: "MARINE", cp: "-850" },
+  { key: "MARINE|-1100", label: "Marine · −1100 mV CP", environment: "MARINE", cp: "-1100" },
+  { key: "MARINE|FREE", label: "Marine · free corrosion", environment: "MARINE", cp: "FREE" },
+  { key: "AIR", label: "Air", environment: "AIR", cp: "FREE" },
+];
+
+/** A preset's environment group: its key in ENVIRONMENTS, or "" when it doesn't set one. */
+export function environmentOf(inputs: Record<string, unknown>): string {
+  const env = inputs.environment;
+  if (env === "AIR") return "AIR";
+  if (env === "MARINE") {
+    const key = `MARINE|${String(inputs.cathodic_protection ?? "")}`;
+    return ENVIRONMENTS.some((e) => e.key === key) ? key : "";
+  }
+  return "";
+}
+
+/** A new preset's form: a copy of another's values under a new name, or empty; in an environment when given. */
+export function copyOf(preset: FatiguePreset | null, environmentKey?: string): PresetForm {
+  const form = preset ? { ...formOf(preset), name: `${preset.name} (copy)` } : formFrom({});
+  const env = ENVIRONMENTS.find((e) => e.key === environmentKey);
+  if (env) {
+    form.held = { ...form.held, environment: true, cathodic_protection: true };
+    form.values = { ...form.values, environment: env.environment, cathodic_protection: env.cp };
+  }
+  return form;
+}

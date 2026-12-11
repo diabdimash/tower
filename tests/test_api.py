@@ -48,19 +48,23 @@ def test_scans_are_listed_and_fetched(client, scan):
 
 def test_inputs_round_trip_and_bad_ones_are_rejected(client, scan):
     assert client.get(f'/api/scans/{scan.id}/inputs').json() is None
-    put = client.put(f'/api/scans/{scan.id}/inputs', json={'nominal_wall_in': 1.25, 'years_service': 12})
-    assert put.status_code == 200 and put.json()['nominal_wall_in'] == 1.25
+    changed = client.patch(f'/api/scans/{scan.id}/inputs', json={'values': {'nominal_wall_in': 1.25, 'years_service': 12}})
+    assert changed.status_code == 200 and changed.json()['inputs']['nominal_wall_in'] == 1.25
     assert client.get(f'/api/scans/{scan.id}/inputs').json()['years_service'] == 12
 
-    misspelled = client.put(f'/api/scans/{scan.id}/inputs', json={'nominal_wal_in': 1.25})
+    misspelled = client.patch(f'/api/scans/{scan.id}/inputs', json={'values': {'nominal_wal_in': 1.25}})
     assert misspelled.status_code == 422 and misspelled.json()['error'] == 'ValidationError'
-    assert any('nominal_wal_in' in p['loc'] for p in misspelled.json()['problems'])
-    assert client.put(f'/api/scans/{scan.id}/inputs', json={'nominal_wall_in': -1}).status_code == 422
+    assert client.patch(f'/api/scans/{scan.id}/inputs', json={'values': {'nominal_wall_in': -1}}).status_code == 422
+    # The engineering rules apply to every way in: a wall thicker than half the pipe is refused
+    too_thick = client.patch(f'/api/scans/{scan.id}/inputs', json={'values': {'nominal_wall_in': 20}})
+    assert too_thick.status_code == 422
+    assert client.get(f'/api/scans/{scan.id}/inputs').json()['nominal_wall_in'] == 1.25
+    assert client.put(f'/api/scans/{scan.id}/inputs', json={'nominal_wall_in': 20}).status_code == 405   # no unchecked way round
 
 
 def test_an_unknown_scan_is_404_in_the_one_error_shape(client):
     for response in (client.get('/api/scans/nope'), client.get('/api/scans/nope/inputs'),
-                     client.put('/api/scans/nope/inputs', json={})):
+                     client.patch('/api/scans/nope/inputs', json={'values': {'years_service': 1}})):
         assert response.status_code == 404
         assert response.json() == {'error': 'ScanNotFound', 'detail': 'nope'}
 
@@ -113,6 +117,12 @@ def test_readings_come_as_one_binary_response_and_revalidate(client, scan, backe
     assert again.status_code == 304 and again.content == b''
     assert client.get('/api/scans/nope/readings').status_code == 404
 
+    # A saved edit is new readings: the old tag no longer matches
+    from backend.domain.readings_edit import CellEdit, ReadingsEdit
+    backend.readings_edit.save(scan.id, ReadingsEdit(base=scan.fingerprint, cells=[CellEdit(row=0, col=0, value=20.0)]))
+    edited = client.get(f'/api/scans/{scan.id}/readings', headers={'If-None-Match': response.headers['etag']})
+    assert edited.status_code == 200 and readings.decode(edited.content).readings[0][0] == 20.0
+
 
 def test_missing_readings_travel_as_nan(backend, client):
     from api import readings
@@ -160,3 +170,30 @@ def test_the_reading_summary_follows_the_scans_limits_or_a_preview(client, scan,
     codes = client.get(f'/api/scans/{scan.id}/reading-classes').content
     assert len(codes) == 6 and codes[0] == bands.BELOW_MIN_REAL and codes[1] >= bands.FIRST_BAND
     assert client.get(f'/api/scans/{scan.id}/reading-summary', params={'nominal_wall_in': -1}).status_code == 422
+
+
+def test_missing_or_broken_readings_name_the_scan(client, scan, backend):
+    file = backend.scans.readings_file(scan.id, scan.fingerprint)
+    file.write_bytes(b'not a parquet file')
+    broken = client.get(f'/api/scans/{scan.id}/readings')
+    assert broken.status_code == 409 and broken.json()['error'] == 'ReadingsMissing'
+    assert 'joint-1.csv' in broken.json()['detail'] and 'Errno' not in broken.json()['detail']
+    file.unlink()
+    gone = client.get(f'/api/scans/{scan.id}/readings')
+    assert gone.status_code == 409 and 'missing from the data folder' in gone.json()['detail']
+
+
+def test_os_errors_a_user_can_act_on_are_said_plainly():
+    import errno
+    from api.errors import _plain
+    assert _plain(OSError(errno.ENOSPC, 'No space left on device'))['error'] == 'DiskFull'
+    in_use = OSError(errno.EACCES, 'used by another process', r'C:\data\exports\a.xlsx')
+    in_use.winerror = 32
+    assert 'a.xlsx' in _plain(in_use)['detail'] and _plain(ValueError('x')) is None
+
+
+def test_a_stored_record_that_no_longer_reads_is_not_blamed_on_the_request(client, scan, backend):
+    with backend.db.transaction() as conn:
+        conn.execute("UPDATE scans SET created_at = 'not a date' WHERE id = ?", (scan.id,))
+    response = client.get(f'/api/scans/{scan.id}')
+    assert response.status_code == 500 and response.json()['error'] == 'UnreadableRecord'

@@ -1,6 +1,6 @@
 # tests/test_build.py
 """
-Tower 2's build (M11 slice 4, build/tower2.py): what the bundle carries and
+Tower 2's build (build/tower2.py): what the bundle carries and
 declares, and which modules are compiled. The build itself is checked by
 running it; these keep its lists honest as the code changes.
 """
@@ -85,7 +85,7 @@ def test_the_exe_carries_tower_2s_version(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# The installer (M11 slice 5)
+# The installer
 
 V1_APP_ID = '07e39a81-c1b0-4537-b13d-951340aa4452'   # build/installer_build.py
 

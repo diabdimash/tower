@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { AssessmentResults, AssessmentState, CheckAnswer } from "../../api/client.ts";
-import { chartRows, checkInSentence, describeChanged, levelText, olderEngine, shownValues, where, worst, years } from "./results.ts";
+import { checkInSentence } from "../../lib/checks.ts";
+import { chartRows, describeChanged, olderEngine, shownValues, where, worst, years } from "./results.ts";
 
-const limits = { red_below: 20, amber_below: 50 };
 
 function answer(changes: Partial<CheckAnswer> = {}): CheckAnswer {
   return {
@@ -14,12 +14,9 @@ function answer(changes: Partial<CheckAnswer> = {}): CheckAnswer {
   };
 }
 
-test("remaining life to 1 dp, and each level in the backend's limits", () => {
+test("remaining life to 1 dp", () => {
   assert.equal(years(7), "7.0 years");
   assert.equal(years(null), "–");
-  assert.equal(levelText("red", limits), "Below 20 years");
-  assert.equal(levelText("amber", limits), "Below 50 years");
-  assert.equal(levelText("ok", { red_below: 10, amber_below: 30 }), "30 years or more");
 });
 
 test("each check's answer says where it falls, or why it has none", () => {

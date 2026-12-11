@@ -13,8 +13,9 @@ export async function nominalWall(scanId: string): Promise<number | null> {
   return inputs ? inputs.nominal_wall_in : null;
 }
 
-export async function replaceInputs(scanId: string, inputs: AssessmentInputs): Promise<AssessmentInputs> {
-  return data(api.PUT("/api/scans/{scan_id}/inputs", { params: { path: { scan_id: scanId } }, body: inputs }));
+export async function changeWall(scanId: string, wall: number): Promise<AssessmentInputs> {
+  const sheet = await data(api.PATCH("/api/scans/{scan_id}/inputs", { params: { path: { scan_id: scanId } }, body: { values: { nominal_wall_in: wall } } }));
+  return sheet.inputs;
 }
 
 // @ts-expect-error: a misspelled path does not compile

@@ -16,7 +16,7 @@ from backend.domain.batch import Batch, BatchDeletion, BatchDraft
 from backend.domain.batch_view import (NEEDS_ASSESSING, BatchOverview, BatchRow, BatchSummary, CheckCell, Lowest,
                                        ScanGroup, ScanQuality, ScansOverview, ScanState)
 from backend.domain.reading_view import ReadingLimits
-from backend.domain.remaining_life import REMAINING_LIFE_LIMITS
+from backend.domain.remaining_life import REMAINING_LIFE_LIMITS, check_life, governing
 from backend.domain.results import input_changes
 from backend.domain.scan import Scan
 from backend.domain.scan_inputs import PresetName
@@ -137,11 +137,12 @@ class BatchService:
     def scans_overview(self) -> ScansOverview:
         """Every scan as its batch's table shows it, grouped by batch, each group with its summary."""
         scans = self.scans.list()
-        rows = {r.scan.id: r for r in self.rows([s.id for s in scans])}
+        rows = {r.scan.id: r for r in self.rows([s.id for s in scans], scans)}
         batches = sorted(self.batches.list(), key=lambda b: _aware(b.created_at), reverse=True)
+        members = self.batches.all_scan_ids()
         groups = []
         for b in batches:
-            ids = self.batches.scan_ids(b.id)
+            ids = members.get(b.id, [])
             if ids:
                 mine = [rows[i].model_copy(update={'position': n}) for n, i in enumerate(ids, start=1)]
                 groups.append(ScanGroup(batch=b, rows=mine, summary=_summary(mine)))
@@ -153,13 +154,17 @@ class BatchService:
         return ScansOverview(engine_version_now=ENGINE_VERSION, limits=REMAINING_LIFE_LIMITS, groups=groups,
                              empty_batches=sum(1 for b in batches if b.n_scans == 0))
 
-    def rows(self, ids: Sequence[str]) -> List[BatchRow]:
-        """These scans in this order, each with its state and newest answer, as a batch's table shows them."""
+    def rows(self, ids: Sequence[str], every_scan: Optional[Sequence[Scan]] = None) -> List[BatchRow]:
+        """
+        These scans in this order, each with its state and newest answer, as a batch's table shows them.
+        every_scan: the scan list when the caller has just read it, so it isn't read again.
+        """
         wanted = set(ids)
-        scans = {s.id: s for s in self.scans.list() if s.id in wanted}
+        every_scan = self.scans.list() if every_scan is None else every_scan
+        scans = {s.id: s for s in every_scan if s.id in wanted}
         latest = self.assessments.store.latest_per_scan()
-        states = self.assessments.latest_states()
         inputs = self.scans.all_inputs()
+        states = self.assessments.latest_states(latest=latest, inputs=inputs, scans=every_scan)
         presets = {p.id: p for p in self.presets.list()}
         preset_ids = self.scans.all_inputs_preset_ids()
         failed = self.failures()
@@ -172,14 +177,17 @@ class BatchService:
                        if preset else [])
             rows.append(_row(position, scans[scan_id], latest.get(scan_id), states.get(scan_id), current,
                              failed.get(scan_id),
-                             PresetName(id=preset.id, name=preset.name) if preset else None, changed)
+                             PresetName.of(preset) if preset else None, changed)
                         .model_copy(update={'compressed': compressed.get(scan_id)}))
         return rows
 
     def quality(self, batch_id: str) -> List[ScanQuality]:
-        """Each scan's valid readings and excluded counts with its own limits, in the batch's order (kept once worked out)."""
+        """Each scan's valid readings and excluded counts with its own limits, in the batch's order (kept once calculated)."""
         self.batches.get(batch_id)
-        ids = self.batches.scan_ids(batch_id)
+        return self.quality_of(self.batches.scan_ids(batch_id))
+
+    def quality_of(self, ids: Sequence[str]) -> List[ScanQuality]:
+        """These scans' valid readings and excluded counts with their own limits, in this order."""
         prints = {s.id: s.fingerprint for s in self.scans.list()}
         inputs = self.scans.all_inputs()
         limits = {i: ReadingLimits.of(inputs.get(i)) for i in ids}
@@ -221,12 +229,15 @@ def _row(position: int, scan: Scan, newest: Optional[Assessment], state: Optiona
         kind = 'up_to_date'
     stale = state is not None and state.stale
     lowest = state.lowest_remaining_life_years if state else None
+    cells = [] if newest is None else [_cell(newest, check) for check in CHECKS]
+    sets = governing((c.check, c.remaining_life_years, c.sensitivity_years) for c in cells if c.ran)
     return BatchRow(
         position=position, scan=scan, state=kind, assessment=state,
         changed_inputs=[c.key for c in input_changes(newest.inputs, current)] if stale and newest and current else [],
         inputs_cleared=stale and current is None, failure=failure,
-        checks=[] if newest is None else [_cell(newest, check) for check in CHECKS],
+        checks=cells,
         lowest_remaining_life_years=lowest, lowest_level=REMAINING_LIFE_LIMITS.level(lowest),
+        lowest_check=sets[0] if sets else None,
         inputs=current, preset=preset, changed_from_preset=changed_from_preset)
 
 
@@ -245,8 +256,10 @@ def _cell(assessment: Assessment, check: str) -> CheckCell:
     sensitivity = None
     if assessment.inputs.run_cf_sensitivity and check in ('cf_bottom', 'cf_top'):
         sensitivity = _number(assessment.results.get(f'min_rl_{check}_sens_years'))
+    life = check_life(years, sensitivity)
     return CheckCell(check=check, ran=True, remaining_life_years=years, level=REMAINING_LIFE_LIMITS.level(years),
-                     sensitivity_years=sensitivity, sensitivity_level=REMAINING_LIFE_LIMITS.level(sensitivity))
+                     sensitivity_years=sensitivity, sensitivity_level=REMAINING_LIFE_LIMITS.level(sensitivity),
+                     life_years=life, life_level=REMAINING_LIFE_LIMITS.level(life), by_sensitivity=sensitivity is not None)
 
 
 def _number(value) -> Optional[float]:

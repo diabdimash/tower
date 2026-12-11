@@ -1,4 +1,4 @@
-// Readings changed in a window's editor and not saved yet (M9 review): anything that would close the
+// Readings changed in a window's editor and not saved yet: anything that would close the
 // editor (stepping or closing the window, another check tab or assessment, leaving the page) asks first.
 let pending = 0;
 

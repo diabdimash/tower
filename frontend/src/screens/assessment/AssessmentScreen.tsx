@@ -133,7 +133,7 @@ export function AssessmentScreen({ scanId }: { scanId: string }) {
           {scan && <AssessmentBadge states={states} version={scan.version} onOpen={() => undefined} />}
         </div>
         {status && <SaveStatus status={status} onRetry={inputs.retry} />}
-        <Button variant="ghost" size="icon" title="Share the scan with another machine as a .corr package" disabled={!scan} onClick={() => setSharing(true)}>
+        <Button variant="ghost" size="icon" title="Export the scan as a .corr package, to import on another machine" disabled={!scan} onClick={() => setSharing(true)}>
           <Share2 />
         </Button>
         <Button size="sm" disabled={going || cannotAssess !== null} title={going ? "Being assessed" : (cannotAssess ?? "Assess the readings and inputs as shown")} onClick={() => void assess()}>

@@ -98,9 +98,9 @@ function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOpt
     yAxis: rows.map((_, i) => ({
       type: "value",
       gridIndex: i,
-      min: 0,
-      max: yMax(rows, limits),
-      splitNumber: 3,
+      min: yRange(rows).min,
+      max: yRange(rows).max,
+      interval: yRange(rows).step,
       axisLabel: { color: t.muted, fontSize: 11 },
       splitLine: { lineStyle: { color: t.grid } },
     })),
@@ -164,11 +164,11 @@ function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOpt
           silent: true,
           data: [
             [
-              { yAxis: 0, itemStyle: { color: t.red }, label: { show: true, position: "right", color: t.redInk, fontSize: 10, formatter: `below ${limits.red_below}` } },
+              { yAxis: 0, itemStyle: { color: t.red } },
               { yAxis: limits.red_below },
             ],
             [
-              { yAxis: limits.red_below, itemStyle: { color: t.amber }, label: { show: true, position: "right", color: t.amberInk, fontSize: 10, formatter: `below ${limits.amber_below}` } },
+              { yAxis: limits.red_below, itemStyle: { color: t.amber } },
               { yAxis: limits.amber_below },
             ],
           ],
@@ -181,7 +181,10 @@ function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOpt
                 symbolSize: 10,
                 itemStyle: { color: checkColour(t, r.check), borderColor: t.surface, borderWidth: 2 },
                 // under the lowest point, where the line never is (above it when that would leave the plot)
-                label: { show: true, position: low < 0.2 * yMax(rows, limits) ? "top" : "bottom", distance: 6, color: t.text, fontSize: 11, fontWeight: 600, formatter: `${oneDp.format(low)} y` },
+                label: { show: true, position: (() => {
+                    const y = yRange(rows);
+                    return low - y.min < 0.2 * (y.max - y.min) ? "top" : "bottom";
+                  })(), distance: 6, color: t.text, fontSize: 11, fontWeight: 600, formatter: `${oneDp.format(low)} y` },
                 data: [{ coord: [at, low], name: "lowest" }],
               },
       }, ...sensitivity];
@@ -189,9 +192,22 @@ function option(rows: Rows, limits: RemainingLifeLimits): echarts.EChartsCoreOpt
   };
 }
 
-function yMax(rows: Rows, limits: RemainingLifeLimits): number {
-  const most = Math.max(limits.amber_below, ...rows.flatMap((r) => r.points.flatMap((p) => [p.years ?? 0, p.sensitivity ?? 0])));
-  return Math.ceil((most * 1.1) / 10) * 10;
+/**
+ * The years axis fitted to the answers rather than always from 0 to past the amber level: a margin
+ * of a sixth of their spread, at least a year each side, never below 0.
+ * The shaded levels show only where they fall inside it.
+ */
+export function yRange(rows: { points: { years?: number | null; sensitivity?: number | null }[] }[]): { min: number; max: number; step: number } {
+  const all = rows.flatMap((r) => r.points.flatMap((p) => [p.years, p.sensitivity])).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (!all.length) return { min: 0, max: 10, step: 5 };
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const pad = Math.max(1, (hi - lo) / 6);
+  // ticks on round years: 1, 2 or 5 times a power of ten, about four of them
+  const rough = (hi - lo + 2 * pad) / 4;
+  const ten = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((m) => m * ten).find((s) => s >= rough) ?? 10 * ten;
+  return { min: Math.max(0, Math.floor((lo - pad) / step) * step), max: Math.ceil((hi + pad) / step) * step, step };
 }
 
 /** Every check on one plot (the Overview), each in its colour, the levels shaded behind and each lowest marked. */

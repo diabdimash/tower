@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { FlawBatchRun, FlawBulkSheet, FlawSourceCheck } from "../../api/client.ts";
-import { batchNameOf, mixedNote, outcomeText, planText, runFraction, runText, shown, sourceSummary, toValues, typedKeys, withPreset } from "./flawBatch.ts";
+import type { FlawKey } from "../flaws/flawFields.ts";
+import { batchNameOf, mixedNote, outcomeText, planText, ruledOut, runFraction, runText, shown, sourceSummary, toValues, typedKeys, withPreset } from "./flawBatch.ts";
 
 test("what Assess will take, from the rows' states", () => {
   const plan = planText([{ state: "never" }, { state: "never" }, { state: "stale" }, { state: "up_to_date" }, { state: "not_ready" }]);
@@ -61,4 +62,23 @@ test("what the sources' check found", () => {
   const found = sourceSummary([c("same"), c("differs"), c("unreachable"), c("no_histogram")]);
   assert.deepEqual(found.differs.map((x) => x.flaw_id), ["differs"]);
   assert.deepEqual(found.unreachable.map((x) => x.flaw_id), ["unreachable"]);
+});
+
+test("ruledOut hides what another input rules out, and nothing where the flaws differ", () => {
+  const shared = (v: Record<string, string | null>) => (k: FlawKey) => v[k] ?? null;
+  const b = shared({ weld_type: "B", crack_location: "EXT", environment: "AIR" });
+  assert.equal(ruledOut("pf_yield_mpa", b), true);
+  assert.equal(ruledOut("scf_pf_ktm", b), true);
+  assert.equal(ruledOut("pp_yield_mpa", b), false);
+  assert.equal(ruledOut("embedment_p_mm", b), true);
+  assert.equal(ruledOut("weld_attachment_length_mm", b), false);
+  assert.equal(ruledOut("cathodic_protection", b), true);
+  const c = shared({ weld_type: "C", crack_location: "EMB", environment: "MARINE" });
+  assert.equal(ruledOut("ref_membrane_ratio_pp", c), true);
+  assert.equal(ruledOut("embedment_p_mm", c), false);
+  assert.equal(ruledOut("weld_attachment_length_mm", c), true);
+  assert.equal(ruledOut("cathodic_protection", c), false);
+  const mixed = shared({});
+  assert.equal(ruledOut("pf_yield_mpa", mixed), false);
+  assert.equal(ruledOut("embedment_p_mm", mixed), false);
 });

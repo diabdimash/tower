@@ -1,6 +1,6 @@
 # tests/test_backend_fatigue_store.py
 """
-What the fatigue screens need underneath (M8 slice 1): a flaw's fatigue
+What the fatigue screens need underneath: a flaw's fatigue
 preset link, at most one flaw batch per flaw, histogram sources named on
 this machine and the depths they offer, telling when a source now gives
 other bins than a flaw holds, origin on fatigue assessments, and which

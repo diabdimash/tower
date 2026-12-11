@@ -6,78 +6,55 @@
 // from the flaw list, made here, or taken out. When it opens, the flaws'
 // histogram sources are read again and any that now give other bins are
 // said, never applied on their own.
-import { ArrowLeft, CircleAlert, ListPlus, Loader2, Pencil, Play, Plus, RefreshCw, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, CircleAlert, ListOrdered, ListPlus, Loader2, Play, Plus, RefreshCw, Search, Share2, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
-import {
-  ApiFailure, checkFlawSources, fetchFlawBatch, fetchFlawBatchRows, removeFlaws, startFlawBatchExport, takeSourceHistograms,
-  type FlawBatch, type FlawRow, type FlawSourceCheck,
-} from "@/api/client";
-import { Crumbs } from "@/components/Crumbs";
+import { removeFlaws, takeSourceHistograms, type FlawRow } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { errorText } from "@/lib/errors";
+import { plural } from "@/lib/format";
 import { leaveTo } from "@/lib/leaving";
+import { useFoldSidebar } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
 
-import { BatchExport } from "../batches/BatchExport";
-import { flawExportName } from "../batches/exportName";
-import { NewFlaw } from "../flaws/NewFlaw";
-import { ShareDialog } from "../share/ShareDialog";
-import { failureLabel, histogramText, STATE_LABEL, stateWhy, weldText } from "../flaws/listState";
-import { AddFlaws, DeleteFlawBatch, FlawBatchForm } from "./FlawBatchDialogs";
+import { weldText } from "../flaws/flawText";
 import { planText, sourceSummary } from "./flawBatch";
-import { FlawBulkInputs } from "./FlawBulkInputs";
+import { FlawBatchHeader } from "./FlawBatchHeader";
+import { FlawBatchScreenDialogs, type FlawDialog } from "./FlawBatchScreenDialogs";
+import { FlawBatchTable } from "./FlawBatchTable";
+import { FlawInputsPanel } from "./FlawInputsPanel";
 import { FlawRunStrip, useFlawBatchRun } from "./FlawRunStrip";
-
-const lifeFormat = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const why = (e: unknown) => (e instanceof ApiFailure ? e.body.detail : String(e));
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-
-type Dialog = "rename" | "delete" | "add" | "new" | "inputs" | "share" | "share-selection" | null;
+import { useFlawBatch, useSourceChecks } from "./useFlawBatch";
 
 export function FlawBatchScreen({ batchId }: { batchId: string }) {
   const [location, navigate] = useLocation();
   const assessAsked = new URLSearchParams(useSearch()).get("assess") === "1";   // a group's Assess on the flaw list
-  const [batch, setBatch] = useState<FlawBatch | null>(null);
-  const [rows, setRows] = useState<FlawRow[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { batch, setBatch, rows, failed, load } = useFlawBatch(batchId);
+  const { sources, checkSources } = useSourceChecks(rows);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialog, setDialog] = useState<FlawDialog | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const [sources, setSources] = useState<FlawSourceCheck[] | "checking" | null>(null);
   const [taking, setTaking] = useState(false);
+  const [view, setView] = useState<"answers" | "inputs">("answers");
+  // The inputs panel beside the table, for the rows selected; in the inputs view it opens with the first row chosen
+  const [panel, setPanel] = useState(false);
+  const [panelRound, setPanelRound] = useState(0);   // a new form after each Apply
+  const hadSelection = useRef(false);
+  const lastPicked = useRef<string | null>(null);
+  const [q, setQ] = useState("");
+  const [show, setShow] = useState<FlawRow["state"] | null>(null);
+  const [lowestFirst, setLowestFirst] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const [b, r] = await Promise.all([fetchFlawBatch(batchId), fetchFlawBatchRows(batchId)]);
-      setBatch(b);
-      setRows(r);
-      setSelected((s) => new Set([...s].filter((id) => r.some((row) => row.id === id))));
-    } catch (e) {
-      setFailed(why(e));
-    }
-  }, [batchId]);
-  useEffect(() => void load(), [load]);
-
-  // The sources are read again when the flaw batch opens (and when asked), nothing applied
-  const checkSources = useCallback(async (ids: string[]) => {
-    if (!ids.length) return setSources([]);
-    setSources("checking");
-    try {
-      setSources(await checkFlawSources(ids));
-    } catch {
-      setSources(null);
-    }
-  }, []);
-  const checked = useRef(false);
+  // Flaws no longer in the flaw batch drop out of the selection
   useEffect(() => {
-    if (rows && !checked.current) {
-      checked.current = true;
-      void checkSources(rows.filter((r) => r.histogram).map((r) => r.id));
-    }
-  }, [rows, checkSources]);
+    if (!rows) return;
+    setSelected((s) => ([...s].every((id) => rows.some((r) => r.id === id)) ? s : new Set([...s].filter((id) => rows.some((r) => r.id === id)))));
+  }, [rows]);
 
   const runs = useFlawBatchRun(batchId, () => void load());
   const run = runs.run && runs.run.job_id !== dismissed ? runs.run : null;
@@ -88,7 +65,7 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
       await runs.start(flawIds);
       setDismissed(null);
     } catch (e) {
-      setProblem(`Not assessed: ${why(e)}`);
+      setProblem(`Not assessed: ${errorText(e)}`);
     }
   }
 
@@ -99,7 +76,7 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
       setSelected(new Set());
       await load();
     } catch (e) {
-      setProblem(why(e));
+      setProblem(errorText(e));
     }
   }
 
@@ -111,7 +88,7 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
       await load();
       await checkSources((rows ?? []).filter((r) => r.histogram).map((r) => r.id));
     } catch (e) {
-      setProblem(why(e));
+      setProblem(errorText(e));
     } finally {
       setTaking(false);
     }
@@ -123,6 +100,14 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
     navigate(location, { replace: true });
     if (!runs.going && planText(rows).count > 0) void assess();
   }, [assessAsked, rows]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const nChosen = (rows ?? []).filter((r) => selected.has(r.id)).length;
+  useFoldSidebar(panel && nChosen > 0);   // the inputs panel takes the width the sidebar had
+  useEffect(() => {
+    const has = selected.size > 0;
+    if (has && !hadSelection.current && view === "inputs") setPanel(true);
+    hadSelection.current = has;
+  }, [selected.size]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (failed) {
     return (
@@ -142,59 +127,54 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
   const found = Array.isArray(sources) ? sourceSummary(sources) : null;
   const toggleAll = () => setSelected(chosen.length === all.length ? new Set() : new Set(all.map((r) => r.id)));
   const toggle = (id: string) => setSelected((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
-  const anyV1 = all.some((r) => r.v1);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = all
+    .map((row, i) => ({ row, n: i + 1 }))
+    .filter(({ row }) => (!show || row.state === show) && words.every((w) => [row.name, row.preset?.name, weldText(row)].filter(Boolean).join(" ").toLowerCase().includes(w)));
+  if (lowestFirst) shown.sort((x, y) => (x.row.answer?.remaining_life_years ?? Infinity) - (y.row.answer?.remaining_life_years ?? Infinity));
+  // A click on a row selects it, Shift-click a range from the last one clicked, as on a corrosion batch
+  const pickRow = (id: string, shift: boolean) => {
+    const order = shown.map((x) => x.row.id);
+    const last = lastPicked.current;
+    if (shift && last && order.includes(last)) {
+      const a = Math.min(order.indexOf(last), order.indexOf(id));
+      const b = Math.max(order.indexOf(last), order.indexOf(id));
+      const on = !selected.has(id);
+      setSelected((s) => {
+        const next = new Set(s);
+        for (const x of order.slice(a, b + 1)) (on ? next.add(x) : next.delete(x));
+        return next;
+      });
+    } else toggle(id);
+    lastPicked.current = id;
+  };
+  const withHistograms = () => all.filter((r) => r.histogram).map((r) => r.id);
 
   return (
     <div className="flex h-full flex-col">
-      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
-        <Crumbs trail={[["Flaws", "/flaws"]]} current={batch?.name ?? "Opening…"} title={batch?.description ?? batch?.name} go={(to) => void leaveTo(navigate, to)} />
-        {rows && <span className="shrink-0 text-muted-foreground tabular-nums">{plural(all.length, "flaw")}</span>}
-        <div className="ml-auto flex items-center gap-2">
-          <Button variant="ghost" size="icon" title="Reload" onClick={() => void load()}>
-            <RefreshCw />
-          </Button>
-          <Button disabled={!rows || runs.going || plan.count === 0} title={runs.going ? "Being assessed" : plan.title} onClick={() => void assess()}>
-            {runs.going ? <Loader2 className="animate-spin" /> : <Play />}
-            {runs.going ? "Assessing…" : plan.count ? `Assess ${plan.count}` : "Assess"}
-          </Button>
-          {batch && (
-            <BatchExport
-              batch={batch}
-              disabled={!rows || all.length === 0}
-              start={startFlawBatchExport}
-              nameFor={flawExportName}
-              title="Export to Excel: the MATLAB output sheet and v1's summary, then each flaw's state, inputs and histogram"
-            />
-          )}
-          <Button variant="outline" disabled={!batch || !rows || rows.length === 0} title="Share the flaw batch with another machine as a .flaw package" onClick={() => setDialog("share")}>
-            <Share2 />
-            <span className="max-xl:hidden">Share…</span>
-          </Button>
-          <Button variant="outline" disabled={!batch} onClick={() => setDialog("add")} title="Add flaws from the flaw list">
-            <ListPlus />
-            Add flaws…
-          </Button>
-          <Button variant="outline" disabled={!batch} onClick={() => setDialog("new")} title="Make a flaw in this flaw batch">
-            <Plus />
-            New flaw
-          </Button>
-          <Button variant="outline" size="icon" title="Rename the flaw batch" disabled={!batch} onClick={() => setDialog("rename")}>
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon" title="Delete the flaw batch" disabled={!batch || runs.going} onClick={() => setDialog("delete")}>
-            <Trash2 />
-          </Button>
-        </div>
-      </header>
+      <FlawBatchHeader
+        batch={batch}
+        rows={rows}
+        going={runs.going}
+        show={show}
+        onShow={setShow}
+        onAssess={() => void assess()}
+        onDialog={setDialog}
+        onReadAgain={() => (void load(), void checkSources(withHistograms()))}
+        onOpenFlaw={(id) => navigate(`/flaws/${id}`)}
+        go={(to) => void leaveTo(navigate, to)}
+      />
 
       {run && batch && <FlawRunStrip run={run} batchName={batch.name} onCancel={() => void runs.cancel()} onDismiss={() => setDismissed(run.job_id)} />}
 
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="flex flex-col gap-3 p-4">
+      {/* The table scrolls on its own beside the inputs panel, so the panel always shows whole */}
+      <div className="flex min-h-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+        <div className="flex flex-col gap-3 px-4 py-3">
           {problem && <Line tone="problem" text={problem} onDismiss={() => setProblem(null)} />}
           {notice && <Line tone="quiet" text={notice} onDismiss={() => setNotice(null)} />}
           {found && found.differs.length > 0 && (
-            <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-warning px-3 py-2 text-sm text-warning-foreground">
+            <div role="status" className="flex flex-wrap items-center gap-2 rounded-md bg-warning px-3 py-2 text-sm text-warning-foreground">
               <CircleAlert className="size-4 shrink-0" />
               <span className="min-w-0 flex-1">
                 The histogram source of {plural(found.differs.length, "flaw")} now gives other bins ({found.differs.map((d) => d.name).join(", ")}). They keep the bins
@@ -211,186 +191,121 @@ export function FlawBatchScreen({ batchId }: { batchId: string }) {
               The histogram source of {plural(found.unreachable.length, "flaw")} couldn't be read ({found.unreachable[0]!.check.reason}); they keep the bins they hold.
             </p>
           )}
-          {sources === "checking" && <p className="text-xs text-muted-foreground">Reading the histogram sources again…</p>}
-          {rows && !runs.going && (plan.count > 0 || plan.leftOut) && (
-            <p className="text-sm text-muted-foreground">
-              {plan.count > 0 ? `${plan.title}.` : ""} {plan.leftOut}
-            </p>
-          )}
-
-          {rows && all.length > 0 && (
-            <div className={cn("sticky top-0 z-10 flex h-9 items-center gap-1 rounded-lg border px-2", chosen.length ? "bg-accent text-accent-foreground" : "border-dashed text-muted-foreground")}>
-              {chosen.length === 0 ? (
-                <span className="px-1 text-xs">Select flaws to set their inputs together, assess them, or take them out</span>
-              ) : (
-                <>
-                  <span className="px-1 font-medium">{chosen.length} selected</span>
-                  <Button variant="ghost" size="sm" onClick={() => setDialog("inputs")}>
-                    <SlidersHorizontal />
-                    Set inputs…
-                  </Button>
-                  <Button variant="ghost" size="sm" disabled={runs.going} onClick={() => void assess(chosen.map((r) => r.id))}>
-                    <Play />
-                    Assess selected
-                  </Button>
-                  <Button variant="ghost" size="sm" title="Share the selected flaws with another machine as a .flaw package" onClick={() => setDialog("share-selection")}>
-                    <Share2 />
-                    Share…
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => void takeOut(chosen.map((r) => r.id))}>
-                    Take out of the flaw batch
-                  </Button>
-                  <Button variant="ghost" size="icon" className="ml-auto size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
-                    <X />
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
 
           {!rows && <p className="text-muted-foreground">Loading…</p>}
           {rows && all.length === 0 && (
-            <p className="rounded-lg border border-dashed py-12 text-center text-muted-foreground">No flaws yet: add some from the flaw list, or make one here.</p>
-          )}
-          {rows && all.length > 0 && (
-            <div className="overflow-hidden rounded-lg border bg-surface">
-              <table className="w-full table-fixed text-sm">
-                <colgroup>
-                  <col className="w-9" />
-                  <col />
-                  <col className="w-44 max-xl:hidden" />
-                  <col className="w-48" />
-                  <col className="w-56" />
-                  {anyV1 && <col className="w-20" />}
-                </colgroup>
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr className="border-b">
-                    <th className="px-3 py-2">
-                      <input
-                        type="checkbox"
-                        aria-label="Select every flaw"
-                        checked={chosen.length === all.length}
-                        ref={(el) => {
-                          if (el) el.indeterminate = chosen.length > 0 && chosen.length < all.length;
-                        }}
-                        onChange={toggleAll}
-                      />
-                    </th>
-                    <th className="px-3 py-2 font-medium">Name</th>
-                    <th className="px-3 py-2 font-medium max-xl:hidden">Weld</th>
-                    <th className="px-3 py-2 font-medium">Histogram</th>
-                    <th className="px-3 py-2 font-medium">Remaining life</th>
-                    {anyV1 && <th className="px-3 py-2 text-right font-medium">v1</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {all.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="cursor-pointer border-b last:border-0 hover:bg-muted/60 aria-selected:bg-accent/60"
-                      aria-selected={selected.has(row.id)}
-                      onClick={() => navigate(`/flaws/${row.id}`)}
-                    >
-                      <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.has(row.id)} onChange={() => toggle(row.id)} />
-                      </td>
-                      <td className="truncate px-3 py-1.5" title={row.preset ? `${row.name}\nFilled from ${row.preset.name}` : row.name}>
-                        {row.name}
-                        {row.preset && <span className="ml-2 text-xs text-muted-foreground">{row.preset.name}</span>}
-                      </td>
-                      <td className="truncate px-3 py-1.5 text-muted-foreground max-xl:hidden">{weldText(row)}</td>
-                      <td className="truncate px-3 py-1.5 text-muted-foreground" title={row.histogram?.source}>
-                        {Array.isArray(sources) && sources.find((s) => s.flaw_id === row.id)?.check.state === "differs" && (
-                          <span className="mr-1 rounded bg-warning px-1 text-xs text-warning-foreground" title="Its source now gives other bins">
-                            changed
-                          </span>
-                        )}
-                        {histogramText(row.histogram)}
-                      </td>
-                      <td className="px-3 py-1.5">
-                        <span className="flex min-w-0 items-center gap-2" title={[row.answer ? failureLabel(row.answer.failure_mode) : null, stateWhy(row)].filter(Boolean).join("\n") || undefined}>
-                          {row.answer && (
-                            <>
-                              <span className="font-medium whitespace-nowrap tabular-nums">
-                                {row.answer.remaining_life_years == null ? "–" : `${lifeFormat.format(row.answer.remaining_life_years)} y`}
-                              </span>
-                              <span className="truncate text-xs text-muted-foreground">{failureLabel(row.answer.failure_mode)}</span>
-                            </>
-                          )}
-                          {row.state !== "up_to_date" && (
-                            <span
-                              className={cn(
-                                "shrink-0 rounded px-1.5 py-0.5 text-xs",
-                                row.state === "not_ready" ? "border border-dashed text-muted-foreground" : row.state === "never" ? "bg-muted text-muted-foreground" : "bg-warning text-warning-foreground",
-                              )}
-                            >
-                              {STATE_LABEL[row.state]}
-                            </span>
-                          )}
-                        </span>
-                      </td>
-                      {anyV1 && (
-                        <td className="px-3 py-1.5 text-right whitespace-nowrap text-muted-foreground tabular-nums">
-                          {row.v1?.remaining_life_years != null ? `${lifeFormat.format(row.v1.remaining_life_years)} y` : "–"}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
+              <p className="font-medium">No flaws in this flaw batch yet</p>
+              <p className="max-w-sm text-muted-foreground">Add flaws from the flaw list, or make one here.</p>
+              <div className="mt-2 flex gap-2">
+                <Button variant="outline" onClick={() => setDialog("add")}>
+                  <ListPlus />
+                  Add flaws
+                </Button>
+                <Button variant="outline" onClick={() => setDialog("new")}>
+                  <Plus />
+                  New flaw
+                </Button>
+              </div>
             </div>
+          )}
+
+          {rows && all.length > 0 && (
+            <>
+              <div className="flex min-w-0 items-center gap-2">
+                <ToggleGroup type="single" value={view} onValueChange={(v) => v && setView(v as "inputs" | "answers")} aria-label="Shown">
+                  <ToggleGroupItem value="answers">Answers</ToggleGroupItem>
+                  <ToggleGroupItem value="inputs">Inputs</ToggleGroupItem>
+                </ToggleGroup>
+                <label className="relative w-56 min-w-28 shrink">
+                  <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
+                  <Input aria-label="Find flaws by name, weld or preset" placeholder="Find by name, weld or preset…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
+                </label>
+                <span className="min-w-0 truncate text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                  {shown.length === all.length ? plural(all.length, "flaw") : `${shown.length} of ${plural(all.length, "flaw")}`}
+                  {lowestFirst && ", lowest life first"}
+                </span>
+                {(lowestFirst || show || q) && (
+                  <Button variant="ghost" size="sm" onClick={() => (setLowestFirst(false), setShow(null), setQ(""))}>
+                    <ListOrdered />
+                    The batch's order
+                  </Button>
+                )}
+                <span className="flex-1" />
+                {chosen.length > 0 && (
+                  <span className="flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-accent-foreground">
+                    <span className="px-1 text-[13px] font-medium">{chosen.length} selected</span>
+                    <Button variant="ghost" size="sm" aria-pressed={panel} onClick={() => setPanel((p) => !p)} title="Set inputs on the selected flaws together, in a panel beside the table">
+                      <SlidersHorizontal />
+                      Inputs…
+                    </Button>
+                    <Button variant="ghost" size="sm" disabled={runs.going} onClick={() => void assess(chosen.map((r) => r.id))}>
+                      <Play />
+                      Assess
+                    </Button>
+                    <Button variant="ghost" size="icon" className="size-7" title="Export the selected flaws as a .flaw package, to import on another machine" onClick={() => setDialog("share-selection")}>
+                      <Share2 />
+                    </Button>
+                    <Button variant="ghost" size="sm" title="Take them out of the flaw batch; they stay in the flaw list" onClick={() => void takeOut(chosen.map((r) => r.id))}>
+                      Take out
+                    </Button>
+                    <Button variant="ghost" size="icon" className="size-7" title="Clear the selection" onClick={() => setSelected(new Set())}>
+                      <X />
+                    </Button>
+                  </span>
+                )}
+              </div>
+              {rows && !runs.going && plan.leftOut && <p className="text-xs text-muted-foreground">{plan.leftOut}</p>}
+
+              <FlawBatchTable
+                shown={shown}
+                all={all}
+                chosen={chosen}
+                selected={selected}
+                view={view}
+                lowestFirst={lowestFirst}
+                sources={sources}
+                onLowestFirst={() => setLowestFirst(!lowestFirst)}
+                onToggleAll={toggleAll}
+                onPick={pickRow}
+                onOpen={(id) => navigate(`/flaws/${id}`)}
+              />
+            </>
           )}
         </div>
       </div>
+      {panel && chosen.length > 0 && (
+        <FlawInputsPanel
+          key={panelRound}
+          rows={chosen}
+          onClose={() => setPanel(false)}
+          onDone={(text) => {
+            setPanelRound((n) => n + 1);
+            setNotice(text);
+            void load();
+          }}
+        />
+      )}
+      </div>
 
-      {dialog === "rename" && batch && <FlawBatchForm batch={batch} onClose={() => setDialog(null)} onSaved={(b) => (setBatch(b), setDialog(null))} />}
-      {dialog === "delete" && batch && <DeleteFlawBatch batch={batch} onClose={() => setDialog(null)} onDeleted={() => navigate("/flaw-batches")} />}
-      {dialog === "add" && batch && (
-        <AddFlaws
+      {dialog && batch && (
+        <FlawBatchScreenDialogs
+          dialog={dialog}
           batch={batch}
+          rows={rows}
+          chosen={chosen}
           onClose={() => setDialog(null)}
+          onRenamed={(b) => (setBatch(b), setDialog(null))}
           onAdded={(count) => {
             setDialog(null);
             setNotice(`${plural(count, "flaw")} added.`);
             void load();
           }}
-        />
-      )}
-      {dialog === "new" && batch && (
-        <NewFlaw
-          batches={[batch]}
-          batchId={batch.id}
-          count={all.length}
-          onClose={() => setDialog(null)}
           onMade={() => {
             setDialog(null);
             void load();
           }}
-        />
-      )}
-      {dialog === "share" && batch && rows && (
-        <ShareDialog
-          what={{ batch_id: batch.id }}
-          sharing={{ batchName: batch.name, scanName: rows.length === 1 ? rows[0]!.name : null, count: rows.length, selection: false, kind: "flaw" }}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === "share-selection" && batch && chosen.length > 0 && (
-        <ShareDialog
-          what={{ flaw_ids: chosen.map((r) => r.id) }}
-          sharing={{ batchName: batch.name, scanName: chosen.length === 1 ? chosen[0]!.name : null, count: chosen.length, selection: true, kind: "flaw" }}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === "inputs" && chosen.length > 0 && (
-        <FlawBulkInputs
-          flawIds={chosen.map((r) => r.id)}
-          onClose={() => setDialog(null)}
-          onDone={(text) => {
-            setDialog(null);
-            setNotice(text);
-            void load();
-          }}
+          onDeleted={() => navigate("/flaw-batches")}
         />
       )}
     </div>

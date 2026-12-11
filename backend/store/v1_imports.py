@@ -19,7 +19,7 @@ class V1ImportStore:
         ids = list(v1_dataset_ids)
         found = set()
         with self.db.read() as conn:
-            for i in range(0, len(ids), 500):
+            for i in range(0, len(ids), 500):   # older SQLite builds take at most 999 bound values at once
                 chunk = ids[i:i + 500]
                 found |= {r[0] for r in conn.execute(
                     f"SELECT v1_dataset_id FROM v1_scans WHERE v1_dataset_id IN ({', '.join('?' * len(chunk))})",
@@ -29,7 +29,7 @@ class V1ImportStore:
     def flaws_imported(self, v1_session_ids: Iterable[str]) -> set:
         """Which of these v1 fatigue sessions are already imported."""
         ids = list(v1_session_ids)
-        with self.db.read() as conn:
+        with self.db.read() as conn:   # in chunks of 500, as above
             return {r[0] for i in range(0, len(ids), 500) for r in conn.execute(
                 f"SELECT v1_session_id FROM v1_flaws WHERE v1_session_id IN ({', '.join('?' * len(ids[i:i + 500]))})",
                 ids[i:i + 500])}

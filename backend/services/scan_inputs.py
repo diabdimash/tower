@@ -3,10 +3,10 @@
 Setting a scan's assessment inputs from the inputs screen: a change sends
 only the inputs that changed, merged under the store's write lock with
 whatever else is saved; a preset fills the inputs it holds; the auto
-corrosion rate is worked out from the scan on request.
+corrosion rate is calculated from the scan on request.
 
 Beyond what AssessmentInputs itself rejects, a changed value must make
-engineering sense (an inner diameter smaller than the outer, a weld
+engineering sense (a nominal wall under half the external diameter, a weld
 efficiency of at most 1, ...). Those rules apply to values being changed
 only: inputs saved before, such as v1's, are read as they are.
 """
@@ -15,24 +15,17 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import pydantic
 
-from backend.domain.assessment import AssessmentInputs
+from backend.domain.assessment import AssessmentInputs, internal_diameter
 from backend.domain.preset import Preset
 from backend.domain.scan_inputs import AutoCorrosionRate, DerivedInputs, InputsChange, PresetName, ScanInputs
 from backend.store.presets import PresetNotFound, PresetStore
 from backend.store.scans import ScanStore
+from backend.services.rejected import RejectedInputs
 from engine.corrosion.assessment import circumferential_spacing_for_shape
 from engine.corrosion.corrosion_rate import FLOOR_RATES, MM_PER_IN, CorrosionRateUnavailable, auto_corrosion_rate
 from engine.corrosion.hydrostatics import bottom_pressures
 
 PIPE_TYPES = list(FLOOR_RATES)
-
-
-class RejectedInputs(ValueError):
-    """Values that can't be inputs; problems says which and why, as a 422 lists them."""
-
-    def __init__(self, problems: List[Dict[str, Any]]):
-        super().__init__('; '.join(f"{p['loc'][-1]}: {p['msg']}" for p in problems))
-        self.problems = problems
 
 
 class NoCorrosionRate(Exception):
@@ -57,16 +50,12 @@ def _at_most(field: str, high: float) -> Rule:
 
 # (the inputs a rule is about, the check: None when it holds, else why not)
 RULES: List[Rule] = [
+    (('internal_diameter_in',), lambda i: 'is worked out, external diameter - 2 x nominal wall; change those instead'),
     (('pipe_type',), lambda i: None if i.pipe_type in PIPE_TYPES else f'must be one of {", ".join(PIPE_TYPES)}'),
-    (('internal_diameter_in', 'external_diameter_in'),
-     lambda i: None if i.internal_diameter_in < i.external_diameter_in
-     else f'the internal diameter ({i.internal_diameter_in:g} in) must be less than the external ({i.external_diameter_in:g} in)'),
     (('nominal_wall_in', 'external_diameter_in'),
      lambda i: None if i.nominal_wall_in < i.external_diameter_in / 2
      else f'the nominal wall ({i.nominal_wall_in:g} in) must be less than half the external diameter'),
-    _at_least('loss_mm', 0),
     _at_least('corrosion_rate_lml_mm_per_yr', 0),
-    _at_least('internal_design_pressure_psi', 0),
     _at_least('allowable_stress_psi', 0, inclusive=False),
     _at_least('yield_capacity_psi', 0, inclusive=False),
     _at_least('rsfa', 0, inclusive=False), _at_most('rsfa', 1),
@@ -131,7 +120,7 @@ class ScanInputsService:
         return ScanInputs(
             scan_id=scan_id, inputs=shown, is_set=inputs is not None,
             inputs_fingerprint=inputs.fingerprint if inputs is not None else None,
-            preset=PresetName(id=preset.id, name=preset.name) if preset else None,
+            preset=PresetName.of(preset) if preset else None,
             changed_from_preset=sorted(k for k, v in preset.inputs.items() if getattr(shown, k) != v) if preset else [],
             derived=derived(shown, scan.n_rows, scan.n_cols),
             pipe_types=PIPE_TYPES)
@@ -151,6 +140,7 @@ def derived(inputs: AssessmentInputs, n_rows: int, n_cols: int) -> DerivedInputs
     return DerivedInputs(
         c_mm=circumferential_spacing_for_shape(values, n_rows, n_cols),
         nominal_wall_mm=inputs.nominal_wall_in * MM_PER_IN,
+        internal_diameter_in=internal_diameter(inputs.external_diameter_in, inputs.nominal_wall_in),
         corrosion_rate_floor_mm_per_yr=FLOOR_RATES.get(inputs.pipe_type, 0.0),
         bottom_internal_pressure_psi=bottom.internal_psi,
         bottom_external_pressure_psi=bottom.external_psi,

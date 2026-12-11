@@ -1,29 +1,29 @@
-// A batch's inputs side by side (M9 slice 6), apart from React: which inputs differ across the
-// batch's scans (shown as columns, first) and which every scan with inputs shares (said in a line
-// under the table), the short headers, and what each input feeds. The pipe's three sizes are one
-// column, and so are the checks to run. Scans without inputs are left out of the counting.
+// A batch's inputs side by side, apart from React. v1's columns always come first, in
+// v1's order: preset, ID, OD, wall, corrosion rate, min real, years, s. After them, the other
+// inputs that differ across the batch's scans (or, with "all", every other input); the rest, which
+// every scan with inputs shares, are listed in a line under the table. The checks to run are one
+// column. Also the short headers and what each input feeds. Scans without inputs aren't counted.
 import type { BatchRow } from "../../api/client.ts";
-import { CHECK_LABELS } from "../assessment/results.ts";
 import { CHECKS, FIELDS, LABELS, NOT_SHOWN, type InputKey } from "../assessment/inputFields.ts";
-import { REPORTED, UNUSED, USES } from "../assessment/inputLayout.ts";
+import { REPORTED, USES } from "../assessment/inputLayout.ts";
 import type { Column } from "./tableState.ts";
+import { CHECK_NAME } from "../../lib/checks.ts";
 
-export const PIPE: InputKey[] = ["external_diameter_in", "internal_diameter_in", "nominal_wall_in"];
 export const RUNS: InputKey[] = CHECKS.map((c) => c.key);
 
 /** A header's few words; the input's full label is its hint. */
 const SHORT: Partial<Record<InputKey, string>> = {
   pipe_type: "Pipe type",
+  internal_diameter_in: "ID",
+  external_diameter_in: "OD",
+  nominal_wall_in: "Wall",
   yield_capacity_psi: "Yield",
   allowable_stress_psi: "Allowable",
   weld_efficiency_ec: "Ec",
   corrosion_rate_lml_mm_per_yr: "Corr. rate",
   years_service: "Years",
-  loss_mm: "Loss",
-  internal_design_pressure_psi: "Design P",
   collapse_pressure_psi: "Collapse P",
   axial_tension_kips: "Axial T",
-  bending_mx_ft_kips: "Mx",
   bending_my_ft_kips: "My",
   rsfa: "RSFa",
   von_mises_top_tension_kips: "Top T",
@@ -43,7 +43,10 @@ const SHORT: Partial<Record<InputKey, string>> = {
   upper_reading_limit: "Upper limit",
 };
 
-const UNITS: Partial<Record<InputKey, string>> = Object.fromEntries(FIELDS.filter((f) => f.unit).map((f) => [f.key, f.unit!]));
+const UNITS: Partial<Record<InputKey, string>> = { ...Object.fromEntries(FIELDS.filter((f) => f.unit).map((f) => [f.key, f.unit!])), internal_diameter_in: "in" };
+
+/** Inputs calculated from others, shown in v1's columns but never edited there: their full name. */
+const WORKED_OUT: Partial<Record<InputKey, string>> = { internal_diameter_in: "Internal diameter, worked out: OD - 2 × wall" };
 
 /** The inputs the batch table can show, in the inputs' own order: every one the scan's page shows. */
 export const SHOWN_INPUTS: InputKey[] = FIELDS.map((f) => f.key).filter((k) => !NOT_SHOWN.includes(k));
@@ -58,7 +61,7 @@ export const inputOf = (row: BatchRow, key: InputKey): Scalar => {
 export function spread(rows: BatchRow[]): Map<InputKey, Scalar[]> {
   const withInputs = rows.filter((r) => r.inputs);
   const out = new Map<InputKey, Scalar[]>();
-  for (const key of SHOWN_INPUTS) {
+  for (const key of [...SHOWN_INPUTS, ...V1_INPUTS.filter((k) => !SHOWN_INPUTS.includes(k))]) {
     const seen = new Map<string, Scalar>();
     for (const r of withInputs) seen.set(JSON.stringify(inputOf(r, key)), inputOf(r, key));
     out.set(key, [...seen.values()]);
@@ -85,22 +88,11 @@ export function checksText(row: BatchRow): string | null {
 const differs = (s: Map<InputKey, Scalar[]>, keys: InputKey[]) => keys.some((k) => (s.get(k)?.length ?? 0) > 1);
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
-/** One column for an input, or for the pipe's sizes or the checks to run together. */
+/** v1's input columns, in its order, shown whatever they hold (after the preset). */
+export const V1_INPUTS: InputKey[] = ["internal_diameter_in", "external_diameter_in", "nominal_wall_in", "corrosion_rate_lml_mm_per_yr", "minimum_real_value_mm", "years_service", "s_mm"];
+
+/** One column for an input, or for the checks to run together. */
 function columnFor(keys: InputKey[], s: Map<InputKey, Scalar[]>, rows: BatchRow[]): Column {
-  if (keys === PIPE) {
-    const sizes = new Set(rows.filter((r) => r.inputs).map((r) => PIPE.map((k) => inputOf(r, k)).join()));
-    return {
-      key: "external_diameter_in",
-      label: "OD · ID · Wall",
-      hint: "External diameter, internal diameter and nominal wall thickness",
-      unit: "in",
-      format: "text",
-      mono: true,
-      keys,
-      spread: sizes.size > 1 ? count(sizes.size, "pipe") : "same",
-      value: (r) => (r.inputs ? PIPE.map((k) => valueText(inputOf(r, k))).join(" · ") : null),
-    };
-  }
   if (keys === RUNS) {
     const sets = new Set(rows.filter((r) => r.inputs).map(checksText));
     return {
@@ -115,11 +107,11 @@ function columnFor(keys: InputKey[], s: Map<InputKey, Scalar[]>, rows: BatchRow[
   }
   const key = keys[0]!;
   const n = s.get(key)?.length ?? 0;
-  const kind = FIELDS.find((f) => f.key === key)!.kind;
+  const kind = FIELDS.find((f) => f.key === key)?.kind ?? "number";
   return {
     key,
     label: SHORT[key] ?? LABELS[key],
-    hint: LABELS[key],
+    hint: WORKED_OUT[key] ?? LABELS[key],
     unit: UNITS[key],
     format: kind === "choice" ? "text" : "num",
     keys,
@@ -131,37 +123,47 @@ function columnFor(keys: InputKey[], s: Map<InputKey, Scalar[]>, rows: BatchRow[
   };
 }
 
-/** The table's units of inputs: the pipe's sizes together, each other input, the checks together. */
+/** The table's units of inputs after v1's: each other input, the checks together. */
 function units(): InputKey[][] {
   const out: InputKey[][] = [];
   for (const key of SHOWN_INPUTS) {
-    if (key === PIPE[0]) out.push(PIPE);
-    else if (key === RUNS[0]) out.push(RUNS);
-    else if (!PIPE.includes(key) && !RUNS.includes(key)) out.push([key]);
+    if (V1_INPUTS.includes(key)) continue;
+    if (key === RUNS[0]) out.push(RUNS);
+    else if (!RUNS.includes(key)) out.push([key]);
   }
   return out;
 }
+
+/** A preset as the batch table names it: without its pipe type, which has its own column. */
+export const presetText = (r: BatchRow): string | null => (r.preset ? r.preset.short_name || r.preset.name : null);
 
 export type InputsView = {
   columns: Column[];
   /** What every scan with inputs shares and the table leaves out: "yield 80,000 psi". */
   same: { key: InputKey; text: string }[];
   without: number;   // scans with no inputs yet
+  differing: number; // inputs past v1's that differ across the batch (the checks to run count as one)
 };
 
-/** The inputs view: the inputs that differ first; with `all`, every input after them. */
-export function inputsView(rows: BatchRow[], all: boolean): InputsView {
+/** The inputs view: v1's columns; with "differ", the other inputs that differ after them; with "all", every input. */
+export function inputsView(rows: BatchRow[], cols: "v1" | "differ" | "all" = "v1"): InputsView {
+  const all = cols === "all";
   const s = spread(rows);
   const [differ, agree] = [units().filter((u) => differs(s, u)), units().filter((u) => !differs(s, u))];
+  const presets = new Set(rows.map((r) => r.preset?.id ?? "")).size;
   const preset: Column = {
     key: "preset",
     label: "Preset",
     format: "text",
-    spread: count(new Set(rows.map((r) => r.preset?.name ?? "")).size, "preset"),
-    value: (r) => r.preset?.name ?? null,
+    spread: presets > 1 ? count(presets, "preset") : "same",
+    value: presetText,
   };
-  const presetsDiffer = new Set(rows.map((r) => r.preset?.id ?? "")).size > 1;
-  const columns = [...(presetsDiffer ? [preset] : []), ...differ.map((u) => columnFor(u, s, rows)), ...(all ? agree.map((u) => columnFor(u, s, rows)) : [])];
+  const columns = [
+    preset,
+    ...V1_INPUTS.map((k) => columnFor([k], s, rows)),
+    ...(cols !== "v1" ? differ.map((u) => columnFor(u, s, rows)) : []),
+    ...(all ? agree.map((u) => columnFor(u, s, rows)) : []),
+  ];
   const withInputs = rows.some((r) => r.inputs);
   const same = all || !withInputs
     ? []
@@ -174,17 +176,16 @@ export function inputsView(rows: BatchRow[], all: boolean): InputsView {
               return { key, text: `${(SHORT[key] ?? LABELS[key]).toLowerCase()} ${valueText(v)}${unit}` };
             }),
       );
-  return { columns, same, without: rows.filter((r) => !r.inputs).length };
+  return { columns, same, without: rows.filter((r) => !r.inputs).length, differing: differ.length };
 }
 
 /** What an input feeds, in a sentence: "It feeds every check", "It feeds collapse and burst". */
 export function feeds(key: InputKey): string {
   if (RUNS.includes(key)) return "It decides which checks run.";
-  if (UNUSED.includes(key)) return "No check of a global assessment reads it.";
   if (REPORTED.includes(key)) return key === "pipe_type" ? "It sets the auto corrosion rate's floor; no check reads it." : "It is only reported; no check reads it.";
   const uses = USES[key];
   if (!uses) return "It feeds every check.";
-  const names = uses.map((c) => CHECK_LABELS[c] ?? c);
+  const names = uses.map((c) => CHECK_NAME[c] ?? c);
   return `It feeds ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`}.`;
 }
 

@@ -2,14 +2,15 @@
 // own start and name). Save As comes first (where the window has it), then the
 // workbook is written by a job in the background, saying how far it has got,
 // and saved where asked. The screen stays usable.
-import { Download, Loader2, X } from "lucide-react";
+import { FileSpreadsheet, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ApiFailure, exportFileUrl, fetchExport, startBatchExport, type ExportStatus } from "@/api/client";
+import { exportFileUrl, fetchExport, startBatchExport, type ExportStatus } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { chooseSaveTarget, saveTo, XLSX } from "@/lib/saveFile";
 
 import { batchExportName, exportingText } from "./exportName";
+import { errorText } from "@/lib/errors";
 
 type State =
   | { state: "idle" }
@@ -26,12 +27,14 @@ type Props = {
   start?: (batchId: string) => Promise<ExportStatus>;   // a corrosion batch's, unless given
   nameFor?: (batchName: string, when: Date) => string;
   title?: string;
+  /** In a preview's button row: small, filling its cell. */
+  inRow?: boolean;
 };
 
-export function BatchExport({ batch, disabled, start = startBatchExport, nameFor = batchExportName, title }: Props) {
+export function BatchExport({ batch, disabled, start = startBatchExport, nameFor = batchExportName, title, inRow = false }: Props) {
   const [state, setState] = useState<State>({ state: "idle" });
 
-  useEffect(() => {   // "Saved …" is said for a while, then goes
+  useEffect(() => {   // "Saved …" shows for a while, then goes
     if (state.state !== "saved") return;
     const timer = setTimeout(() => setState({ state: "idle" }), SAID_FOR_MS);
     return () => clearTimeout(timer);
@@ -51,15 +54,15 @@ export function BatchExport({ batch, disabled, start = startBatchExport, nameFor
       if (status.state === "failed") throw new Error(status.error ?? "the export failed");
       setState({ state: "saved", name: await saveTo(target, exportFileUrl(status.job_id), status.filename) });
     } catch (error) {
-      setState({ state: "failed", why: error instanceof ApiFailure ? error.body.detail : (error as Error).message });
+      setState({ state: "failed", why: errorText(error) });
     }
   }
 
   const working = state.state === "working";
-  // What happened is said in a note under the button, so the header never grows
+  // What happened shows in a note under the button, so the header never grows
   const note = "absolute right-0 top-full z-30 mt-1 flex w-max max-w-96 items-start gap-1 rounded-md border bg-popover px-3 py-2 text-sm shadow-md";
   return (
-    <div className="relative">
+    <div className={inRow ? "relative min-w-0" : "relative"}>
       {state.state === "saved" && (
         <p role="status" className={note}>
           <span className="break-words">Saved {state.name}</span>
@@ -75,12 +78,14 @@ export function BatchExport({ batch, disabled, start = startBatchExport, nameFor
       )}
       <Button
         variant="outline"
+        size={inRow ? "sm" : "default"}
+        className={inRow ? "w-full" : undefined}
         onClick={() => void go()}
         disabled={disabled || working}
-        title={working ? (state.stage ?? "Writing the workbook") : (title ?? "Export the batch to Excel: v1's sheets, each scan's answer and its state")}
+        title={working ? (state.stage ?? "Writing the workbook") : (title ?? "Save the batch as an Excel workbook: a summary, each scan's answers, inputs and readings quality")}
       >
-        {working ? <Loader2 className="animate-spin" /> : <Download />}
-        <span className="tabular-nums">{working ? exportingText(state.progress) : "Export"}</span>
+        {working ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
+        <span className="tabular-nums">{working ? exportingText(state.progress) : "Excel report"}</span>
       </Button>
     </div>
   );

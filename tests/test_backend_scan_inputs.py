@@ -12,7 +12,8 @@ from backend.domain.assessment import AssessmentInputs
 from backend.domain.preset import Preset
 from backend.domain.scan import ScanGrid
 from backend.domain.scan_inputs import InputsChange
-from backend.services.scan_inputs import NoCorrosionRate, RejectedInputs
+from backend.services.rejected import RejectedInputs
+from backend.services.scan_inputs import NoCorrosionRate
 from backend.store.presets import PresetNotFound
 from backend.store.scans import ScanNotFound
 from backend.wiring import build_backend
@@ -40,7 +41,7 @@ def change(backend, scan_id, **values):
 def preset(backend, name='HMF - Main Tube (Slick)', **inputs):
     return backend.presets.add(Preset(id=name.replace(' ', '-'), name=name, category='Manufacturer',
                                       manufacturer='HMF', pipe_type='Main Tube', joint_type='Slick',
-                                      inputs=inputs or {'nominal_wall_in': 0.902, 'years_service': 20.0},
+                                      inputs=inputs or {'nominal_wall_in': 0.902, 'axial_tension_kips': 20.0},
                                       created_at=datetime.now(timezone.utc)))
 
 
@@ -60,7 +61,8 @@ def test_a_scan_without_inputs_shows_the_defaults_unsaved(backend, scan):
 def test_a_change_saves_those_values_over_the_rest(backend, scan):
     sheet = change(backend, scan.id, nominal_wall_in=0.902, minimum_real_value_mm=5.0)
     assert sheet.is_set and sheet.inputs.nominal_wall_in == 0.902 and sheet.inputs.minimum_real_value_mm == 5.0
-    assert backend.scans.inputs(scan.id) == AssessmentInputs(nominal_wall_in=0.902, minimum_real_value_mm=5.0)
+    assert backend.scans.inputs(scan.id) == AssessmentInputs(nominal_wall_in=0.902, minimum_real_value_mm=5.0).derived()
+    assert sheet.inputs.internal_diameter_in == 19.446 == sheet.derived.internal_diameter_in   # 21.25 - 2 x 0.902
     cleared = change(backend, scan.id, minimum_real_value_mm=None)
     assert cleared.inputs.minimum_real_value_mm is None and cleared.inputs.nominal_wall_in == 0.902
 
@@ -90,8 +92,8 @@ def test_values_the_inputs_cannot_hold_are_rejected_and_nothing_is_saved(backend
 
 
 @pytest.mark.parametrize('values, at', [
-    ({'internal_diameter_in': 21.25}, 'internal_diameter_in'),
-    ({'external_diameter_in': 19.0}, 'external_diameter_in'),
+    ({'internal_diameter_in': 19.0}, 'internal_diameter_in'),   # worked out, never typed
+    ({'external_diameter_in': 1.5}, 'external_diameter_in'),     # a wall of 1 in leaves no bore
     ({'nominal_wall_in': 11.0}, 'nominal_wall_in'),
     ({'weld_efficiency_ec': 1.2}, 'weld_efficiency_ec'),
     ({'rsfa': 0}, 'rsfa'),
@@ -108,12 +110,19 @@ def test_values_that_make_no_engineering_sense_are_rejected_at_that_input(backen
 
 
 def test_the_rules_apply_to_values_being_changed_not_to_inputs_saved_before(backend, scan):
-    # v1 has runs with an inner diameter as large as the outer, and pipe types since renamed
-    backend.scans.set_inputs(scan.id, AssessmentInputs(internal_diameter_in=21.25, pipe_type='Main Pipe'))
+    # v1 has runs with pipe types since renamed
+    backend.scans.set_inputs(scan.id, AssessmentInputs(pipe_type='Main Pipe'))
     assert change(backend, scan.id, years_service=10.0).inputs.pipe_type == 'Main Pipe'
     with pytest.raises(RejectedInputs) as e:
-        change(backend, scan.id, external_diameter_in=21.0)   # the rule is about this one too
+        change(backend, scan.id, external_diameter_in=1.5)   # the wall rule is about this one too
     assert list(problems(e)) == [('external_diameter_in',)]
+
+
+def test_the_internal_diameter_is_saved_worked_out_from_the_outer_and_the_wall(backend, scan):
+    # however the inputs come (v1, a preset, a package), the saved ID is OD - 2 x wall
+    backend.scans.set_inputs(scan.id, AssessmentInputs(external_diameter_in=6.5, internal_diameter_in=4.5, nominal_wall_in=0.5))
+    assert backend.scans.inputs(scan.id).internal_diameter_in == 5.5
+    assert change(backend, scan.id, nominal_wall_in=1.0).inputs.internal_diameter_in == 4.5
 
 
 def test_an_unknown_scan(backend):
@@ -129,12 +138,12 @@ def test_a_preset_fills_its_inputs_and_what_is_changed_since_is_named(backend, s
     p = preset(backend)
     sheet = backend.scan_inputs.apply_preset(scan.id, p.id)
     assert sheet.preset.name == 'HMF - Main Tube (Slick)' and sheet.changed_from_preset == []
-    assert sheet.inputs.nominal_wall_in == 0.902 and sheet.inputs.years_service == 20.0
+    assert sheet.inputs.nominal_wall_in == 0.902 and sheet.inputs.axial_tension_kips == 20.0
     assert sheet.inputs.water_depth_ft == 8000.0   # not in the preset: kept
 
-    sheet = change(backend, scan.id, years_service=25.0)
-    assert sheet.preset.id == p.id and sheet.changed_from_preset == ['years_service']
-    assert change(backend, scan.id, years_service=20.0).changed_from_preset == []
+    sheet = change(backend, scan.id, axial_tension_kips=25.0)
+    assert sheet.preset.id == p.id and sheet.changed_from_preset == ['axial_tension_kips']
+    assert change(backend, scan.id, axial_tension_kips=20.0).changed_from_preset == []
 
 
 def test_a_preset_does_not_change_the_inputs_fingerprint(backend, scan):
@@ -143,7 +152,7 @@ def test_a_preset_does_not_change_the_inputs_fingerprint(backend, scan):
     other = build_backend(backend.data_root / 'other')
     other_scan = other.scans.add('joint.csv', backend.scans.grid(scan.id))
     typed = other.scan_inputs.change(other_scan.id, InputsChange(values={'nominal_wall_in': 0.902,
-                                                                          'years_service': 20.0})).inputs
+                                                                          'axial_tension_kips': 20.0})).inputs
     assert by_preset.fingerprint == typed.fingerprint
 
 

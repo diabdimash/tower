@@ -1,6 +1,6 @@
 # tests/test_backend_packages.py
 """
-Packages (M7 slice 1, ADR 0009): the .corr format v2 writes and reads back.
+Packages (ADR 0009): the .corr format v2 writes and reads back.
 A package holds scans as they are here - their readings versions by
 fingerprint, each with the one it was made from, the readings it packs,
 inputs, preset, assessments with their window rows and v1 results - plus
@@ -184,3 +184,46 @@ def test_a_scan_whose_current_readings_are_missing_is_not_shared(backend, tmp_pa
     with pytest.raises(FileNotFoundError, match='joint: its current readings are missing'):
         backend.packages.write(tmp_path / 'one.corr', [scan], None)
     assert list(tmp_path.glob('one.corr*')) == []
+
+
+@pytest.mark.parametrize('bad_id', ['..', 'C:/Users/someone/Documents', 'a/../../b', ''])
+def test_a_scan_id_that_is_not_a_plain_name_is_refused(backend, tmp_path, bad_id):
+    # Merging keeps a package's scan ids, and they name folders here: a crafted one must
+    # never reach a path outside the scans folder.
+    scan = backend.scans.add('joint', synthetic_grid(rows=60, cols=45))
+    path = backend.packages.write(tmp_path / 'one.corr', [scan], None)
+
+    def renamed(name, data):
+        if name == 'manifest.json':
+            manifest = json.loads(data)
+            manifest['scan_ids'] = [bad_id]
+            return json.dumps(manifest).encode()
+        return data
+    rewrite(path, renamed)
+    with pytest.raises(DamagedPackage, match='scan id this Tower cannot take'):
+        read_package(path)
+
+
+def test_the_store_never_reaches_outside_its_scans_folder(backend, tmp_path):
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    (outside / 'keep.txt').write_text('kept')
+    for bad_id in ['..', str(outside), 'x/../..']:
+        with pytest.raises(ValueError):
+            backend.scans.readings_file(bad_id, 'f' * 64)
+    with backend.scans.db.transaction() as conn:   # a row as a crafted package could once have left
+        conn.execute("INSERT INTO scans (id, name, n_rows, n_cols, fingerprint, created_at) "
+                     "VALUES (?, 'crafted', 1, 1, 'x', '2026-01-01T00:00:00+00:00')", (str(outside),))
+    backend.scans.delete(str(outside))
+    assert (outside / 'keep.txt').read_text() == 'kept'
+
+
+def test_a_package_that_unpacks_to_far_more_than_it_holds_is_refused_before_reading(tmp_path):
+    import zipfile
+    from backend.services.packages import DamagedPackage, read_package
+    bomb = tmp_path / 'bomb.corr'
+    with zipfile.ZipFile(bomb, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('manifest.json', '{"format_version": 2, "kind": "corr"}')
+        z.writestr('scans/x/scan.json', b'0' * (64 << 20))   # 64 MB of one byte: about 1000 to 1
+    with pytest.raises(DamagedPackage, match='far more than a package holds'):
+        read_package(bomb)

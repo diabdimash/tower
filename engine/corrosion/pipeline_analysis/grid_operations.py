@@ -79,7 +79,7 @@ def compute_vba_profiles(window: Matrix, t_nom_mm: float) -> Tuple[List[float], 
                             min_val = fv
                             min_row = r
                             min_col = c
-                except:
+                except (TypeError, ValueError, OverflowError):   # not a number: skipped, as VBA's MIN skips text
                     pass
     
     # Step 2: Calculate 3x3 average around minimum
@@ -97,7 +97,7 @@ def compute_vba_profiles(window: Matrix, t_nom_mm: float) -> Tuple[List[float], 
                     fv = float(v)
                     if 0.0 < fv <= hi:
                         subsample_vals.append(fv)
-                except:
+                except (TypeError, ValueError, OverflowError):   # not a number: skipped, as VBA's MIN skips text
                     pass
     
     avg_lml_wt = sum(subsample_vals) / len(subsample_vals) if subsample_vals else t_nom_mm
@@ -114,7 +114,7 @@ def compute_vba_profiles(window: Matrix, t_nom_mm: float) -> Tuple[List[float], 
                     fv = float(v)
                     if 0.0 < fv <= hi:
                         row_vals.append(fv)
-                except:
+                except (TypeError, ValueError, OverflowError):   # not a number: skipped, as VBA's MIN skips text
                     pass
         
         # Calculate minimum (VBA MIN ignores empty cells)
@@ -149,7 +149,7 @@ def compute_vba_profiles(window: Matrix, t_nom_mm: float) -> Tuple[List[float], 
                     fv = float(v)
                     if 0.0 < fv <= hi:
                         col_vals.append(fv)
-                except:
+                except (TypeError, ValueError, OverflowError):   # not a number: skipped, as VBA's MIN skips text
                     pass
         
         # Calculate minimum (VBA MIN ignores empty cells)

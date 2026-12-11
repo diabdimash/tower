@@ -23,13 +23,13 @@ test("a .flaw is named the same way by its flaws (tests/test_api_flaw_packages.p
   assert.equal(packageName(flaws("Riser A", null, 2, true), when), "Riser A (2 flaws) 2026-11-08.flaw");
   assert.equal(packageName(flaws(null, null, 2), when), "2 flaws 2026-11-08.flaw");
   assert.equal(packageName(flaws("Riser A", "J-2.csv", 1, true), when), "J-2.csv 2026-11-08.flaw");   // a flaw's name is not a file's
-  assert.equal(shareTitle(flaws("Riser A", null, 2, true)), "Share 2 flaws");
+  assert.equal(shareTitle(flaws("Riser A", null, 2, true)), "Export 2 flaws");
 });
 
 test("what the dialog and button say", () => {
-  assert.equal(shareTitle(of("Riser A", null, 340)), "Share Riser A");
-  assert.equal(shareTitle(of("Riser A", null, 3, true)), "Share 3 scans");
-  assert.equal(shareTitle(of("Riser A", "BVS-001--MW.CSV", 1, true)), "Share BVS-001--MW.CSV");
+  assert.equal(shareTitle(of("Riser A", null, 340)), "Export Riser A");
+  assert.equal(shareTitle(of("Riser A", null, 3, true)), "Export 3 scans");
+  assert.equal(shareTitle(of("Riser A", "BVS-001--MW.CSV", 1, true)), "Export BVS-001--MW.CSV");
   assert.equal(sharingText(null), "Packing…");
   assert.equal(sharingText(0.416), "Packing 41%");
 });

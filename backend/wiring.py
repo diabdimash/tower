@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Optional
 
 from backend.app_version import app_version
+from backend.jobs.lane import Lane
 from backend.jobs.runner import JobRunner
 from backend.services.activity import ActivityService
 from backend.services.home import HomeService
 from backend.services.batch_runs import BatchRunService
 from backend.services.presets import PresetService
 from backend.services.bulk_inputs import BulkInputsService
+from backend.services.input_sheets import InputSheetService
 from backend.services.batches import BatchService
 from backend.services.single_runs import SingleRunService
 from backend.services.assessments import AssessmentService
@@ -30,7 +32,7 @@ from backend.services.flaws import FlawService
 from backend.services.joint_lists import JointListService
 from backend.services.reading_view import ReadingViewService
 from backend.services.readings_edit import ReadingsEditService
-from backend.services.batch_export import BATCH_EXPORT_JOB, BatchExportService
+from backend.services.batch_export import BATCH_EXPORT_JOB, SCAN_EXPORT_JOB, BatchExportService
 from backend.services.compress import CompressService
 from backend.services.packages import PackageService
 from backend.services.share import SHARE_JOB, ShareService
@@ -116,8 +118,15 @@ def _app_data() -> Path:
 
 @dataclass(frozen=True)
 class Backend:
+    """
+    Every store and service, built once. Naming: a store is named for what it holds (`scans`, `batches`,
+    `presets`, `flaws`); a service is named for what it does (`scan_import`, `batch_runs`). Where a
+    service manages the same things a store holds, it takes `_service` (`batch_service` over `batches`,
+    `preset_service` over `presets`, `flaw_service` over `flaws`). Stores come first, then services.
+    """
     data_root: Path
     db: Database
+    # Stores, and the services built before the job runner
     scans: ScanStore
     scan_import: ScanImportService
     reading_view: ReadingViewService
@@ -135,30 +144,41 @@ class Backend:
     jobs: JobRunner = field(init=False)
     single_runs: SingleRunService = field(init=False)
     batch_service: BatchService = field(init=False)   # batches and their scans; the store is `batches`
+    long_runs: Lane = field(init=False)   # both analyses' batch runs, one at a time
     batch_runs: BatchRunService = field(init=False)
     bulk_inputs: BulkInputsService = field(init=False)
+    input_sheets: InputSheetService = field(init=False)   # one input for a whole batch through a spreadsheet
     preset_service: PresetService = field(init=False)   # managing presets; the store is `presets`
     exports: ExportJobs = field(init=False)   # every export written by a job: its state and its file
     readings_export: ReadingsExportService = field(init=False)
     batch_export: BatchExportService = field(init=False)
     compress: CompressService = field(init=False)
-    packages: PackageService = field(init=False)   # .corr packages (M7)
-    flaw_packages: FlawPackageService = field(init=False)   # .flaw packages: the format (M7 slice 8)
+    packages: PackageService = field(init=False)   # .corr packages
+    flaw_packages: FlawPackageService = field(init=False)   # .flaw packages: the format
     share: ShareService = field(init=False)
     package_import: PackageImportService = field(init=False)   # opening packages sent here
-    flaw_share: FlawShareService = field(init=False)   # .flaw packages (M8 slice 10)
+    flaw_share: FlawShareService = field(init=False)   # .flaw packages
     flaw_package_import: FlawPackageImportService = field(init=False)   # opening a .flaw sent here
     v1_import: V1ImportService = field(init=False)
     v1_comparison: V1ComparisonService = field(init=False)
     v1_fatigue_comparison: V1FatigueComparisonService = field(init=False)
-    fatigue_runs: FatigueRunService = field(init=False)   # a flaw assessed from its screen (M8)
+    fatigue_runs: FatigueRunService = field(init=False)   # a flaw assessed from its screen
     flaw_service: FlawService = field(init=False)   # the fatigue screens' flaws, batches, presets and sources
-    flaw_batch_runs: FlawBatchRunService = field(init=False)   # assessing a flaw batch's flaws (M8 slice 7)
+    flaw_batch_runs: FlawBatchRunService = field(init=False)   # assessing a flaw batch's flaws
     flaw_bulk_inputs: FlawBulkInputsService = field(init=False)   # many flaws' inputs at once, and their sources
-    joint_lists: JointListService = field(init=False)   # a joint list imported as a flaw batch (M8 slice 8)
-    flaw_batch_export: FlawBatchExportService = field(init=False)   # a flaw batch as Excel (M8 slice 9)
-    activity: ActivityService = field(init=False)   # recent jobs, for Home (M9 slice 2)
-    home: HomeService = field(init=False)   # how each module stands, by batch, for Home (M9 slice 2)
+    joint_lists: JointListService = field(init=False)   # a joint list imported as a flaw batch
+    flaw_batch_export: FlawBatchExportService = field(init=False)   # a flaw batch as Excel
+    activity: ActivityService = field(init=False)   # recent jobs, for Home
+    home: HomeService = field(init=False)   # how each module stands, by batch, for Home
+
+    def tidy(self) -> None:
+        """
+        Remove received packages and written exports past their keeping time. Each is also pruned when
+        the next arrives, but one left behind could sit for days. Called once as the app starts, never
+        by job workers (they build a Backend too).
+        """
+        self.package_import.prune()
+        self.exports.prune()
 
     @property
     def engine_version(self) -> str:
@@ -179,15 +199,19 @@ class Backend:
         object.__setattr__(self, 'batch_service', BatchService(
             self.batches, self.scans, self.assessments, self.scan_import, self.single_runs, self.presets,
             self.reading_view))
+        # One lane for both analyses' batch runs: each sizes its pool to every core the machine can spare,
+        # so a corrosion run and a flaw batch run queue rather than compete
+        object.__setattr__(self, 'long_runs', Lane(self.jobs, name='batch-runs'))
         object.__setattr__(self, 'batch_runs', BatchRunService(
-            self.batches, self.scans, self.jobs, self.batch_service, self.single_runs))
+            self.batches, self.scans, self.jobs, self.batch_service, self.single_runs, self.long_runs))
         object.__setattr__(self, 'bulk_inputs', BulkInputsService(
             self.scans, self.presets, self.scan_inputs, self.assessments.store))
+        object.__setattr__(self, 'input_sheets', InputSheetService(self.batches, self.scans))
         object.__setattr__(self, 'preset_service', PresetService(self.presets, self.scans))
         self.batch_service.failures = self.batch_runs.failures          # failed runs of either kind, for each row
         self.single_runs.assessing_in_batch = self.batch_runs.assessing_in   # a batch run still to do the scan
         object.__setattr__(self, 'exports', ExportJobs(self.jobs, self.data_root / 'exports',
-                                                       {EXPORT_JOB: '.xlsx', BATCH_EXPORT_JOB: '.xlsx', SHARE_JOB: CORR_EXTENSION,
+                                                       {EXPORT_JOB: '.xlsx', BATCH_EXPORT_JOB: '.xlsx', SCAN_EXPORT_JOB: '.xlsx', SHARE_JOB: CORR_EXTENSION,
                                                         FLAW_BATCH_EXPORT_JOB: '.xlsx', FLAW_SHARE_JOB: FLAW_EXTENSION}))
         object.__setattr__(self, 'readings_export', ReadingsExportService(self.scans, self.jobs, self.exports))
         object.__setattr__(self, 'compress', CompressService(self.scans, self.jobs))
@@ -219,7 +243,7 @@ class Backend:
             self.flaws, self.fatigue, self.flaw_batches, self.fatigue_presets, imports,
             lambda flaw_id: self.fatigue_runs.busy(flaw_id) or self.flaw_batch_runs.assessing(flaw_id)))
         object.__setattr__(self, 'flaw_batch_runs', FlawBatchRunService(
-            self.flaw_batches, self.flaws, self.jobs, self.flaw_service.rows, self.fatigue_runs.busy))
+            self.flaw_batches, self.flaws, self.jobs, self.flaw_service.rows, self.fatigue_runs.busy, self.long_runs))
         self.fatigue_runs.assessing_in_batch = self.flaw_batch_runs.assessing   # a flaw batch run still to do the flaw
         object.__setattr__(self, 'flaw_bulk_inputs', FlawBulkInputsService(self.flaws, self.fatigue_presets, self.fatigue))
         object.__setattr__(self, 'joint_lists', JointListService(self.flaws, self.flaw_batches, self.fatigue_presets,

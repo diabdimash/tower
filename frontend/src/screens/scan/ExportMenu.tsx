@@ -4,9 +4,10 @@
 import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
 import { useState } from "react";
 
-import { ApiFailure, exportFileUrl, fetchExport, startExport, type PreviewLimits } from "@/api/client";
+import { exportFileUrl, fetchExport, startExport, type PreviewLimits } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { errorText } from "@/lib/errors";
 
 type Props = {
   scanId: string;
@@ -39,7 +40,7 @@ export function ExportMenu({ scanId, preview, beforeExport }: Props) {
       download(exportFileUrl(status.job_id), status.filename);
       setState({ state: "done", name: status.filename });
     } catch (error) {
-      setState({ state: "failed", why: error instanceof ApiFailure ? error.body.detail : (error as Error).message });
+      setState({ state: "failed", why: errorText(error) });
     }
   }
 

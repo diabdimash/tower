@@ -1,6 +1,6 @@
 # backend/domain/home.py
 """
-Home (M9 slice 2): how each module stands, as its batches do. Corrosion
+Home: how each module stands, as its batches do. Corrosion
 counts each batch's scans as a batch's summary does; fatigue counts each
 flaw batch's flaws the same way, by the same remaining life levels.
 """
@@ -85,6 +85,24 @@ class Home(BaseModel):
     limits: RemainingLifeLimits
     corrosion: ModuleCorrosion
     fatigue: ModuleFatigue
+
+
+class SidebarBatch(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    name: str
+    n: int   # its scans or flaws
+
+
+class Sidebar(BaseModel):
+    """What the sidebar shows: counts, and every batch's name for the pinned ones. Read on each move, so kept small."""
+    model_config = ConfigDict(frozen=True)
+
+    loose_scans: int   # scans in no batch, as the Scans screen lists them
+    batches: List[SidebarBatch]
+    loose_flaws: int
+    flaw_batches: List[SidebarBatch]
 
 
 class FlawGroup(BaseModel):

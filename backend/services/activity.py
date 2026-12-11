@@ -1,6 +1,6 @@
 # backend/services/activity.py
 """
-Recent work for Home (M9 slice 2): the newest jobs, whether each is still
+Recent work for Home: the newest jobs, whether each is still
 running, how far it has got, and what it was about, so a row can open it.
 """
 
@@ -25,7 +25,7 @@ class ActivityService:
         The newest jobs first; a job left running by a process that stopped shows as stopped, and so does
         one still queued long after it was made (its process stopped before starting it).
         """
-        return [self._activity(job) for job in self.jobs.list()[:max(0, limit)]]
+        return [self._activity(job) for job in self.jobs.list(limit=limit)]
 
     def _activity(self, job) -> JobActivity:
         state = job.state

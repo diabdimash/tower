@@ -5,11 +5,12 @@
 import { Check, ListRestart } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { ApiFailure, fetchFatiguePresets, type FatiguePreset, type FlawSheet } from "@/api/client";
+import { fetchFatiguePresets, type FatiguePreset, type FlawSheet } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { LABELS, type FlawKey } from "./flawFields";
+import { errorText } from "@/lib/errors";
 
 const depthFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
@@ -73,7 +74,7 @@ function Chooser({ onChoose, size }: { onChoose: (presetId: string) => Promise<u
       await onChoose(p.id);
       setOpen(false);
     } catch (e) {
-      setFailed(e instanceof ApiFailure ? e.body.detail : e instanceof Error ? e.message : String(e));
+      setFailed(errorText(e));
     } finally {
       setBusy(false);
     }

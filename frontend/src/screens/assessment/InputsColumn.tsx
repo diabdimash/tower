@@ -1,9 +1,9 @@
-// The inputs down the left of the one-page assessment (M9 slice 4): the checks to run as a switch,
+// The inputs down the left of the one-page assessment: the checks to run as a switch,
 // the preset and what differs from it, the readings and their quality (folded, with the limits that
 // decide which readings count), then the inputs by what they feed, each marked with the checks it
 // feeds when not all four, and last, folded, the inputs only reported and those no check reads.
 // Every input saves as it is typed, as before (useInputs).
-import { AlertTriangle, ChevronDown, ListRestart } from "lucide-react";
+import { Activity, AlertTriangle, ChevronDown, ListRestart, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { fetchReadingSummary, type ReadingSummary, type ScanInputs } from "@/api/client";
@@ -14,10 +14,11 @@ import { cn } from "@/lib/utils";
 import { SaveAsPreset } from "../presets/SaveAsPreset";
 import { AutoRate } from "./AutoRate";
 import { CHECKS, LABELS, type InputKey } from "./inputFields";
-import { BOTH_ENDS, CHECK_ORDER, derived, field, READING_LIMITS, REPORTED, REPORTED_DERIVED, SIDE_GROUPS, UNUSED, USES, VON_MISES, WHY_REPORTED, WHY_UNUSED } from "./inputLayout";
+import { BOTH_ENDS, CHECK_ORDER, derived, field, READING_LIMITS, REPORTED, REPORTED_DERIVED, SIDE_GROUPS, USES, VON_MISES, WHY_REPORTED } from "./inputLayout";
 import { DerivedRow, InputRow, UsedBy } from "./InputRows";
 import type { InputsDraft } from "./inputsDraft";
-import { PresetChooser } from "./PresetPicker";
+import { PresetSteps } from "./PresetPicker";
+import { CHECK_NAME, CHECK_SERIES, CHECK_SHORT } from "@/lib/checks";
 
 type Props = {
   scanId: string;
@@ -32,10 +33,8 @@ type Props = {
   go: (to: string) => void;
 };
 
-const count = new Intl.NumberFormat("en-US");
-const one = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const CHECK_LABEL: Record<string, string> = { collapse: "Collapse", burst: "Burst", cf_bottom: "CF bottom", cf_top: "CF top" };
-const SERIES: Record<string, string> = { collapse: "var(--series-1)", burst: "var(--series-2)", cf_bottom: "var(--series-3)", cf_top: "var(--series-4)" };
+const count = new Intl.NumberFormat("en-GB");
+const one = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function InputsColumn(props: Props) {
   const { scanId, sheet, draft, set, commit, flush, go } = props;
@@ -68,7 +67,7 @@ export function InputsColumn(props: Props) {
       )}
 
       <Section title="Checks to run">
-        <div role="group" aria-label="Checks to run" className="grid h-[26px] grid-cols-[1fr_.8fr_1.15fr_.95fr] overflow-hidden rounded-[4px] border border-line-strong">
+        <div role="group" aria-label="Checks to run" className="grid h-7 grid-cols-5 overflow-hidden rounded-[4px] border border-line-strong">
           {CHECK_ORDER.map((c, i) => {
             const key = `run_${c}` as InputKey;
             const on = draft.value(key) === true;
@@ -78,40 +77,70 @@ export function InputsColumn(props: Props) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => set(key, !on)}
-                className={cn("flex items-center justify-center gap-1.5 px-1 text-xs font-medium whitespace-nowrap", i > 0 && "border-l border-line-strong", on ? "bg-muted text-foreground" : "text-muted-foreground")}
+                title={`${CHECK_NAME[c]}: ${on ? "runs" : "doesn't run"}`}
+                className={cn("relative flex min-w-0 items-center justify-center px-0.5 text-[11px] font-medium whitespace-nowrap", i > 0 && "border-l border-line-strong", on ? "bg-muted text-foreground" : "text-muted-foreground")}
               >
-                <i className="block h-[3px] w-2 rounded-full" style={{ background: on ? SERIES[c] : "var(--line-strong)" }} />
-                {CHECK_LABEL[c]}
+                {CHECK_SHORT[c]}
+                <i className="absolute inset-x-2 bottom-0.5 h-[2px] rounded-full" style={{ background: on ? CHECK_SERIES[c] : "transparent" }} />
               </button>
             );
           })}
+          {(() => {
+            const on = draft.value("run_cf_sensitivity") === true;
+            return (
+              <button
+                type="button"
+                aria-pressed={on}
+                aria-label="CF sensitivity study"
+                title={`CF sensitivity study: ${on ? "runs" : "doesn't run"}. Its answer replaces each CF check's life.`}
+                onClick={() => set("run_cf_sensitivity", !on)}
+                className={cn("relative flex items-center justify-center gap-1 border-l border-line-strong text-[11px] font-medium", on ? "bg-muted text-foreground" : "text-muted-foreground")}
+              >
+                <Activity className="size-3" />
+                Sens.
+                <i className="absolute inset-x-2 bottom-0.5 h-[2px] rounded-full" style={{ background: on ? "var(--foreground)" : "transparent" }} />
+              </button>
+            );
+          })()}
         </div>
-        <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
-          <input type="checkbox" className="size-3.5 accent-primary" checked={draft.value("run_cf_sensitivity") === true} onChange={(e) => set("run_cf_sensitivity", e.target.checked)} />
-          Also run the CF sensitivity study
-        </label>
         {CHECKS.some((c) => draft.stateOf(c.key).state === "refused") && <p className="mt-1 text-xs text-destructive">A check couldn't be saved; try again.</p>}
       </Section>
 
-      <Section title="Preset" end={<button type="button" className="text-xs text-link hover:underline" onClick={() => go("/settings/presets")}>Manage presets</button>} raised>
-        <div className="truncate font-medium" title={sheet.preset?.name}>
-          {sheet.preset ? sheet.preset.name : <span className="font-normal text-muted-foreground">No preset</span>}
-        </div>
-        {sheet.preset && (
-          <div className={cn("mt-1 text-xs", changed.size ? "text-warning-foreground" : "text-muted-foreground")}>
-            {changed.size ? `${changed.size} of its values differ here: ${[...changed].map((k) => LABELS[k as InputKey] ?? k).join(", ")}` : "Every value is the preset's"}
-          </div>
-        )}
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {sheet.preset && changed.size > 0 && (
-            <Button size="sm" variant="outline" onClick={() => void props.fillFromPreset(sheet.preset!.id)} title="Put the preset's values back">
-              <ListRestart />
-              Reapply
+      <Section
+        title="Preset"
+        raised
+        end={
+          <div className="flex items-center gap-0.5">
+            {sheet.preset && changed.size > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void props.fillFromPreset(sheet.preset!.id)}
+                title={`Differs from ${sheet.preset.name} here: ${[...changed].map((k) => LABELS[k as InputKey] ?? k).join(", ")}. Click to put the preset's values back.`}
+                className="mr-1 h-7 gap-1 border-rl-amber/40 bg-surface px-2 text-[11px] text-rl-amber hover:bg-rl-amber-soft"
+              >
+                <ListRestart className="size-3.5" />
+                Reapply · {changed.size} differ{changed.size === 1 ? "s" : ""}
+              </Button>
+            )}
+            <SaveAsPreset values={() => sheet.inputs} icon />
+            <Button variant="outline" size="icon" className="size-7 bg-surface" title="Manage presets" aria-label="Manage presets" onClick={() => go("/settings/presets")}>
+              <Settings2 />
             </Button>
-          )}
-          <PresetChooser compact onChoose={async (p) => void (await props.fillFromPreset(p.id))} note="The inputs the preset holds are replaced; the rest stay as they are." />
-          <SaveAsPreset values={() => sheet.inputs} />
-        </div>
+          </div>
+        }
+      >
+        {/* As v1: riser model, then pipe, then joint; the inputs fill as soon as it is one preset. The pipe is the scan's pipe type. */}
+        <PresetSteps
+          current={sheet.preset?.name}
+          onChoose={async (p) => void (await props.fillFromPreset(p.id))}
+          pipeType={String(draft.value("pipe_type") ?? "")}
+          pipeTypes={sheet.pipe_types}
+          onPipe={(t) => {
+            set("pipe_type", t);
+            commit();
+          }}
+        />
       </Section>
 
       <Readings scanId={scanId} fingerprint={props.scanFingerprint} sheet={sheet} row={row} go={go} />
@@ -141,7 +170,7 @@ export function InputsColumn(props: Props) {
 
       <details className="group border-b px-4 py-2.5">
         <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-          <span className="t-label">Other inputs · {REPORTED.length + UNUSED.length}</span>
+          <span className="t-label">Other inputs · {REPORTED.length}</span>
           <span className="flex-1" />
           <ChevronDown className="size-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
@@ -156,8 +185,6 @@ export function InputsColumn(props: Props) {
           {REPORTED_DERIVED.map((d) => (
             <DerivedRow key={d} derived={derived(d)} values={sheet.derived} narrow />
           ))}
-          <div className="t-label mt-3 mb-1 text-[10px]">Not used in this assessment</div>
-          {UNUSED.map((key) => row(key, undefined, WHY_UNUSED))}
         </div>
       </details>
     </form>

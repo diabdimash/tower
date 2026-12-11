@@ -1,7 +1,7 @@
 # api/routes/v1_import.py
 """
-Bringing in v1's work (M11 slice 2, ADR 0004): what a v1 data folder would
-bring across, new and here already, worked out without writing anything;
+Bringing in v1's work (ADR 0004): what a v1 data folder would
+bring across, new and here already, calculated without writing anything;
 starting it; and following it. v1's folder is only ever read.
 """
 

@@ -1,6 +1,6 @@
 # backend/services/v1_fatigue_comparison.py
 """
-v1's fatigue results against v2 (M3 slice 7), the fatigue half of the re-run
+v1's fatigue results against v2, the fatigue half of the re-run
 with v2.
 
 Each imported flaw's v1 result is compared with v2 on the inputs and stress
@@ -106,7 +106,7 @@ class V1FatigueComparisonService:
                     assessment = self.fatigue.assess(flaw_id)
                 comparisons.append(V1FatigueComparison(
                     **base, basis='current inputs', assessment_id=assessment.id,
-                    differences=fatigue_differences(v1.results, assessment.results)))
+                    differences=fatigue_differences(v1.results, assessment.results.as_stored())))
                 continue
             try:
                 data = (self.flaws.histogram_data(flaw.histogram.fingerprint) if same_histogram else

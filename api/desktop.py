@@ -8,7 +8,7 @@ Installed, it writes a log a day in the data folder's `logs` (ASCII only, as
 v1's frozen builds learned), and a failure at start is shown in an error
 window rather than nothing.
 
-One Tower 2 runs per data folder (M11 slice 6). The running one records
+One Tower 2 runs per data folder. The running one records
 itself in the folder's `window/instance.json`; started again (a package
 double-clicked, the shortcut), Tower 2 hands the package to it, or just
 raises its window, and exits. The window keeps its browser storage in
@@ -17,7 +17,7 @@ so what the page stores is there at the next start.
 
     python -m api.desktop [--data-root FOLDER] [PACKAGE.corr]
                                      # with a package: the window opens on it, checked and
-                                     # compared with this machine (M7), ready to import
+                                     # compared with this machine, ready to import
     python -m api.desktop --dev      # the window shows Vite's dev server (npm run dev),
                                      # with the API on port 8081 as Vite expects
 """
@@ -28,6 +28,7 @@ import json
 import logging
 import multiprocessing
 import os
+import secrets
 import socket
 import sys
 import threading
@@ -37,7 +38,7 @@ import urllib.request
 import zlib
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 # A frozen build without a console has no stdout or stderr; any print would raise.
 if sys.stdout is None:
@@ -51,15 +52,16 @@ import webview  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from api.app import API_PREFIX, create_app  # noqa: E402
+from api.guard import TOKEN_HEADER  # noqa: E402
 from api.static import frontend_dist, serve_frontend  # noqa: E402
 from backend.app_version import app_version  # noqa: E402
+from backend.logs import LOGS, file_handler, log_file_for  # noqa: E402
 from backend.wiring import DataFolderRefused, build_backend  # noqa: E402
 
 HOST = '127.0.0.1'
 DEV_API_PORT = 8081          # what frontend/vite.config.ts proxies /api to
 DEV_SERVER = 'http://localhost:5173'
 STARTUP_TIMEOUT_S = 15
-LOGS = 'logs'                # in the data folder
 LOG_DAYS_KEPT = 30
 WINDOW = 'window'            # in the data folder: the window's browser storage, and instance.json
 INSTANCE = 'instance.json'   # the Tower 2 running on this data folder: its process and port
@@ -72,6 +74,44 @@ logger = logging.getLogger('tower2')
 
 class WindowBridge:
     """What the page may ask of the desktop window, as window.pywebview.api (a browser has none of it)."""
+
+    def __init__(self):
+        self._may_close = False    # the page has agreed: the next close goes through
+        self._asking = False       # the page is being asked; a second X closes regardless
+
+    def _on_closing(self, window) -> bool:
+        """
+        The window's X asks the open screen first, as leaving a screen does (lib/leaving.ts): the
+        grid flushes its edits and warns of conflicts. pywebview runs this on the window's own thread,
+        which the page can't be asked from, so the close is cancelled and the page asked from another;
+        it calls close_window when it agrees. A page that never answers can still be closed: a second X
+        closes it.
+        """
+        if self._may_close or self._asking:
+            return True
+        self._asking = True
+
+        def ask():
+            try:
+                hooked = window.evaluate_js(
+                    'typeof window.__towerClose === "function" ? (window.__towerClose(), true) : false')
+            except Exception:
+                logger.exception("couldn't ask the page before closing")
+                hooked = False
+            if hooked is not True:   # no page to ask (for example, it failed to load)
+                self.close_window()
+        threading.Thread(target=ask, name='close-check', daemon=True).start()
+        return False
+
+    def close_window(self):
+        """The page agrees to close: the window closes."""
+        self._may_close = True
+        for window in list(webview.windows):
+            window.destroy()
+
+    def stay_open(self):
+        """The page asked to stay (unsaved edits the engineer kept): the next X asks again."""
+        self._asking = False
 
     def choose_folder(self):
         """A folder chosen in the system's Browse dialog, or None if cancelled. Adding a histogram source uses it."""
@@ -87,10 +127,6 @@ class FrontendNotBuilt(Exception):
 
 class CannotStart(Exception):
     """A reason Tower 2 can't start that the engineer can act on; shown as it is, without a traceback."""
-
-
-def log_file_for(logs: Path, day: date) -> Path:
-    return logs / f'app_{day:%Y%m%d}.log'
 
 
 def _not_a_dropped_connection(record: logging.LogRecord) -> bool:
@@ -114,8 +150,7 @@ def start_logging(logs: Path, today: Optional[date] = None) -> Path:
             except OSError:
                 pass   # in use, or not ours to remove: tried again next start
     path = log_file_for(logs, today)
-    handler = logging.FileHandler(path, encoding='ascii', errors='backslashreplace')
-    handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s: %(message)s'))
+    handler = file_handler(path)
     handler.addFilter(_not_a_dropped_connection)
     root = logging.getLogger()
     root.addHandler(handler)
@@ -169,10 +204,10 @@ def instance_file(data_root: Path) -> Path:
     return Path(data_root) / WINDOW / INSTANCE
 
 
-def record_instance(data_root: Path, port: int) -> Path:
+def record_instance(data_root: Path, port: int, token: Optional[str] = None) -> Path:
     f = instance_file(data_root)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({'pid': os.getpid(), 'port': port}), encoding='utf-8')
+    f.write_text(json.dumps({'pid': os.getpid(), 'port': port, 'token': token}), encoding='utf-8')
     return f
 
 
@@ -185,31 +220,41 @@ def forget_instance(data_root: Path) -> None:
         pass
 
 
-def running_instance(data_root: Path) -> Optional[int]:
-    """The port of another Tower 2 running on this data folder, if one is: its process lives and its API says this folder."""
+class Running(NamedTuple):
+    port: int
+    token: Optional[str]   # what its API asks for (api/guard.py)
+
+
+def running_instance(data_root: Path) -> Optional[Running]:
+    """Another Tower 2 running on this data folder, if one is: its process lives and its API says this folder."""
     try:
         info = json.loads(instance_file(data_root).read_text(encoding='utf-8'))
-        pid, port = int(info['pid']), int(info['port'])
-    except (OSError, ValueError, KeyError, TypeError):
+        pid, port, token = int(info['pid']), int(info['port']), info.get('token')
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
     if pid == os.getpid() or not psutil.pid_exists(pid):
         return None
     try:
-        with urllib.request.urlopen(f'http://{HOST}:{port}{API_PREFIX}/health', timeout=3) as r:
+        request = urllib.request.Request(f'http://{HOST}:{port}{API_PREFIX}/health', headers=_token_header(token))
+        with urllib.request.urlopen(request, timeout=3) as r:
             served = Path(json.loads(r.read())['data_root'])
     except (OSError, ValueError, KeyError):
         return None
-    return port if served.resolve() == Path(data_root).resolve() else None
+    return Running(port, token) if served.resolve() == Path(data_root).resolve() else None
 
 
-def hand_over(port: int, package: Optional[Path]) -> None:
-    """Ask the Tower 2 on `port` to open the package (or only to show itself)."""
+def _token_header(token: Optional[str]) -> dict:
+    return {TOKEN_HEADER: token} if token else {}
+
+
+def hand_over(running: Running, package: Optional[Path]) -> None:
+    """Ask the Tower 2 running on this folder to open the package (or only to show itself)."""
     body = json.dumps({'package': str(package.resolve()) if package else None}).encode('utf-8')
     if sys.platform == 'win32':
         # Windows lets only the process the user just started take the foreground: pass that on
         ctypes.windll.user32.AllowSetForegroundWindow(ASFW_ANY)
-    request = urllib.request.Request(f'http://{HOST}:{port}{API_PREFIX}/window/show', data=body, method='POST',
-                                     headers={'Content-Type': 'application/json'})
+    request = urllib.request.Request(f'http://{HOST}:{running.port}{API_PREFIX}/window/show', data=body, method='POST',
+                                     headers={'Content-Type': 'application/json', **_token_header(running.token)})
     with urllib.request.urlopen(request, timeout=HAND_OVER_TIMEOUT_S):
         pass
 
@@ -289,13 +334,14 @@ def main(argv: Optional[list] = None) -> int:
             backend = build_backend(args.data_root)
         except DataFolderRefused as e:
             raise CannotStart(str(e)) from e   # the reason, not a traceback
-        # Only now: a refused folder (v1's, say) is never written to
+        # Only now: a refused folder (for example, v1's) is never written to
         log = start_logging(backend.data_root / LOGS)
+        backend.tidy()
         version = app_version()
         running = None if args.dev else running_instance(backend.data_root)
         if running is not None:
             hand_over(running, args.package)
-            logger.info('handed %s to the Tower 2 already open on port %s', args.package or 'the start', running)
+            logger.info('handed %s to the Tower 2 already open on port %s', args.package or 'the start', running.port)
             return 0
         logger.info('%s %s (build %s), engine %s, data folder %s', version.name, version.version, version.build,
                     backend.engine_version, backend.data_root)
@@ -311,11 +357,13 @@ def main(argv: Optional[list] = None) -> int:
         return 1
 
     webview.settings['ALLOW_DOWNLOADS'] = True   # exports are downloaded from the window
+    bridge = WindowBridge()
     window = webview.create_window(app_version().name, url, width=1440, height=900, min_size=(1024, 640),
-                                   js_api=WindowBridge())
+                                   js_api=bridge)
+    window.events.closing += bridge._on_closing
     server.app.state.window = window
     if not args.dev:
-        record_instance(backend.data_root, server.port)
+        record_instance(backend.data_root, server.port, server.app.state.token)
     try:
         # Kept between starts, in the data folder (with the port fixed by the folder, the page's origin)
         webview.start(private_mode=False, storage_path=str(backend.data_root / WINDOW))
@@ -333,7 +381,9 @@ def main(argv: Optional[list] = None) -> int:
 
 def serve(backend, args):
     """Start the API (and the built frontend, unless --dev); give the server and the address the window opens."""
-    app = create_app(backend)
+    # The installed window's API answers only callers holding this run's token (api/guard.py). In
+    # development Vite serves the page and can't hand it over, so there is none.
+    app = create_app(backend, token=None if args.dev else secrets.token_urlsafe(32))
     add_window_route(app)   # before the frontend's routes, which answer every other path
     if args.dev:
         port, url = DEV_API_PORT, DEV_SERVER
@@ -341,7 +391,7 @@ def serve(backend, args):
         dist = frontend_dist()
         if dist is None:
             raise FrontendNotBuilt('no frontend/dist: run `npm run build` in frontend/, or use --dev')
-        serve_frontend(app, dist, API_PREFIX)
+        serve_frontend(app, dist, API_PREFIX, app.state.token)
         port = port_for(backend.data_root)
         url = f'http://{HOST}:{port}/'
     server = start_server(app, port)

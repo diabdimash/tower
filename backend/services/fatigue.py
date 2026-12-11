@@ -207,7 +207,7 @@ class FatigueService:
         data = self.flaws.histogram_data(assessment.histogram.fingerprint)
         result = engine_assess(assessment.inputs.to_engine(),
                                data.to_engine(assessment.histogram.water_depth_ft, assessment.histogram.zone))
-        if _canonical(results_of(result)) != _canonical(assessment.results):
+        if _canonical(results_of(result)) != _canonical(assessment.results.as_stored()):
             raise HistoryUnavailable(
                 f'assessment {assessment_id} no longer reproduces its stored results '
                 f'(made by engine {assessment.engine_version}, this is {ENGINE_VERSION})')
@@ -227,4 +227,6 @@ def results_of(result) -> Dict[str, Any]:
 
 
 def _canonical(values: Dict[str, Any]) -> str:
-    return json.dumps(values, sort_keys=True)   # NaN compares equal as text, unlike as floats
+    # NaN compares equal as text, unlike as floats. Empty values are left out: an assessment that
+    # came in a package carries every field the results model names, given or not.
+    return json.dumps({k: v for k, v in values.items() if v is not None}, sort_keys=True)

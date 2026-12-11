@@ -1,6 +1,6 @@
 # backend/services/v1_comparison.py
 """
-Re-run with v2 (M3 slice 6): assess every imported scan with v2 and compare
+Re-run with v2: assess every imported scan with v2 and compare
 each answer v1 showed with v2's, on the inputs v1 used.
 
 Each scan is assessed with its current inputs (reusing an assessment that is

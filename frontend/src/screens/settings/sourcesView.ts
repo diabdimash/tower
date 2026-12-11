@@ -1,4 +1,4 @@
-// The histogram sources page's logic, apart from React (M9 slice 8): which flaws hold a histogram from
+// The histogram sources page's logic, apart from React: which flaws hold a histogram from
 // a source (named under it, or read from its folder), the depths and zones it offers with how many
 // flaws use each, and the flaws whose histogram came from no source added here.
 import type { FlawRow, HistogramSource, SourceDepth } from "../../api/client.ts";
