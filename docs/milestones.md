@@ -572,9 +572,11 @@ Done as:
   - from inside, or through an open end, the cell under the pointer is found where the ray meets the bore, so hovering and picking work there as outside.
 
 
-## M11 — Ship v2 (planned)
+## M11 — Ship v2 (done)
 
 v2 as an installed desktop app that engineers use in place of v1: one installer, their v1 work brought across on request, `.corr` and `.flaw` files opening in it, and updates through the channel v1 already reads. ADR 0005 holds v2's release until its screens cover the main workflows; with M9 and M10 they do.
+
+As released (2.0.1, see M12 step 11): for now Tower 2 runs as a separate app beside v1, not in its place. It has its own update file, and v1's `latest.json` stays on 1.0.7 until Tower 2 is proven.
 
 Decided (2026-12-05):
 - **Side by side.**
@@ -718,12 +720,13 @@ Slices, in order, each verifiable on its own:
      | Start, launch to the window shown | - | 4.7-6.5 s |
 
    - Memory (working set) in build 5: at rest after starting 590 MB, of which Tower 2's own process 200 MB and the window's six WebView2 processes 390 MB; 1.0 GB with both scans opened (the readings are held in the page, as M4 chose), and it stays there while the screen is open. M4 recorded no memory to compare with.
-7. **Release.**
+7. **Release** (done as 2.0.1 in M12 step 11).
    - Build the installer.
    - With the engineer's go-ahead: copy it to the shared drive and add its entry to `latest.json`.
    - Tag the commit `v2.0.0` and push.
+   - Done as: 2.0.0 was built, copied to the shared drive and tagged, but never announced. After M12 the release went out as 2.0.1, with its own `latest-tower2.json` in place of v1's `latest.json`.
 
-## M12 — Redesign after review (in progress)
+## M12 — Redesign after review (done)
 
 The engineer reviewed every screen in the built window and asked for changes screen by screen. No calculation changed, except the lowest remaining life's sensitivity rule (CHANGELOG). The direction:
 - Home's one job is choosing an analysis.
@@ -760,3 +763,5 @@ The engineer reviewed every screen in the built window and asked for changes scr
 11. **Release 2.0.1** — 2.0.0 was tagged and its installer copied in M11 but never announced, so this release is 2.0.1 (the engine is 2.0.1 too).
    - A separate app beside Tower 1.0.7, as above: its own update file, v1's `latest.json` untouched. Tower 2 still opens a double-clicked `.corr` (the engineer's choice); v1 gets it back if Tower 2 is uninstalled.
    - Built with `tower2.py release`: 44 modules compiled; the built app started on a scratch data folder, served its API and drew Home.
+   - Published (2026-12-11): `Setup_Tower2_2.0.1.exe` (build 10, 54 MB) and `latest-tower2.json` with its sha256, on the shared drive; v1's `latest.json` byte-for-byte unchanged. `main` and the `v2.0.1` tag pushed.
+   - Installed on the engineer's laptop for all users, beside v1 1.0.7, with the try-out data folder copied in as its data. The installed app reported 2.0.1, engine 2.0.1 and schema 20 over it.
