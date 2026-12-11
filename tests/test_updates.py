@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
+from backend.app_version import app_version
 from backend.services import updates
 from backend.services.updates import NoUpdate, check, entry, newer, show_installer
 from backend.wiring import build_backend
@@ -123,10 +124,10 @@ def test_no_installer_to_show(tmp_path, monkeypatch):
 
 def test_the_api(tmp_path, monkeypatch):
     client = TestClient(create_app(build_backend(tmp_path / 'v2')))
-    monkeypatch.setenv(updates.UPDATE_FILE_ENV, str(write(tmp_path / 'latest.json', entry('2.0.1', 'gone.exe', ['A']))))
+    monkeypatch.setenv(updates.UPDATE_FILE_ENV, str(write(tmp_path / 'latest.json', entry('99.0.0', 'gone.exe', ['A']))))
     body = client.get('/api/update').json()
-    assert body['current'] == '2.0.0' and body['update']['version'] == '2.0.1' and body['update']['notes'] == ['A']
+    assert body['current'] == app_version().version and body['update']['version'] == '99.0.0' and body['update']['notes'] == ['A']
     r = client.post('/api/update/installer')
     assert r.status_code == 409 and r.json()['error'] == 'NoUpdate'
     monkeypatch.setenv(updates.UPDATE_FILE_ENV, str(tmp_path / 'none.json'))
-    assert client.get('/api/update').json() == {'current': '2.0.0', 'update': None}
+    assert client.get('/api/update').json() == {'current': app_version().version, 'update': None}

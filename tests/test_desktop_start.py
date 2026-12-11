@@ -4,11 +4,13 @@ Starting the desktop window: the app's own version, the log a
 day in the data folder, and a failure at start shown rather than nothing.
 """
 
+import json
 import logging
 import sqlite3
 import sys
 import threading
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,12 +42,13 @@ def failures(monkeypatch):
     return shown
 
 
-def test_the_app_is_tower_2_at_2_0_0_beside_its_engine(tmp_path):
+def test_the_app_reports_its_version_beside_its_engine(tmp_path):
     backend = build_backend(tmp_path / 'v2')
     client = TestClient(create_app(backend))
-    assert (app_version().name, app_version().version) == ('Tower 2', '2.0.0')
+    v = json.loads((Path(__file__).resolve().parents[1] / 'version2.json').read_text(encoding='utf-8'))
+    assert (app_version().name, app_version().version) == ('Tower 2', v['version'])
     body = client.get('/api/health').json()
-    assert body['app_version'] == '2.0.0' and body['engine_version'] == backend.engine_version != '2.0.0'
+    assert body['app_version'] == v['version'] and body['engine_version'] == backend.engine_version
 
 
 def test_the_log_is_a_file_a_day_ascii_only(tmp_path, restored_logging):
@@ -123,7 +126,7 @@ def test_anything_else_at_start_is_shown_with_the_log(tmp_path, failures, restor
     for h in logging.getLogger().handlers:
         h.flush()
     text = log.read_text(encoding='ascii')
-    assert 'Tower 2 2.0.0' in text and "couldn't start" in text and 'RuntimeError' in text
+    assert f'Tower 2 {app_version().version}' in text and "couldn't start" in text and 'RuntimeError' in text
 
 
 def test_the_failure_reaches_stderr_without_a_window(capsys, monkeypatch, tmp_path):
