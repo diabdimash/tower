@@ -1,89 +1,387 @@
-// Home (M9 slice 2): ways to start, the job running now, v1's work when there is some to bring in (M11), one panel per module (how its scans or
-// flaws stand by remaining life, what needs assessing, its batches) and the recent jobs. The counts
-// and levels come from the backend (/api/home), as a batch's summary does; a module added later
-// gets a panel of its own.
-import { AlertTriangle, FileSpreadsheet, Loader2, Package, Plus, ScanLine, Spline, Upload } from "lucide-react";
+// Home (Home design D, 2026-12): the analyses, one card each, grouped by the damage they assess. A
+// card that works in this version shows its latest work as an engineering drawing (Local metal loss:
+// the wall through the window that governs the latest assessed scan, a probe walking it; Fatigue
+// crack growth: the latest assessed flaw in its wall, as it starts and as it fails, or an example
+// until there is one), what it does, and ways to start. A planned one shows what it will assess as a
+// drawing and says it is not in this version. Then v1's work to bring in, when there is some, and the
+// recent jobs.
+import { ChartSpline, CircleDot, Atom, Pause, Play, Ruler, ScanLine, Spline, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 
-import { api, data, importScan, type Schemas } from "@/api/client";
+import { api, data, fetchAssessmentResults, fetchWindow, importScan, type CheckName, type Schemas, type WindowView } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { leaveTo } from "@/lib/leaving";
 import { openPackage } from "@/lib/openPackage";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
+import { NewBatch } from "@/screens/batches/BatchList";
 import { ImportJointList } from "@/screens/flawBatches/ImportJointList";
-import { failureLabel } from "@/screens/flaws/listState";
+import { failureLabel, LOCATION_LABEL } from "@/screens/flaws/listState";
 import { NewFlaw } from "@/screens/flaws/NewFlaw";
 import { ACCEPT, Uploads, useImports } from "@/screens/imports";
+import { lastActivity, when as ago } from "@/screens/scanList/lists";
+import { CHECK_NAME, LEVEL_TEXT } from "@/screens/scanList/ScanPreview";
 import { V1Offer } from "@/screens/v1import/V1Offer";
 
-type HomeData = Schemas["Home"];
+import { DRAWING_CSS, PLANNED_CAPTIONS, PLANNED_DRAWINGS } from "./drawings";
+import { FlawDrawing, type FlawShape } from "./FlawDrawing";
+import { probeMetres, useProbe, WallProfile } from "./WallProfile";
+
 type Job = Schemas["JobActivity"];
-type Split = { red: number; amber: number; ok: number; rest: number };
+type ScanRow = Schemas["BatchRow"];
+type FlawRow = Schemas["FlawRow"];
 
 const count = new Intl.NumberFormat("en-US");
 const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const SHOWN = 5;   // batches listed per module
+const mm = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const ratio = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+type Planned = { key: string; title: string; what: string; std: string; icon: LucideIcon; text: string };
+const PLANNED: Record<string, Planned> = {
+  gml: { key: "General metal loss", title: "General metal loss", what: "Uniform thinning", std: "API 579 Part 4", icon: Ruler, text: "Average thickness against the minimum required, for wall loss spread over a large area." },
+  pitting: { key: "Pitting", title: "Pitting corrosion", what: "Pit couples", std: "API 579 Part 6", icon: CircleDot, text: "Widespread, localised or clustered pits, judged by pit couples, depth and spacing." },
+  fad: { key: "Fracture assessment", title: "Crack-like flaws", what: "Fracture", std: "API 579 Part 9", icon: ChartSpline, text: "Failure assessment diagram for a crack-like flaw at one point in time, without growth." },
+  hydrogen: { key: "Hydrogen damage", title: "Hydrogen blisters and HIC", what: "Hydrogen damage", std: "API 579 Part 7", icon: Atom, text: "Hydrogen blisters and hydrogen-induced cracking in carbon steel, from UT mapping." },
+};
 
 export function Home() {
   const [, navigate] = useLocation();
   const go = (to: string) => void leaveTo(navigate, to);
   const home = useApi(() => data(api.GET("/api/home")));
+  const scans = useApi(() => data(api.GET("/api/scans/overview")));
+  const flaws = useApi(() => data(api.GET("/api/flaws/overview")));
   const health = useApi(() => data(api.GET("/api/health")));
   const jobs = useJobs();
   const flawBatches = useApi(() => data(api.GET("/api/flaw-batches")));
-  const [making, setMaking] = useState(false);
-  const [joints, setJoints] = useState(false);
-  const imports = useImports(importScan, home.reload);
+  const [dialog, setDialog] = useState<"flaw" | "joints" | "batch" | null>(null);
+  const imports = useImports(importScan, () => {
+    home.reload();
+    scans.reload();
+  });
 
   const folder = health.state === "ready" ? health.value.data_root.split(/[\\/]/).filter(Boolean).pop() : null;
-  const running = jobs?.find((j) => j.state === "running" || j.state === "queued") ?? null;
+  const corrosion = home.state === "ready" ? home.value.corrosion : null;
+  const fatigue = home.state === "ready" ? home.value.fatigue : null;
+  const latestScan = scans.state === "ready" ? latestAssessed(scans.value.groups.flatMap((g) => g.rows)) : undefined;
+  const latestFlaw = flaws.state === "ready" ? latestFlawOf(flaws.value.groups.flatMap((g) => g.rows)) : undefined;
+  const importFiles = () => pickFile(ACCEPT, (f) => void imports.importFiles([f]), true, (all) => void imports.importFiles(all));
 
   return (
     <div className="flex min-h-full flex-col">
+      <style>{DRAWING_CSS + HOME_CSS}</style>
       <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
         <b className="font-semibold">Home</b>
         {folder && <span className="font-mono text-xs text-muted-foreground" title={health.state === "ready" ? health.value.data_root : undefined}>{folder}</span>}
         <span className="flex-1" />
         <Button variant="outline" size="sm" onClick={() => pickFile(".corr,.flaw", (f) => openPackage({ file: f }))}>
-          <Package />
           Open package…
         </Button>
       </header>
 
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-6">
-        <section aria-label="Start" className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          <Start icon={<Upload />} title="Import scans" text="CSV, Excel or DAQ files, as scans on their own" onClick={() => pickFile(ACCEPT, (f) => void imports.importFiles([f]), true, (all) => void imports.importFiles(all))} />
-          <Start icon={<FileSpreadsheet />} title="Import joint list" text="One flaw per row, as a flaw batch" onClick={() => setJoints(true)} />
-          <Start icon={<Plus />} title="New flaw" text="One crack, entered by hand" onClick={() => setMaking(true)} />
-          <JobCard job={running} last={jobs?.[0] ?? null} onOpen={(j) => openJob(j, go)} />
-        </section>
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-semibold">Analyses</h1>
+          <span className="text-muted-foreground">Open one to see its scans, batches and results.</span>
+        </div>
         {imports.uploads.length > 0 && <Uploads uploads={imports.uploads} busy={imports.busy} onClose={imports.clear} />}
-        <V1Offer onImported={home.reload} />
+        <V1Offer
+          onImported={() => {
+            home.reload();
+            scans.reload();
+          }}
+        />
 
-        {home.state === "failed" && <p className="text-destructive">Couldn't load how the modules stand: {home.error.message}</p>}
-        {home.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
-        {home.state === "ready" && (
-          <section className="grid grid-cols-[repeat(auto-fit,minmax(460px,1fr))] items-start gap-4">
-            <CorrosionPanel home={home.value} go={go} />
-            <FatiguePanel home={home.value} go={go} />
-          </section>
-        )}
+        <Group title="Metal loss">
+          <Card
+            icon={ScanLine}
+            tone="corrosion"
+            title="Local metal loss"
+            what="Corrosion"
+            std="API 579 Part 5"
+            onOpen={() => go("/scans")}
+            text="Remaining life of a pipe wall from ultrasonic thickness grids: collapse, burst, CF bottom and CF top."
+            facts={corrosion && `${count.format(corrosion.summary.scans)} ${corrosion.summary.scans === 1 ? "scan" : "scans"} in ${count.format(corrosion.groups.filter((g) => g.id).length)} batches${corrosion.summary.needs_assessing ? ` · ${count.format(corrosion.summary.needs_assessing)} need assessing` : ""}`}
+            actions={[
+              ["Import scans", importFiles],
+              ["New batch", () => setDialog("batch")],
+              ["Open package…", () => pickFile(".corr", (f) => openPackage({ file: f }))],
+            ]}
+          >
+            {scans.state === "ready" && (latestScan ? <LatestScan row={latestScan} go={go} /> : <NothingYet text="No assessed scan yet. Import scans and assess one: its wall shows here." />)}
+            {scans.state === "loading" && <div className="h-[230px] animate-pulse rounded-[4px] bg-hover" />}
+          </Card>
+          <PlannedCard p={PLANNED.gml!} />
+          <PlannedCard p={PLANNED.pitting!} />
+        </Group>
+
+        <Group title="Cracks and material damage">
+          <Card
+            icon={Spline}
+            tone="fatigue"
+            title="Fatigue crack growth"
+            what="Weld flaws"
+            std="BS 7910"
+            onOpen={() => go("/flaws")}
+            text="Fatigue crack growth of weld flaws under a stress histogram, with a fracture check each cycle."
+            facts={fatigue && `${count.format(fatigue.summary.flaws)} ${fatigue.summary.flaws === 1 ? "flaw" : "flaws"} in ${count.format(fatigue.groups.filter((g) => g.id).length)} flaw batches${fatigue.summary.needs_assessing ? ` · ${count.format(fatigue.summary.needs_assessing)} need assessing` : ""}`}
+            actions={[
+              ["New flaw", () => setDialog("flaw")],
+              ["Import joint list", () => setDialog("joints")],
+              ["Open package…", () => pickFile(".flaw", (f) => openPackage({ file: f }))],
+            ]}
+          >
+            {flaws.state === "ready" && <LatestFlaw row={latestFlaw ?? null} go={go} />}
+            {flaws.state === "loading" && <div className="h-[230px] animate-pulse rounded-[4px] bg-hover" />}
+          </Card>
+          <PlannedCard p={PLANNED.fad!} />
+          <PlannedCard p={PLANNED.hydrogen!} />
+        </Group>
 
         <Recent jobs={jobs} go={go} />
       </div>
 
-      {making && (
+      {dialog === "flaw" && (
         <NewFlaw
           batches={flawBatches.state === "ready" ? flawBatches.value : []}
           batchId={null}
-          count={home.state === "ready" ? home.value.fatigue.summary.flaws : 0}
-          onClose={() => setMaking(false)}
+          count={fatigue?.summary.flaws ?? 0}
+          onClose={() => setDialog(null)}
           onMade={(id) => go(`/flaws/${id}`)}
         />
       )}
-      {joints && <ImportJointList onClose={() => setJoints(false)} onImported={(b) => go(`/flaw-batches/${b.id}`)} />}
+      {dialog === "joints" && <ImportJointList onClose={() => setDialog(null)} onImported={(b) => go(`/flaw-batches/${b.id}`)} />}
+      {dialog === "batch" && <NewBatch onClose={() => setDialog(null)} onMade={(b) => go(`/batches/${b.id}`)} />}
+    </div>
+  );
+}
+
+const HOME_CSS = `
+.flaw .lbl{stroke:var(--surface)}
+.plan .flaw .lbl{stroke:var(--muted)}
+.dv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font:400 11px/14px var(--font-mono)}
+.dv dt{font:italic 400 11px/14px var(--font-sans);color:var(--muted-foreground)}
+.dv dd{margin:0;text-align:right;color:var(--foreground)}
+.dv dt sub{font-size:8px;line-height:0}
+.dvu{font:400 10px/14px var(--font-mono);color:var(--muted-foreground);text-align:right;margin-top:4px}
+`;
+
+/** The scan most recently made or assessed among those with an answer. */
+function latestAssessed(rows: ScanRow[]): ScanRow | null {
+  const assessed = rows.filter((r) => r.assessment && r.lowest_remaining_life_years != null);
+  return assessed.reduce<ScanRow | null>((best, r) => (!best || lastActivity(r) > lastActivity(best) ? r : best), null);
+}
+
+/** The flaw most recently assessed, else the most recently made one with a crack to draw. */
+function latestFlawOf(rows: FlawRow[]): FlawRow | null {
+  const drawable = rows.filter((r) => r.initial_a_mm != null && r.initial_2c_mm != null && r.wall_thickness_mm != null);
+  const key = (r: FlawRow) => r.answer?.created_at ?? r.created_at;
+  return drawable.reduce<FlawRow | null>((best, r) => (!best || key(r) > key(best) ? r : best), null);
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="t-label">{title}</h2>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-stretch gap-4">{children}</div>
+    </section>
+  );
+}
+
+function Card(props: {
+  icon: LucideIcon;
+  tone: "corrosion" | "fatigue";
+  title: string;
+  what: string;
+  std: string;
+  onOpen: () => void;
+  text: string;
+  facts: string | null | false;
+  actions: [string, () => void][];
+  children: ReactNode;
+}) {
+  const { icon: Icon, tone, title, what, std, onOpen, text, facts, actions, children } = props;
+  return (
+    <article className="flex flex-col overflow-hidden rounded-md border bg-surface">
+      <div className="flex items-start gap-3 p-4 pb-3">
+        <span className={cn("grid size-7 shrink-0 place-items-center rounded-[4px] text-surface [&_svg]:size-4", tone === "corrosion" ? "bg-mod-corrosion" : "bg-mod-fatigue")}>
+          <Icon />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold">{title}</h3>
+          <p className="text-xs text-muted-foreground">
+            {what} · <span className="font-mono">{std}</span>
+          </p>
+        </div>
+        <Button size="sm" onClick={onOpen}>
+          Open
+        </Button>
+      </div>
+      <div className="mx-4 rounded-[4px] border p-3">{children}</div>
+      <div className="flex flex-1 flex-col gap-1 px-4 py-3">
+        <p className="text-[13px] text-ink-2">{text}</p>
+        {facts && <p className="text-xs text-muted-foreground">{facts}</p>}
+      </div>
+      <div className="grid grid-cols-3 gap-2 border-t px-4 py-3">
+        {actions.map(([label, act]) => (
+          <Button key={label} variant="outline" size="sm" onClick={act} className="truncate">
+            {label}
+          </Button>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function PlannedCard({ p }: { p: Planned }) {
+  const Icon = p.icon;
+  return (
+    <article className="plan flex flex-col overflow-hidden rounded-md border border-dashed bg-muted/40">
+      <div className="flex items-start gap-3 p-4 pb-3">
+        <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border border-dashed text-muted-foreground [&_svg]:size-4">
+          <Icon />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-ink-2">{p.title}</h3>
+          <p className="text-xs text-muted-foreground">
+            {p.what} · <span className="font-mono">{p.std}</span>
+          </p>
+        </div>
+        <span className="t-label mt-1">Planned</span>
+      </div>
+      <div className="mx-4 rounded-[4px] border border-dashed p-3 opacity-80">
+        <div dangerouslySetInnerHTML={{ __html: PLANNED_DRAWINGS[p.key] ?? "" }} />
+        <p className="mt-2 text-[11px] text-muted-foreground" dangerouslySetInnerHTML={{ __html: PLANNED_CAPTIONS[p.key] ?? "" }} />
+      </div>
+      <p className="flex-1 px-4 py-3 text-[13px] text-muted-foreground">{p.text}</p>
+      <p className="border-t border-dashed px-4 py-3 text-xs text-muted-foreground">Not in this version. It will appear here when released.</p>
+    </article>
+  );
+}
+
+function NothingYet({ text }: { text: string }) {
+  return <p className="grid h-[200px] place-items-center px-6 text-center text-xs text-muted-foreground">{text}</p>;
+}
+
+/** The latest assessed scan's wall through the window that governs its lowest answer. */
+function LatestScan({ row, go }: { row: ScanRow; go: (to: string) => void }) {
+  const [state, setState] = useState<{ view: WindowView; check: string; tmin: number | null } | "loading" | "failed">("loading");
+  const [probe, toggle] = useProbe();
+  const assessmentId = row.assessment!.assessment_id;
+  useEffect(() => {
+    let stop = false;
+    (async () => {
+      const results = await fetchAssessmentResults(assessmentId);
+      const lowest = results.checks.filter((c) => c.ran && c.remaining_life_years != null && c.window_num != null).sort((a, b) => a.remaining_life_years! - b.remaining_life_years!)[0];
+      if (!lowest) throw new Error("no window");
+      const view = await fetchWindow(assessmentId, lowest.check as CheckName, lowest.window_num!);
+      const tr = view.values["tr"];
+      if (!stop) setState({ view, check: lowest.check, tmin: typeof tr === "number" ? tr : null });
+    })().catch(() => !stop && setState("failed"));
+    return () => {
+      stop = true;
+    };
+  }, [assessmentId]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 items-baseline gap-2 text-xs">
+        <span className="t-label shrink-0">Latest</span>
+        <button type="button" className="min-w-0 truncate text-link hover:underline" title={`Open ${row.scan.name}`} onClick={() => go(`/scans/${row.scan.id}/assessment`)}>
+          {row.scan.name}
+        </button>
+        <span className="flex-1" />
+        <span className="shrink-0 text-muted-foreground">{typeof state === "object" ? `Window ${state.view.window_num} · ` : ""}{ago(lastActivity(row))}</span>
+      </div>
+      {state === "loading" && <div className="h-[170px] animate-pulse rounded-[2px] bg-hover" />}
+      {state === "failed" && <NothingYet text="This scan's window can't be drawn: its readings have changed since it was assessed." />}
+      {typeof state === "object" && <WallProfile view={state.view} tmin={state.tmin} probe={probe} />}
+      <div className="flex items-center gap-2 text-xs whitespace-nowrap">
+        {typeof state === "object" && (
+          <>
+            <Button variant="ghost" size="icon" className="size-6" title={probe.playing ? "Pause the probe" : "Walk the probe along the wall"} onClick={toggle}>
+              {probe.playing ? <Pause /> : <Play />}
+            </Button>
+            <span className="font-mono tabular-nums">{probeMetres(state.view, probe)}</span>
+            <span className="h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-hover">
+              <i className="block h-full bg-series-1" style={{ width: `${probe.at * 100}%` }} />
+            </span>
+          </>
+        )}
+        <span className={cn(typeof state !== "object" && "ml-auto")}>
+          Lowest <b className={cn("font-mono font-medium", LEVEL_TEXT[row.lowest_level ?? ""])}>{years.format(row.lowest_remaining_life_years!)} y</b>
+          {typeof state === "object" && ` · ${CHECK_NAME[state.check] ?? state.check}`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const EXAMPLE: FlawShape = { a: 4.5, twoC: 12.1, p: 6.1, wall: 25.4, location: "EMB" };
+
+/** The latest assessed flaw in its wall, as it starts and (dashed) as it fails; an example until there is one. */
+function LatestFlaw({ row, go }: { row: FlawRow | null; go: (to: string) => void }) {
+  const shape: FlawShape = row
+    ? {
+        a: row.initial_a_mm!,
+        twoC: row.initial_2c_mm!,
+        p: row.embedment_p_mm ?? 0,
+        wall: row.wall_thickness_mm!,
+        location: row.crack_location ?? "EXT",
+        ...(row.answer?.final_a_mm != null && row.answer.final_2c_mm != null ? { final: { a: row.answer.final_a_mm, twoC: row.answer.final_2c_mm } } : {}),
+      }
+    : EXAMPLE;
+  const embedded = shape.location === "EMB" || shape.location === "EPL";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 items-baseline gap-2 text-xs">
+        <span className="t-label shrink-0">{row ? "Latest" : "Example"}</span>
+        {row ? (
+          <button type="button" className="min-w-0 truncate text-link hover:underline" onClick={() => go(`/flaws/${row.id}`)}>
+            {row.name}
+          </button>
+        ) : (
+          <span className="text-muted-foreground">an embedded flaw</span>
+        )}
+        <span className="flex-1" />
+        <span className="shrink-0 text-muted-foreground">{LOCATION_LABEL[shape.location] ?? shape.location}{row ? ` · ${ago(row.answer?.created_at ?? row.created_at)}` : ""}</span>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_86px] items-center gap-3">
+        <FlawDrawing shape={shape} />
+        <div>
+          <dl className="dv">
+            <dt>B</dt>
+            <dd>{mm.format(shape.wall)}</dd>
+            <dt>a</dt>
+            <dd>{mm.format(shape.a)}</dd>
+            <dt>2c</dt>
+            <dd>{mm.format(shape.twoC)}</dd>
+            {embedded && (
+              <>
+                <dt>p</dt>
+                <dd>{mm.format(shape.p)}</dd>
+              </>
+            )}
+            <dt>a/B</dt>
+            <dd>{ratio.format(shape.a / shape.wall)}</dd>
+            <dt>a/2c</dt>
+            <dd>{ratio.format(shape.a / shape.twoC)}</dd>
+          </dl>
+          <div className="dvu">mm</div>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        {row?.answer ? (
+          <>
+            <span className="text-muted-foreground">{"final" in shape ? "Dashed: the crack when it fails" : ""}</span>
+            <span className="ml-auto whitespace-nowrap">
+              Life <b className={cn("font-mono font-medium", LEVEL_TEXT[row.answer.level ?? ""])}>{row.answer.remaining_life_years == null ? "–" : `${years.format(row.answer.remaining_life_years)} y`}</b> · {failureLabel(row.answer.failure_mode)}
+            </span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">{row ? "Not assessed yet" : "Your latest flaw shows here once you add one."}</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -112,226 +410,6 @@ function useJobs(): Job[] | null {
   return jobs;
 }
 
-function Start({ icon, title, text, onClick }: { icon: ReactNode; title: string; text: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="flex flex-col gap-1 rounded-md border bg-surface p-4 text-left hover:border-line-strong hover:bg-muted [&_svg]:size-4">
-      <span className="flex items-center gap-2 font-medium">
-        {icon}
-        {title}
-      </span>
-      <span className="text-xs text-muted-foreground">{text}</span>
-    </button>
-  );
-}
-
-function JobCard({ job, last, onOpen }: { job: Job | null; last: Job | null; onOpen: (j: Job) => void }) {
-  if (!job) {
-    return (
-      <div className="flex flex-col justify-center gap-1 rounded-md border border-dashed p-4 text-xs text-muted-foreground">
-        <span className="text-sm text-ink-2">Nothing running</span>
-        {last && <span className="truncate">Last: {jobTitle(last)} · {when(last.finished_at ?? last.created_at)}</span>}
-      </div>
-    );
-  }
-  const done = job.done + job.failed + job.cancelled;
-  return (
-    <button type="button" onClick={() => onOpen(job)} className="flex items-center gap-3 rounded-md border bg-surface p-4 text-left hover:bg-muted">
-      <Loader2 className="size-4 shrink-0 animate-spin text-link" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate font-medium">{jobTitle(job)}</span>
-        <span className="text-xs text-muted-foreground">
-          {job.state === "queued" ? "waiting to start" : `${count.format(done)} of ${count.format(job.total)}`}
-        </span>
-        <span className="h-1 overflow-hidden rounded-full bg-hover">
-          <span className="block h-full bg-link" style={{ width: `${job.total ? (done / job.total) * 100 : 0}%` }} />
-        </span>
-      </span>
-    </button>
-  );
-}
-
-function CorrosionPanel({ home, go }: { home: HomeData; go: (to: string) => void }) {
-  const c = home.corrosion;
-  const s = c.summary;
-  const batches = c.groups.filter((g) => g.id).length;
-  const needs = [s.stale && `${s.stale} stale`, s.older_engine && `${s.older_engine} by an older engine`, s.failed && `${s.failed} failed`, s.not_assessed && `${s.not_assessed} never assessed`].filter(Boolean);
-  return (
-    <Module
-      kind="corrosion"
-      title="Corrosion"
-      what={`Local metal loss · ${count.format(s.scans)} scans in ${count.format(batches)} ${batches === 1 ? "batch" : "batches"}`}
-      open={{ label: "Open scans", to: "/scans" }}
-      split={{ red: s.red, amber: s.amber, ok: s.ok, rest: s.scans - s.red - s.amber - s.ok }}
-      restLabel={s.no_inputs === s.scans - s.red - s.amber - s.ok ? "without inputs" : "without an answer"}
-      limits={home.limits}
-      needs={s.needs_assessing > 0 ? `${count.format(s.needs_assessing)} ${s.needs_assessing === 1 ? "scan needs" : "scans need"} assessing: ${needs.join(", ")}` : null}
-      head={["Batch", "Scans"]}
-      rows={c.groups.slice(0, SHOWN).map((g) => ({
-        key: g.id ?? "none",
-        name: g.name,
-        state: groupState([g.summary.stale && `${g.summary.stale} stale`, g.summary.failed && `${g.summary.failed} failed`, g.summary.older_engine && `${g.summary.older_engine} older engine`, g.summary.not_assessed && `${g.summary.not_assessed} not assessed`]),
-        n: g.summary.scans,
-        split: { red: g.summary.red, amber: g.summary.amber, ok: g.summary.ok, rest: g.summary.scans - g.summary.red - g.summary.amber - g.summary.ok },
-        lowest: g.summary.lowest ? { years: g.summary.lowest.remaining_life_years, level: g.summary.lowest.level, of: g.summary.lowest.name } : null,
-        to: g.id ? `/batches/${g.id}` : "/scans?batch=none",
-      }))}
-      foot={[c.groups.length > SHOWN && `${c.groups.length - SHOWN} more batches`, c.empty_batches > 0 && `${c.empty_batches} empty ${c.empty_batches === 1 ? "batch" : "batches"} not shown`]}
-      go={go}
-    />
-  );
-}
-
-function FatiguePanel({ home, go }: { home: HomeData; go: (to: string) => void }) {
-  const f = home.fatigue;
-  const s = f.summary;
-  const batches = f.groups.filter((g) => g.id).length;
-  const needs = [s.stale && `${s.stale} stale`, s.older_engine && `${s.older_engine} by an older engine`, s.never && `${s.never} never assessed`].filter(Boolean);
-  return (
-    <Module
-      kind="fatigue"
-      title="Fatigue"
-      what={`Crack growth · BS 7910 · ${count.format(s.flaws)} flaws in ${count.format(batches)} flaw ${batches === 1 ? "batch" : "batches"}`}
-      open={{ label: "Open flaws", to: "/flaws" }}
-      split={{ red: s.red, amber: s.amber, ok: s.ok, rest: s.flaws - s.red - s.amber - s.ok }}
-      restLabel={s.not_ready === s.flaws - s.red - s.amber - s.ok ? "not ready" : "without an answer"}
-      limits={home.limits}
-      needs={s.needs_assessing > 0 ? `${count.format(s.needs_assessing)} ${s.needs_assessing === 1 ? "flaw needs" : "flaws need"} assessing: ${needs.join(", ")}` : null}
-      head={["Flaw batch", "Flaws"]}
-      rows={f.groups.slice(0, SHOWN).map((g) => ({
-        key: g.id ?? "none",
-        name: g.name,
-        state: groupState([g.summary.stale && `${g.summary.stale} stale`, g.summary.older_engine && `${g.summary.older_engine} older engine`, g.summary.never && `${g.summary.never} not assessed`, g.summary.not_ready && `${g.summary.not_ready} not ready`]),
-        n: g.summary.flaws,
-        split: { red: g.summary.red, amber: g.summary.amber, ok: g.summary.ok, rest: g.summary.flaws - g.summary.red - g.summary.amber - g.summary.ok },
-        lowest: g.summary.lowest ? { years: g.summary.lowest.remaining_life_years, level: g.summary.lowest.level, of: `${g.summary.lowest.name} · ${failureLabel(g.summary.lowest.failure_mode)}` } : null,
-        to: g.id ? `/flaw-batches/${g.id}` : "/flaws",
-      }))}
-      foot={[f.groups.length > SHOWN && `${f.groups.length - SHOWN} more flaw batches`, f.empty_batches > 0 && `${f.empty_batches} empty flaw ${f.empty_batches === 1 ? "batch" : "batches"} not shown`]}
-      go={go}
-    />
-  );
-}
-
-type Row = { key: string; name: string; state: string; n: number; split: Split; lowest: { years: number; level?: string | null; of: string } | null; to: string };
-
-function Module(props: {
-  kind: "corrosion" | "fatigue";
-  title: string;
-  what: string;
-  open: { label: string; to: string };
-  split: Split;
-  restLabel: string;
-  limits: HomeData["limits"];
-  needs: string | null;
-  head: [string, string];
-  rows: Row[];
-  foot: (string | false | 0)[];
-  go: (to: string) => void;
-}) {
-  const { kind, title, what, open, split, restLabel, limits, needs, head, rows, foot, go } = props;
-  const notes = foot.filter(Boolean);
-  return (
-    <article className="overflow-hidden rounded-md border bg-surface">
-      <div className="flex items-center gap-3 p-4 pb-3">
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-[4px] text-surface [&_svg]:size-4", kind === "corrosion" ? "bg-mod-corrosion" : "bg-mod-fatigue")}>
-          {kind === "corrosion" ? <ScanLine /> : <Spline />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">{title}</h2>
-          <p className="truncate text-xs text-muted-foreground">{what}</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => go(open.to)}>
-          {open.label}
-        </Button>
-      </div>
-      <div className="px-4">
-        <SplitBar split={split} className="h-2" />
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-          <Key colour="bg-rl-red" n={split.red} text={`below ${limits.red_below} y`} />
-          <Key colour="bg-rl-amber" n={split.amber} text={`below ${limits.amber_below} y`} />
-          <Key colour="bg-rl-ok" n={split.ok} text={`${limits.amber_below} y or more`} />
-          {split.rest > 0 && <Key colour="bg-line-strong" n={split.rest} text={restLabel} />}
-        </div>
-      </div>
-      {needs && (
-        <div className="mx-4 mt-3 flex items-center gap-2 rounded-[4px] bg-warning px-3 py-2 text-xs text-warning-foreground">
-          <AlertTriangle className="size-3.5 shrink-0" />
-          <span>{needs}. Open a batch to assess them.</span>
-        </div>
-      )}
-      <table className="mt-3 w-full border-t text-[13px]">
-        <thead>
-          <tr className="border-b">
-            <th className="t-label px-4 py-2 text-left">{head[0]}</th>
-            <th className="t-label py-2 pr-3 text-right">{head[1]}</th>
-            <th className="t-label w-24 py-2 pr-3 text-left">Life</th>
-            <th className="t-label w-[40%] py-2 pr-4 text-left">Lowest</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} onClick={() => go(r.to)} className="cursor-pointer border-b last:border-b-0 hover:bg-muted">
-              <td className="max-w-0 px-4 py-2">
-                <div className="truncate font-medium">{r.name}</div>
-                <div className="truncate text-xs text-muted-foreground">{r.state}</div>
-              </td>
-              <td className="py-2 pr-3 text-right font-mono tabular-nums">{count.format(r.n)}</td>
-              <td className="py-2 pr-3">
-                <SplitBar split={r.split} className="h-1.5 w-20" />
-              </td>
-              <td className="max-w-0 py-2 pr-4">
-                {r.lowest ? (
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <span className={cn("shrink-0 font-mono tabular-nums", LEVEL_TEXT[r.lowest.level ?? ""] ?? "")}>{years.format(r.lowest.years)} y</span>
-                    <span className="truncate text-xs text-muted-foreground">{r.lowest.of}</span>
-                  </div>
-                ) : (
-                  <span className="text-xs text-muted-foreground">no answers</span>
-                )}
-              </td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
-                Nothing here yet.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      {notes.length > 0 && <div className="border-t px-4 py-2 text-xs text-muted-foreground">{notes.join(" · ")}</div>}
-    </article>
-  );
-}
-
-const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
-
-function SplitBar({ split, className }: { split: Split; className?: string }) {
-  const total = split.red + split.amber + split.ok + split.rest;
-  if (!total) return <div className={cn("rounded-full bg-hover", className)} />;
-  const parts: [number, string][] = [
-    [split.red, "bg-rl-red"],
-    [split.amber, "bg-rl-amber"],
-    [split.ok, "bg-rl-ok"],
-    [split.rest, "bg-line-strong"],
-  ];
-  return (
-    <div className={cn("flex gap-0.5 overflow-hidden rounded-[2px]", className)} role="img" aria-label={`${split.red} red, ${split.amber} amber, ${split.ok} ok, ${split.rest} without an answer`}>
-      {parts.map(([n, colour]) => n > 0 && <span key={colour} className={cn("h-full", colour)} style={{ flex: `${n} 1 0`, minWidth: 3 }} />)}
-    </div>
-  );
-}
-
-function Key({ colour, n, text }: { colour: string; n: number; text: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span className={cn("size-2 rounded-[2px]", colour)} />
-      <b className="font-mono font-medium tabular-nums">{count.format(n)}</b>
-      {text}
-    </span>
-  );
-}
 
 function Recent({ jobs, go }: { jobs: Job[] | null; go: (to: string) => void }) {
   return (
@@ -432,9 +510,4 @@ function pickFile(accept: string, one: (f: File) => void, multiple = false, many
     else if (files[0]) one(files[0]);
   };
   input.click();
-}
-
-function groupState(parts: (string | false | 0)[]): string {
-  const shown = parts.filter(Boolean);
-  return shown.length ? shown.join(" · ") : "up to date";
 }
