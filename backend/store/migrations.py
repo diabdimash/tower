@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Tuple
 
+from backend.store.assessments import slim_all
 from backend.store.database import Database
 
 
@@ -376,6 +377,14 @@ MIGRATIONS: Tuple[Migration, ...] = (
         "UPDATE presets SET inputs_json = json_set(inputs_json, '$.pipe_type', pipe_type) WHERE pipe_type IS NOT NULL",
         "UPDATE presets SET inputs_json = json_set(inputs_json, '$.collapse_pressure_psi', 1996.0) "
         "WHERE manufacturer IN ('FT-H', 'HMF', 'MR-6') AND json_extract(inputs_json, '$.collapse_pressure_psi') IS NULL",
+    )),
+    Migration(21, 'older_assessments_keep_worst_windows', (
+        # Only a scan's newest five assessments keep every window row (2026-12,
+        # backend.store.assessments.KEEP_FULL); older ones keep each check's worst window
+        # and how many windows it had. Their answers don't change. Frees the rows, not the file.
+        # The 5 is this migration's own: a later change to KEEP_FULL applies from then on.
+        'ALTER TABLE assessments ADD COLUMN window_counts_json TEXT',
+        *slim_all(5),
     )),
 )
 

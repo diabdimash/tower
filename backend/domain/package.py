@@ -18,7 +18,7 @@ Formats 1 and 2 are v1's .corr; v2 writes format 3 onwards, for both kinds.
 
 import re
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -77,6 +77,9 @@ class PackagedAssessment(BaseModel):
 
     assessment: Assessment
     windows: List[WindowSummary]
+    # An older assessment kept with only each check's worst window: how many windows each check had.
+    # None (and left out of the manifest by readers that predate it) when every window is given.
+    window_counts: Optional[Dict[str, int]] = None
 
 
 class PackagedScan(BaseModel):

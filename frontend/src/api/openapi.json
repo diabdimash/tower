@@ -475,6 +475,11 @@
           },
           "state": {
             "$ref": "#/components/schemas/AssessmentState"
+          },
+          "windows_kept": {
+            "default": true,
+            "title": "Windows Kept",
+            "type": "boolean"
           }
         },
         "required": [

@@ -189,11 +189,15 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
           <div className="p-4">
             <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
               <h2 className="text-sm font-semibold">All checks along the pipe</h2>
-              <span className="text-xs text-muted-foreground">click to open the window there, on the check lowest at it</span>
+              {results.windows_kept && <span className="text-xs text-muted-foreground">click to open the window there, on the check lowest at it</span>}
             </div>
-            <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
-              <RemainingLifeChart combined rows={ranRows} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
-            </Suspense>
+            {results.windows_kept ? (
+              <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
+                <RemainingLifeChart combined rows={ranRows} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
+              </Suspense>
+            ) : (
+              <NotKept />
+            )}
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {checks.map((c) => (
                 <CheckCard key={c.check} answer={c} onOpenWindow={onOpenWindow} />
@@ -204,7 +208,7 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
           </div>
         ) : answer && !answer.ran ? (
           <p className="p-4 text-sm text-muted-foreground">{CHECK_NAME[answer.check] ?? answer.check} was not run in this assessment.</p>
-        ) : answer && row ? (
+        ) : answer && (row || !results.windows_kept) ? (
           <div className="grid lg:grid-cols-[240px_minmax(0,1fr)]">
             <aside className="border-b p-4 lg:border-r lg:border-b-0">
               <div className="t-label">Lowest remaining life</div>
@@ -232,11 +236,15 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
             <div className="min-w-0 p-4">
               <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
                 <h2 className="text-sm font-semibold">Remaining life along the pipe</h2>
-                <span className="text-xs text-muted-foreground">click to open the window there</span>
+                {results.windows_kept && <span className="text-xs text-muted-foreground">click to open the window there</span>}
               </div>
-              <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
-                <RemainingLifeChart rows={rowAlone} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
-              </Suspense>
+              {results.windows_kept ? (
+                <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing…</p>}>
+                  <RemainingLifeChart rows={rowAlone} limits={limits} onPick={(check, window) => onOpenWindow({ check, window })} />
+                </Suspense>
+              ) : (
+                <NotKept />
+              )}
             </div>
           </div>
         ) : null}
@@ -246,6 +254,16 @@ function Answer({ results, isNewest, newest, onShowNewest, onOpenWindow: openWin
   );
 }
 
+
+/** An older assessment keeps its answers and each check's lowest window, not every window's remaining life. */
+function NotKept() {
+  return (
+    <p className="rounded-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+      Not kept for this assessment: only a scan's newest five assessments keep every window. Its answers and each check's
+      lowest window are kept. Assess again to see the rest.
+    </p>
+  );
+}
 
 /** One tab: the check's name over its lowest life, all tabs the same width across the strip. */
 function TabButton(props: { selected: boolean; onClick: () => void; name: string; value: string; note?: string; colour?: string; level?: CheckAnswer["level"] | null }) {

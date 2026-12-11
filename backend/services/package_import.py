@@ -253,7 +253,7 @@ class PackageImportService:
             if not self.assessments.exists(assessment_id):
                 self.assessments.save(shared.assessment.model_copy(update={
                     'id': assessment_id, 'scan_id': here_id, 'origin': shared.assessment.origin or origin}),
-                    shared.windows)
+                    shared.windows, shared.window_counts)
         self.v1_imports.add_results([r if params['mode'] == 'merge' else r.model_copy(update={
             'id': uuid.uuid5(_IDS, f'{here_id}/{r.id}').hex, 'scan_id': here_id}) for r in packaged.v1_results])
         if packaged.v1_dataset_id is not None:   # from a v1 package: where it came from in v1, with its notes

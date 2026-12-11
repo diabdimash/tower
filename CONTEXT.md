@@ -57,7 +57,7 @@ _Avoid_: colour class, severity
 ### Assessments
 
 **Assessment**:
-One evaluation of one scan with one set of inputs by one engine version. Once made it never changes; re-running makes a new assessment.
+One evaluation of one scan with one set of inputs by one engine version. Once made its answers never change; re-running makes a new assessment. Only a scan's newest five keep every window's result; an older one keeps its answers and each check's lowest window.
 _Avoid_: analysis, calculation, result
 
 **Headline answer**:

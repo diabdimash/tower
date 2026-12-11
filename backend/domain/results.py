@@ -99,7 +99,8 @@ class AssessmentResults(BaseModel):
     limits: RemainingLifeLimits
     checks: List[CheckAnswer]             # every check, in CHECKS order
     governing: Optional[Governing]        # None when no check gave a remaining life
-    along: List[AlongScan]                # each check that ran
+    along: List[AlongScan]                # each check that ran; none for an older assessment (windows_kept False)
+    windows_kept: bool = True             # False: older than the scan's newest five, so only each check's worst window is kept
     derived: Dict[str, Scalar]            # values the engine calculated once for the scan: pressures, windowing, ...
     changed: Optional[WhatChanged]        # None unless the assessment is stale
 

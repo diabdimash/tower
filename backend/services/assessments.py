@@ -26,7 +26,7 @@ from backend.domain.remaining_life import REMAINING_LIFE_LIMITS, check_life, gov
 from backend.domain.results import (AlongScan, AssessmentResults, CheckAnswer, Governing,
                                     SensitivityAnswer, WhatChanged, input_changes)
 from backend.domain.window_view import Reading, SensitivityStudy, WindowReadings, WindowView
-from backend.store.assessments import AssessmentStore, to_json
+from backend.store.assessments import KEEP_FULL, AssessmentNotFound, AssessmentStore, to_json
 from backend.store.scans import ReadingsVersionNotFound, ScanStore
 from engine import ENGINE_VERSION
 from engine.corrosion import bands
@@ -115,6 +115,10 @@ class AssessmentService:
     def windows(self, assessment_id: str, check: Optional[str] = None) -> List[WindowSummary]:
         return self.store.windows(assessment_id, check)
 
+    def window_counts(self, assessment_id: str) -> Optional[Dict[str, int]]:
+        """Each check's window count for an older assessment that keeps only its worst windows; None for a whole one."""
+        return self.store.window_counts(assessment_id)
+
     def is_stale(self, assessment: Assessment) -> bool:
         """The scan's readings or its current inputs have changed since the assessment was made."""
         scan = self.scans.get(assessment.scan_id)
@@ -151,6 +155,7 @@ class AssessmentService:
         current = self.scans.inputs(assessment.scan_id)
         numbers = self.scans.version_numbers(assessment.scan_id)
         state = _state(assessment, scan.fingerprint, current, numbers)
+        counts = self.store.window_counts(assessment_id)
         windows: Dict[str, List[WindowSummary]] = {check: [] for check in CHECKS}
         for window in self.store.windows(assessment_id):
             windows[window.check].append(window)
@@ -163,7 +168,7 @@ class AssessmentService:
                 readings_now_version=scan.version if state.readings_changed else None,
                 inputs=input_changes(assessment.inputs, current) if current is not None else [],
                 inputs_cleared=current is None)
-        checks = [_answer(assessment, check, windows[check]) for check in CHECKS]
+        checks = [_answer(assessment, check, windows[check], counts) for check in CHECKS]
         return AssessmentResults(
             state=state, engine_version_now=ENGINE_VERSION, scan_id=assessment.scan_id, seconds=assessment.seconds,
             inputs=assessment.inputs,
@@ -175,7 +180,8 @@ class AssessmentService:
                              level=[REMAINING_LIFE_LIMITS.level(w.remaining_life_years) for w in rows],
                              sensitivity_years=[_number(w.sensitivity_remaining_life_years) for w in rows]
                              if _sensitivity_asked(assessment, check) else None)
-                   for check, rows in windows.items() if _ran(assessment, check)],
+                   for check, rows in windows.items() if _ran(assessment, check) and counts is None],
+            windows_kept=counts is None,
             derived={k: v for k, v in assessment.results.items() if k in DERIVED},
             changed=changed)
 
@@ -232,7 +238,9 @@ class AssessmentService:
                   if k in WINDOW_TABLES and isinstance(v, list) and all(isinstance(r, dict) for r in v)}
         return WindowView(
             assessment_id=assessment_id, check=check, window_num=window_num,
-            window_count=len(self.store.windows(assessment_id, check)), position_mm=summary.position_mm,
+            window_count=_window_count(self.store.window_counts(assessment_id), check,
+                                       lambda: len(self.store.windows(assessment_id, check))),
+            position_mm=summary.position_mm,
             remaining_life_years=_number(summary.remaining_life_years),
             level=REMAINING_LIFE_LIMITS.level(summary.remaining_life_years),
             values=summary.values, readings=readings,
@@ -248,7 +256,14 @@ class AssessmentService:
     def _rebuild(self, assessment_id: str, check: str, window_num: int):
         """The assessment, the window's stored row, the readings it was made from, and the window rebuilt."""
         assessment = self.store.get(assessment_id)
-        summary = self.store.window(assessment_id, check, window_num)
+        try:
+            summary = self.store.window(assessment_id, check, window_num)
+        except AssessmentNotFound:
+            if self.store.window_counts(assessment_id) is None:
+                raise
+            raise DetailUnavailable(
+                f"window {window_num} ({check}) of this assessment isn't kept: only a scan's newest "
+                f'{KEEP_FULL} assessments keep every window. Assess again to see it.') from None
         grid, engine_grid, result = self._engine_window(assessment, window_num)
         rebuilt = result['windows'].get(check) or []
         if len(rebuilt) != 1 or _canonical(_plain(_scalars(rebuilt[0]))) != _canonical(summary.values):
@@ -309,10 +324,20 @@ def _number(value: Optional[float]) -> Optional[float]:
     return None if value is None or (isinstance(value, float) and math.isnan(value)) else value
 
 
-def _answer(assessment: Assessment, check: str, rows: List[WindowSummary]) -> CheckAnswer:
-    """The check's worst window (the first, on a tie, as the engine picks its minimum)."""
+def _window_count(counts: Optional[Dict[str, int]], check: str, whole) -> int:
+    """How many windows the check had: kept in counts for an older assessment, else its rows (whole())."""
+    return int(counts.get(check, 0)) if counts is not None else whole()
+
+
+def _answer(assessment: Assessment, check: str, rows: List[WindowSummary],
+            counts: Optional[Dict[str, int]] = None) -> CheckAnswer:
+    """
+    The check's worst window (the first, on a tie, as the engine picks its minimum). An older
+    assessment keeps only that window's row and, in counts, how many windows there were.
+    """
     if not _ran(assessment, check):
         return CheckAnswer(check=check, ran=False)
+    window_count = _window_count(counts, check, lambda: len(rows))
     lives = [(w.remaining_life_years, w) for w in rows if _number(w.remaining_life_years) is not None]
     sensitivity = None
     if _sensitivity_asked(assessment, check):
@@ -320,12 +345,12 @@ def _answer(assessment: Assessment, check: str, rows: List[WindowSummary]) -> Ch
         sensitivity = SensitivityAnswer(remaining_life_years=years, level=REMAINING_LIFE_LIMITS.level(years),
                                         position_mm=assessment.results.get(f'min_rl_{check}_sens_pos_mm'))
     if not lives:
-        return CheckAnswer(check=check, ran=True, window_count=len(rows), sensitivity=sensitivity)
+        return CheckAnswer(check=check, ran=True, window_count=window_count, sensitivity=sensitivity)
     least = min(years for years, _ in lives)
     worst = next(w for years, w in lives if years == least)
     return CheckAnswer(
         check=check, ran=True, remaining_life_years=least, level=REMAINING_LIFE_LIMITS.level(least),
-        position_mm=worst.position_mm, window_num=worst.window_num, window_count=len(rows),
+        position_mm=worst.position_mm, window_num=worst.window_num, window_count=window_count,
         values={k: v for k, v in worst.values.items() if k not in ('window_num', 'position_mm', 'remaining_life', 'sensitivity')},
         sensitivity=sensitivity)
 

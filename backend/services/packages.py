@@ -140,7 +140,8 @@ class PackageService:
             versions=[PackagedVersion(**v.model_dump(), packed=v.fingerprint in packed) for v in versions],
             inputs=self.scans.inputs(scan.id),
             preset_id=self.scans.inputs_preset_id(scan.id),
-            assessments=[PackagedAssessment(assessment=a, windows=self.assessments.windows(a.id)) for a in chosen],
+            assessments=[PackagedAssessment(assessment=a, windows=self.assessments.windows(a.id),
+                                            window_counts=self.assessments.window_counts(a.id)) for a in chosen],
             v1_results=self.v1_imports.results(scan.id),
         )
 

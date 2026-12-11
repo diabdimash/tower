@@ -172,7 +172,7 @@ The grid editor shows every reading coloured by thickness band.
   - **Remaining life along the pipe**, each check window by window.
   - The **lowest windows**.
   - Click a window for its readings, axial and circumferential profiles and year-by-year tables, with **The window before / after**.
-- **The scan's assessments** lists earlier runs, with **What changed** between them. An assessment made with older readings, inputs or engine is marked **Stale**.
+- **The scan's assessments** lists earlier runs, with **What changed** between them. An assessment made with older readings, inputs or engine is marked **Stale**. The newest five show everything. An older one shows its answers, inputs and each check's lowest window, but not the chart along the pipe or its other windows; assess again to see those.
 
 ### A flaw
 
@@ -262,7 +262,7 @@ That comparison came before 2.0.1's sensitivity rule, which changes only which l
 | What | Tower 1 | Tower 2 |
 |---|---|---|
 | **Editing readings** | A save overwrote the readings | Every save is a new readings version, and the old ones are kept. An assessment records which version it used. A reading changed elsewhere in the meantime is never overwritten silently. |
-| **Assessments** | Kept the last few per session; editing anything made a scan "pending" and lost its answer | Every assessment is kept and never changes. A scan whose readings, inputs or engine have changed since is flagged **stale** or **older engine**, and still shows its last answer. |
+| **Assessments** | Kept the last few per session; editing anything made a scan "pending" and lost its answer | Every assessment's answers are kept and never change; the newest five per scan also keep every window's result. A scan whose readings, inputs or engine have changed since is flagged **stale** or **older engine**, and still shows its last answer. |
 | **Window detail** | Stored with the result | Rebuilt on request, exactly as the full run computes it, so it's always the engine's own working |
 | **Batch runs** | Run All skipped failed scans; the table didn't update during a run; a second run could report "0 files processed" | **Assess** takes every scan that needs it (never assessed, stale, older engine, failed) and says which before starting. The table updates as it runs, and runs queue one at a time and can be cancelled. |
 | **Bulk input edits** | Reset every selected scan's checks (all on, sensitivity off) | Change only the fields you type. Fields that differ between scans show as mixed and are left alone. |
@@ -307,7 +307,10 @@ Tower 2's data folder is `%LOCALAPPDATA%\Tower2`. Tower 1's is `%LOCALAPPDATA%\T
 ```
 
 - **What is kept, and for how long:**
-  - Every assessment is kept until its scan or flaw is deleted; there's no cap. A corrosion assessment takes about 0.5 MB, mostly its window results. A fatigue assessment takes about 2 KB.
+  - Every assessment is kept until its scan or flaw is deleted.
+  - A corrosion assessment's window results are most of its size, about 0.5 MB. Only a scan's newest five assessments keep them all. An older one keeps its answers, inputs, engine and readings version, and each check's lowest window (a few KB), so a scan's assessments stay at about 2.5 MB however often it is assessed. Its answers don't change.
+  - A fatigue assessment takes about 2 KB and is kept whole.
+  - The database file doesn't shrink when rows are freed; the space is reused for new assessments.
   - Every saved readings version is kept the same way, stored once by content.
   - Exports in `exports\` are deleted after a day.
 - **Only one Tower 2 runs per data folder.** Starting it again just brings the open window forward. A package double-clicked while Tower 2 is open opens in that window.
