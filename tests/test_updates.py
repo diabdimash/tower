@@ -1,6 +1,6 @@
 # tests/test_updates.py
 """
-Updates: the shared latest.json read as v1 reads it, compared
+Updates: Tower 2's update file read as v1 reads its own, compared
 with the version running; an unreachable file is no news; and the installer
 shown is only ever the one the file names.
 """
@@ -131,3 +131,9 @@ def test_the_api(tmp_path, monkeypatch):
     assert r.status_code == 409 and r.json()['error'] == 'NoUpdate'
     monkeypatch.setenv(updates.UPDATE_FILE_ENV, str(tmp_path / 'none.json'))
     assert client.get('/api/update').json() == {'current': app_version().version, 'update': None}
+
+
+def test_tower_2_has_its_own_update_file_beside_v1s():
+    # A Tower 2 release must not show in v1's banner while the two are separate apps
+    assert Path(updates.SHARED_FILE).name == 'latest-tower2.json'
+    assert Path(updates.SHARED_FILE).parent == Path(updates.SHARED_FOLDER)

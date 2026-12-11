@@ -587,6 +587,7 @@ Decided (2026-12-05):
 - **One update channel.**
   - v2 is published in the same `latest.json` on the shared drive that v1 checks, in the same format.
   - v1 users see a banner leading to v2's installer, and v2 checks the same file for its own updates.
+  - Changed at M12's release: until Tower 2 is proven it is a separate app beside v1. It reads its own `latest-tower2.json` in the same folder, and v1's `latest.json` stays on 1.0.7, so v1 users see no banner. Moving Tower 2 to v1's file, when it replaces v1, is one line (`SHARED_FILE` in `backend/services/updates.py`).
 - **2.0.0.** The app's version is 2.0.0; the engine keeps its own number (now 2.0.1), shown beside it.
 
 What exists:
@@ -755,8 +756,7 @@ The engineer reviewed every screen in the built window and asked for changes scr
 7. **Pinned batches** (done) — a batch is pinned from its header or its row on the batch list. The sidebar lists only those, in the order pinned, and the batch open while it isn't pinned. Pins are kept per machine, not in the data folder.
 8. **The 3D view's flicker** (done) — the canvas was sized in pixels from its box, so at some window sizes it pushed the page into scrollbars that narrowed the box, which shrank it, and so on, several times a second. It now fills its box by CSS. Checked at four window sizes with scrollbars shown.
 9. **Code review** (done; `docs/reviews/m12-code-review.md`) — four separate readings of `engine/`, `backend/`, `api/` and `frontend/src/`: architecture, performance, Cython coverage and error handling, and comments. Every finding is fixed except two left on purpose (moving the Pydantic models' methods out for Cython, and splitting `FlawService`), each with its reason. The regression check stayed identical; on Batches an opened batch now lists its scans in the batch's own order.
-10. **Still to do**:
-   - the Excel report's redesign;
-   - a batch's Answers view;
-   - checking night mode on every screen in the built window;
-   - a new installer.
+10. **Decided not needed** — a batch's Answers view, night mode on every screen and the Excel report's redesign: the engineer found them fine as they are.
+11. **Release 2.0.1** — 2.0.0 was tagged and its installer copied in M11 but never announced, so this release is 2.0.1 (the engine is 2.0.1 too).
+   - A separate app beside Tower 1.0.7, as above: its own update file, v1's `latest.json` untouched. Tower 2 still opens a double-clicked `.corr` (the engineer's choice); v1 gets it back if Tower 2 is uninstalled.
+   - Built with `tower2.py release`: 44 modules compiled; the built app started on a scratch data folder, served its API and drew Home.

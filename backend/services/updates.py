@@ -1,15 +1,16 @@
 # backend/services/updates.py
 """
-Updates: the same latest.json on the shared drive that v1
-checks, in the same format v1's update client reads (update/update_client.py):
+Updates: Tower 2's own update file on the shared drive, latest-tower2.json, beside the
+latest.json that v1 checks. While Tower 2 is proven beside v1 it is a separate app, so
+a Tower 2 release never shows in v1's banner. The format is v1's (update/update_client.py),
+so a later release can move to v1's file once Tower 2 replaces it:
 
-    {"version": "2.0.1",
-     "download_url": "G:\\\\...\\\\Setup_Tower2_2.0.1.exe",
+    {"version": "2.0.2",
+     "download_url": "G:\\...\\Setup_Tower2_2.0.2.exe",
      "release_notes": ["...", "..."]   (or one string),
-     "size_mb": 160,
-     "sha256": "..."}   (v2 only, optional: the installer's hash, checked before it is shown)
+     "size_mb": 54,
+     "sha256": "..."}   (optional: the installer's hash, checked before it is shown)
 
-One entry tells v1's users and v2's alike (v1 ignores keys it doesn't know).
 Only an https web address is opened; an http one is refused. A file that can't be reached or
 read is not an error, only no news: the drive may be offline, or not there at
 all off the company network.
@@ -29,8 +30,9 @@ from pydantic import BaseModel, ConfigDict
 
 from backend.app_version import app_version
 
-SHARED_FILE = r'G:\Shared drives\7 - Quality\PDF Controlled Final Documents\4 - Engineering\Tower Updates\latest.json'
-UPDATE_FILE_ENV = 'TOWER2_UPDATE_FILE'   # another latest.json, to try a release before it is shared
+SHARED_FOLDER = r'G:\Shared drives\7 - Quality\PDF Controlled Final Documents\4 - Engineering\Tower Updates'
+SHARED_FILE = SHARED_FOLDER + r'\latest-tower2.json'   # Tower 2's alone: v1 reads latest.json in the same folder
+UPDATE_FILE_ENV = 'TOWER2_UPDATE_FILE'   # another update file, to try a release before it is shared
 READ_TIMEOUT_S = 5                        # a drive that is mounted but offline can hang a read
 
 
@@ -58,7 +60,7 @@ class NoUpdate(Exception):
 
 def entry(version: str, installer: str, notes: List[str], size_mb: Optional[float] = None,
           sha256: Optional[str] = None) -> dict:
-    """A release's entry for the update file, in v1's format (what the release writes to latest.json)."""
+    """A release's entry for the update file, in v1's format (what the release writes to latest-tower2.json)."""
     raw = {'version': version, 'download_url': installer, 'release_notes': list(notes)}
     if size_mb:
         raw['size_mb'] = round(size_mb)
