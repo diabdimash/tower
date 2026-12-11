@@ -5,11 +5,11 @@
 // until there is one), what it does, and ways to start. A planned one shows what it will assess as a
 // drawing and says it is not in this version. Then v1's work to bring in, when there is some, and the
 // recent jobs.
-import { ChartSpline, CircleDot, Atom, Pause, Play, Ruler, ScanLine, Spline, type LucideIcon } from "lucide-react";
+import { ChartSpline, CircleDot, Atom, Play, Ruler, ScanLine, Spline, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 
-import { api, data, fetchAssessmentResults, fetchWindow, importScan, type CheckName, type Schemas, type WindowView } from "@/api/client";
+import { api, data, fetchAssessmentResults, fetchGrowth, fetchWindow, importScan, type CheckName, type Schemas, type WindowView } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { leaveTo } from "@/lib/leaving";
 import { openPackage } from "@/lib/openPackage";
@@ -34,8 +34,8 @@ type FlawRow = Schemas["FlawRow"];
 
 const count = new Intl.NumberFormat("en-US");
 const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const mm = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const ratio = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const mm = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 type Planned = { key: string; title: string; what: string; std: string; icon: LucideIcon; text: string };
 const PLANNED: Record<string, Planned> = {
@@ -51,7 +51,6 @@ export function Home() {
   const home = useApi(() => data(api.GET("/api/home")));
   const scans = useApi(() => data(api.GET("/api/scans/overview")));
   const flaws = useApi(() => data(api.GET("/api/flaws/overview")));
-  const health = useApi(() => data(api.GET("/api/health")));
   const jobs = useJobs();
   const flawBatches = useApi(() => data(api.GET("/api/flaw-batches")));
   const [dialog, setDialog] = useState<"flaw" | "joints" | "batch" | null>(null);
@@ -60,7 +59,6 @@ export function Home() {
     scans.reload();
   });
 
-  const folder = health.state === "ready" ? health.value.data_root.split(/[\\/]/).filter(Boolean).pop() : null;
   const corrosion = home.state === "ready" ? home.value.corrosion : null;
   const fatigue = home.state === "ready" ? home.value.fatigue : null;
   const latestScan = scans.state === "ready" ? latestAssessed(scans.value.groups.flatMap((g) => g.rows)) : undefined;
@@ -72,11 +70,6 @@ export function Home() {
       <style>{DRAWING_CSS + HOME_CSS}</style>
       <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-surface px-4">
         <b className="font-semibold">Home</b>
-        {folder && <span className="font-mono text-xs text-muted-foreground" title={health.state === "ready" ? health.value.data_root : undefined}>{folder}</span>}
-        <span className="flex-1" />
-        <Button variant="outline" size="sm" onClick={() => pickFile(".corr,.flaw", (f) => openPackage({ file: f }))}>
-          Open package…
-        </Button>
       </header>
 
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-6">
@@ -159,10 +152,11 @@ export function Home() {
 const HOME_CSS = `
 .flaw .lbl{stroke:var(--surface)}
 .plan .flaw .lbl{stroke:var(--muted)}
-.dv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font:400 11px/14px var(--font-mono)}
+.dv{display:grid;grid-template-columns:auto auto;gap:4px 12px;margin:0;font:400 11px/14px var(--font-mono)}
 .dv dt{font:italic 400 11px/14px var(--font-sans);color:var(--muted-foreground)}
 .dv dd{margin:0;text-align:right;color:var(--foreground)}
 .dv dt sub{font-size:8px;line-height:0}
+
 .dvu{font:400 10px/14px var(--font-mono);color:var(--muted-foreground);text-align:right;margin-top:4px}
 `;
 
@@ -295,12 +289,12 @@ function LatestScan({ row, go }: { row: ScanRow; go: (to: string) => void }) {
       </div>
       {state === "loading" && <div className="h-[170px] animate-pulse rounded-[2px] bg-hover" />}
       {state === "failed" && <NothingYet text="This scan's window can't be drawn: its readings have changed since it was assessed." />}
-      {typeof state === "object" && <WallProfile view={state.view} tmin={state.tmin} probe={probe} />}
+      {typeof state === "object" && <WallProfile view={state.view} tmin={state.tmin} tnom={row.inputs ? row.inputs.nominal_wall_in * 25.4 : null} probe={probe} />}
       <div className="flex items-center gap-2 text-xs whitespace-nowrap">
         {typeof state === "object" && (
           <>
-            <Button variant="ghost" size="icon" className="size-6" title={probe.playing ? "Pause the probe" : "Walk the probe along the wall"} onClick={toggle}>
-              {probe.playing ? <Pause /> : <Play />}
+            <Button variant="ghost" size="icon" className="size-6 [&_svg]:size-3" title={probe.playing ? "Pause the probe" : "Walk the probe along the wall"} onClick={toggle}>
+              {probe.playing ? <PauseBars /> : <Play />}
             </Button>
             <span className="font-mono tabular-nums">{probeMetres(state.view, probe)}</span>
             <span className="h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-hover">
@@ -319,19 +313,79 @@ function LatestScan({ row, go }: { row: ScanRow; go: (to: string) => void }) {
 
 const EXAMPLE: FlawShape = { a: 4.5, twoC: 12.1, p: 6.1, wall: 25.4, location: "EMB" };
 
-/** The latest assessed flaw in its wall, as it starts and (dashed) as it fails; an example until there is one. */
+type Growth = { years: number[]; a: number[]; twoC: number[]; steps: number[]; fronts: { year: number; i: number }[] };
+
+const FRAMES = 60;   // the whole life plays in 60 steps of 0.1 s, evenly in years
+const HOLD = 15;     // then holds at failure for 1.5 s
+
+/** The growth history's step at each frame: evenly spaced in years, so the bar and the year move steadily. */
+function frameSteps(yearsList: number[]): number[] {
+  const life = yearsList[yearsList.length - 1] ?? 0;
+  const steps: number[] = [];
+  let i = 0;
+  for (let f = 0; f <= FRAMES; f++) {
+    const y = (life * f) / FRAMES;
+    while (i < yearsList.length - 1 && yearsList[i]! < y) i++;
+    steps.push(i);
+  }
+  return steps;
+}
+
+/** The history's step at each whole year (every few years for a long life, at most 60 fronts). */
+function yearFronts(yearsList: number[]): { year: number; i: number }[] {
+  const life = yearsList[yearsList.length - 1] ?? 0;
+  const every = Math.max(1, Math.ceil(life / 60));
+  const fronts: { year: number; i: number }[] = [];
+  let i = 0;
+  for (let y = every; y < life; y += every) {
+    while (i < yearsList.length - 1 && yearsList[i]! < y) i++;
+    fronts.push({ year: y, i });
+  }
+  return fronts;
+}
+
+/** Plays a crack's growth in about 6 s, holds at failure, then repeats; pausable. */
+function useGrowthPlayer(on: boolean): [{ f: number; playing: boolean }, () => void] {
+  const [s, setS] = useState({ t: 0, playing: true });
+  useEffect(() => {
+    if (!s.playing || !on) return;
+    const timer = setInterval(() => setS((p) => ({ ...p, t: p.t + 1 > FRAMES + HOLD ? 0 : p.t + 1 })), 100);
+    return () => clearInterval(timer);
+  }, [s.playing, on]);
+  return [{ f: Math.min(s.t, FRAMES), playing: s.playing }, () => setS((p) => ({ ...p, playing: !p.playing }))];
+}
+
+/** The latest flaw in its wall, growing year by year as its assessment found; an example until there is one. */
 function LatestFlaw({ row, go }: { row: FlawRow | null; go: (to: string) => void }) {
   const shape: FlawShape = row
-    ? {
-        a: row.initial_a_mm!,
-        twoC: row.initial_2c_mm!,
-        p: row.embedment_p_mm ?? 0,
-        wall: row.wall_thickness_mm!,
-        location: row.crack_location ?? "EXT",
-        ...(row.answer?.final_a_mm != null && row.answer.final_2c_mm != null ? { final: { a: row.answer.final_a_mm, twoC: row.answer.final_2c_mm } } : {}),
-      }
+    ? { a: row.initial_a_mm!, twoC: row.initial_2c_mm!, p: row.embedment_p_mm ?? 0, wall: row.wall_thickness_mm!, location: row.crack_location ?? "EXT" }
     : EXAMPLE;
+  const assessmentId = row?.answer?.assessment_id ?? null;
+  const [growth, setGrowth] = useState<Growth | null>(null);
+  useEffect(() => {
+    setGrowth(null);
+    if (!assessmentId) return;
+    let stop = false;
+    fetchGrowth(assessmentId).then(
+      (g) => {
+        if (!stop && g.years.length > 1) setGrowth({ years: g.years, a: g.a_mm, twoC: g.two_c_mm, steps: frameSteps(g.years), fronts: yearFronts(g.years) });
+      },
+      () => undefined,
+    );
+    return () => {
+      stop = true;
+    };
+  }, [assessmentId]);
+  const [play, toggle] = useGrowthPlayer(growth != null);
+  const at = growth ? growth.steps[play.f]! : null;
+  const now = growth && at != null ? { a: growth.a[at]!, twoC: growth.twoC[at]! } : undefined;
+  const failed = growth != null && play.f === FRAMES;   // the end of its life (the history may repeat its last year)
   const embedded = shape.location === "EMB" || shape.location === "EPL";
+  const a = now?.a ?? shape.a;
+  const twoC = now?.twoC ?? shape.twoC;
+  const p = shape.p + shape.a / 2 - a / 2;
+  const answer = row?.answer;
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-w-0 items-baseline gap-2 text-xs">
@@ -344,42 +398,61 @@ function LatestFlaw({ row, go }: { row: FlawRow | null; go: (to: string) => void
           <span className="text-muted-foreground">an embedded flaw</span>
         )}
         <span className="flex-1" />
-        <span className="shrink-0 text-muted-foreground">{LOCATION_LABEL[shape.location] ?? shape.location}{row ? ` · ${ago(row.answer?.created_at ?? row.created_at)}` : ""}</span>
+        <span className="shrink-0 text-muted-foreground">
+          {LOCATION_LABEL[shape.location] ?? shape.location}
+          {row ? ` · ${ago(answer?.created_at ?? row.created_at)}` : ""}
+        </span>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_86px] items-center gap-3">
-        <FlawDrawing shape={shape} />
-        <div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <FlawDrawing
+          shape={shape}
+          now={now}
+          longest={growth ? Math.max(...growth.twoC) : undefined}
+          fronts={growth && at != null ? growth.fronts.filter((f) => f.i <= at).map((f) => ({ a: growth.a[f.i]!, twoC: growth.twoC[f.i]! })) : undefined}
+          failed={failed}
+        />
+        <div className="self-center border-l pl-3">
           <dl className="dv">
-            <dt>B</dt>
+            <dt title="Wall thickness">B</dt>
             <dd>{mm.format(shape.wall)}</dd>
-            <dt>a</dt>
-            <dd>{mm.format(shape.a)}</dd>
-            <dt>2c</dt>
-            <dd>{mm.format(shape.twoC)}</dd>
-            {embedded && (
-              <>
-                <dt>p</dt>
-                <dd>{mm.format(shape.p)}</dd>
-              </>
-            )}
-            <dt>a/B</dt>
-            <dd>{ratio.format(shape.a / shape.wall)}</dd>
-            <dt>a/2c</dt>
-            <dd>{ratio.format(shape.a / shape.twoC)}</dd>
+            <dt title="Crack depth (embedded: its full height)">a</dt>
+            <dd className={cn(failed && "text-rl-red")}>{mm.format(a)}</dd>
+            <dt title="Crack length">2c</dt>
+            <dd className={cn(failed && "text-rl-red")}>{mm.format(twoC)}</dd>
+            <dt title="Embedded: distance from the surface to the crack">p</dt>
+            <dd>{embedded ? mm.format(Math.max(0, p)) : "–"}</dd>
+            <dt title="How far through the wall">a/B</dt>
+            <dd>{ratio.format(a / shape.wall)}</dd>
+            <dt title="The crack's aspect">a/2c</dt>
+            <dd>{ratio.format(a / twoC)}</dd>
           </dl>
           <div className="dvu">mm</div>
         </div>
       </div>
-      <div className="flex items-center gap-2 text-xs">
-        {row?.answer ? (
+      <div className="flex items-center gap-2 text-xs whitespace-nowrap">
+        {growth && at != null && (
           <>
-            <span className="text-muted-foreground">{"final" in shape ? "Dashed: the crack when it fails" : ""}</span>
-            <span className="ml-auto whitespace-nowrap">
-              Life <b className={cn("font-mono font-medium", LEVEL_TEXT[row.answer.level ?? ""])}>{row.answer.remaining_life_years == null ? "–" : `${years.format(row.answer.remaining_life_years)} y`}</b> · {failureLabel(row.answer.failure_mode)}
+            <Button variant="ghost" size="icon" className="size-6 [&_svg]:size-3" title={play.playing ? "Pause the growth" : "Play the growth"} onClick={toggle}>
+              {play.playing ? <PauseBars /> : <Play />}
+            </Button>
+            <span className="font-mono tabular-nums">Year {years.format(growth.years[at]!)}</span>
+            <span className="h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-hover">
+              <i className="block h-full bg-series-1" style={{ width: `${(100 * play.f) / FRAMES}%` }} />
             </span>
           </>
+        )}
+        {answer ? (
+          <span className={cn(!growth && "ml-auto")}>
+            {failed ? (
+              <b className="font-medium text-rl-red">{failureLabel(answer.failure_mode)}</b>
+            ) : (
+              <>
+                Life <b className={cn("font-mono font-medium", LEVEL_TEXT[answer.level ?? ""])}>{answer.remaining_life_years == null ? "–" : `${years.format(answer.remaining_life_years)} y`}</b>
+              </>
+            )}
+          </span>
         ) : (
-          <span className="text-muted-foreground">{row ? "Not assessed yet" : "Your latest flaw shows here once you add one."}</span>
+          <span className="whitespace-normal text-muted-foreground">{row ? "Not assessed yet" : "Your latest flaw shows here once you add one."}</span>
         )}
       </div>
     </div>
@@ -510,4 +583,13 @@ function pickFile(accept: string, one: (f: File) => void, multiple = false, many
     else if (files[0]) one(files[0]);
   };
   input.click();
+}
+
+/** Pause as two plain bars (lucide's rounded pair reads as "00" this small). */
+function PauseBars() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
+      <path d="M8 5v14M16 5v14" />
+    </svg>
+  );
 }

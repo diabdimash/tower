@@ -2,8 +2,9 @@
 // scan through the window that governs a scan's lowest answer, drawn as an engineering section. The
 // inner face is the window's axial profile (the thinnest valid reading at each position along it), the
 // radial scale exaggerated and saying by how much. Dimensions: t where the wall is sound, t_mm at the
-// thinnest reading, t_min (the thickness the check requires) as a centre line. A probe walks the
-// profile and reads the wall where it stands; it plays until paused.
+// thinnest reading, t_min (the thickness the check requires) as a centre line, and s, the length of
+// the thin area (where the wall reads under the pipe's nominal), when there is one and it is shorter
+// than the window. A probe walks the profile and reads the wall where it stands; it plays until paused.
 import { useEffect, useId, useState } from "react";
 
 import type { WindowView } from "@/api/client";
@@ -40,11 +41,13 @@ export function wallGeometry(view: WindowView) {
   const mm = view.readings.axial_mm;
   const span = (mm[mm.length - 1] ?? 0) - (mm[0] ?? 0);
   const exaggeration = span > 0 ? sr / (LW / span) : 1;
-  const thinnest = known.reduce((a, b) => (b.t < a.t ? b : a), known[0]!);
+  // the thinnest reading; of equals, the one nearest the middle, so its dimension clears the ends
+  const least = Math.min(...known.map((k) => k.t));
+  const thinnest = known.filter((k) => k.t === least).reduce((a, b) => (Math.abs(b.i - (n - 1) / 2) < Math.abs(a.i - (n - 1) / 2) ? b : a));
   return { known, n, sr, x, y, mm, exaggeration, thinnest };
 }
 
-export function WallProfile({ view, tmin, probe }: { view: WindowView; tmin: number | null; probe: Probe }) {
+export function WallProfile({ view, tmin, tnom, probe }: { view: WindowView; tmin: number | null; tnom: number | null; probe: Probe }) {
   const id = useId().replace(/:/g, "");
   if (!view.axial_profile.some((t) => t != null)) return null;
   const g = wallGeometry(view);
@@ -55,7 +58,14 @@ export function WallProfile({ view, tmin, probe }: { view: WindowView; tmin: num
   const ymin = tmin != null ? g.y(tmin) : null;
   const xt = g.x(g.thinnest.i);
   const yt = g.y(g.thinnest.t);
-  const side = xt > LX0 + LW * 0.6 ? -1 : 1;   // t_mm's dimension beside the thinnest reading, away from the edge
+  const side = xt > LX0 + LW * 0.75 ? -1 : 1;   // t_mm's dimension beside the thinnest reading, away from the edge
+  // s: the thin area's ends, where the wall reads under the nominal
+  const thin = tnom == null ? [] : g.known.filter((k) => k.t < tnom);
+  const s0 = thin[0];
+  const s1 = thin[thin.length - 1];
+  const showS = s0 != null && s1 != null && s1.i - s0.i < 0.85 * (g.n - 1) && s1.i > s0.i;
+  const sMm = showS ? (g.mm[s1.i] ?? 0) - (g.mm[s0.i] ?? 0) : 0;
+  const bot = Math.max(...pts.map(([, q]) => q)) + 14;
 
   // the probe, between two known readings
   const u = probe.at * (g.known.length - 1);
@@ -70,7 +80,7 @@ export function WallProfile({ view, tmin, probe }: { view: WindowView; tmin: num
 
   const ar = `url(#${id}ar)`;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_86px] items-center gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
       <svg className="flaw" viewBox="0 0 206 160" role="img" aria-label={`The wall along the scan through window ${view.window_num}, radial scale exaggerated ${Math.round(g.exaggeration)} times`}>
         <defs>
           <pattern id={`${id}hx`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -82,7 +92,6 @@ export function WallProfile({ view, tmin, probe }: { view: WindowView; tmin: num
         </defs>
         <path d={hatch} fill={`url(#${id}hx)`} />
         <line className="sf" x1={LX0} x2={LR} y1={LT} y2={LT} />
-        <polyline className="sf" fill="none" points={pts.map(([p, q]) => `${p.toFixed(1)},${q.toFixed(1)}`).join(" ")} />
         <Break x={LX0} y0={LT} y1={first[1]} />
         <Break x={LR} y0={LT} y1={last[1]} />
         {ymin != null && (
@@ -98,16 +107,25 @@ export function WallProfile({ view, tmin, probe }: { view: WindowView; tmin: num
         <line className="ext" x1={xt} y1={yt} x2={xt + side * 14} y2={yt} />
         <line className="dm" x1={xt + side * 10} y1={LT} x2={xt + side * 10} y2={yt} markerStart={ar} markerEnd={ar} />
         <Sym x={xt + side * 13} y={(LT + yt) / 2 + 12} s="t" sub="mm" anchor={side > 0 ? "start" : "end"} />
+        <polyline className="sf" fill="none" points={pts.map(([p, q]) => `${p.toFixed(1)},${q.toFixed(1)}`).join(" ")} />
+        {showS && (
+          <>
+            <line className="ext" x1={g.x(s0.i)} y1={g.y(s0.t)} x2={g.x(s0.i)} y2={bot + 4} />
+            <line className="ext" x1={g.x(s1.i)} y1={g.y(s1.t)} x2={g.x(s1.i)} y2={bot + 4} />
+            <line className="dm" x1={g.x(s0.i)} y1={bot} x2={g.x(s1.i)} y2={bot} markerStart={ar} markerEnd={ar} />
+            <Sym x={(g.x(s0.i) + g.x(s1.i)) / 2} y={bot - 4} s="s" />
+          </>
+        )}
         <line className="pr" x1={px} x2={px} y1={LT - 8} y2={py} />
         <circle className="prd" cx={px} cy={py} r={2.5} />
         <text className="ax" x={LX0} y={156}>
           Radial scale ×{Math.round(g.exaggeration)}
         </text>
-        <text className="ax" x={side > 0 ? LR : LX0} y={LT - 6} textAnchor={side > 0 ? "end" : "start"}>
+        <text className="ax" x={LR} y={LT - 6} textAnchor="end">
           Outside
         </text>
       </svg>
-      <div className="self-center">
+      <div className="self-center border-l pl-3">
         <dl className="dv">
           <dt>t</dt>
           <dd>{one.format(pt)}</dd>
@@ -121,6 +139,12 @@ export function WallProfile({ view, tmin, probe }: { view: WindowView; tmin: num
                 t<sub>min</sub>
               </dt>
               <dd>{one.format(tmin)}</dd>
+            </>
+          )}
+          {showS && (
+            <>
+              <dt>s</dt>
+              <dd>{Math.round(sMm)}</dd>
             </>
           )}
         </dl>
