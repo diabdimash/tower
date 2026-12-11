@@ -1,5 +1,6 @@
-// The sidebar: Go to, then one group per module, each with its list and the batches inside it
-// (scans and batches are one thing, as are flaws and flaw batches), then Open package and Settings.
+// The sidebar: Go to, then one group per module. Corrosion has Scans (the scans in no batch, as the
+// Scans screen lists them) and Batches (every batch), with the most recent batches under it; Fatigue
+// has its flaws and flaw batches. Then Open package and Settings.
 // Presets, fatigue presets, histogram sources and the data folder are settings, with their own list.
 import { CircleDot, House, Layers, Package, ScanLine, Search, Settings, Spline } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -27,7 +28,8 @@ function useLists(location: string) {
       data(api.GET("/api/flaws")),
       data(api.GET("/api/flaw-batches")),
     ]).then(([scans, batches, flaws, flawBatches]) => ({
-      scans: scans.length,
+      scans: scans.filter((s) => !s.batch_id).length,
+      batchCount: batches.length,
       flaws: flaws.length,
       batches: batches.map((b): Counted => ({ id: b.id, name: b.name, n: b.n_scans, created: b.created_at })).sort(byUse),
       flawBatches: flawBatches.map((b): Counted => ({ id: b.id, name: b.name, n: b.n_flaws, created: b.created_at })).sort(byUse),
@@ -70,6 +72,7 @@ export function Sidebar() {
 
       <ModuleHead kind="corrosion" label="Corrosion" />
       <Row icon={<ScanLine />} label="Scans" count={lists?.scans} active={location.startsWith("/scans") && !openBatch} onClick={go("/scans")} />
+      <Row icon={<Layers />} label="Batches" count={lists?.batchCount} active={location === "/batches"} onClick={go("/batches")} />
       <Nested
         items={lists?.batches}
         open={openBatch}
@@ -77,8 +80,8 @@ export function Sidebar() {
         to={(id) => `/batches/${id}`}
         more={(n) => `${n} more batches`}
         all="/batches"
-        allLabel="All batches"
-        allActive={location === "/batches"}
+        allLabel={null}
+        allActive={false}
         go={go}
       />
 
@@ -110,7 +113,7 @@ function Nested(props: {
   to: (id: string) => string;
   more: (n: number) => string;
   all: string;
-  allLabel: string;
+  allLabel: string | null;
   allActive: boolean;
   go: (to: string) => () => void;
 }) {
@@ -127,7 +130,7 @@ function Nested(props: {
         <Row key={b.id} nested icon={icon} label={b.name} count={b.n} active={b.id === open} onClick={go(to(b.id))} />
       ))}
       {rest > 0 && <Row nested icon={<CircleDot />} label={more(rest)} active={allActive} onClick={go(all)} />}
-      {rest <= 0 && items.length > 0 && <Row nested icon={<CircleDot />} label={allLabel} active={allActive} onClick={go(all)} />}
+      {rest <= 0 && items.length > 0 && allLabel && <Row nested icon={<CircleDot />} label={allLabel} active={allActive} onClick={go(all)} />}
     </>
   );
 }

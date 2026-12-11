@@ -1,11 +1,11 @@
-// Every scan in this data folder, grouped by batch (M9 slice 3): batches holding scans newest first,
-// then the scans in none. Each group says how its scans stand and offers Assess; each scan shows each
-// check's lowest remaining life and its state, from the backend (/api/scans/overview) as a batch's
-// table does. Clicking a scan previews it beside the list; Open and Assessment take it further.
+// Scans: the scans in no batch (v1's model, 2026-12), most recent activity first, or by when made or
+// name. Scans in a batch are listed under Batches; a search here finds them too and says how many,
+// with a way there. Clicking a scan previews it beside the list (ScanPreview); a double click opens it.
 // Files dropped anywhere on the list (or Import) become scans; selected scans move to a batch or are
-// shared. The batch filter (?batch=<id> or none) is kept in the address.
-import { ChevronDown, ChevronRight, Layers, Package, Search, Share2, Upload, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+// shared. The scan previewed is kept in the address (?preview=<id>); an old address with ?batch=<id>
+// opens that batch.
+import { ArrowRight, Layers, Package, Search, Share2, Upload, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import { api, data, importScan, type Schemas, type Scan } from "@/api/client";
@@ -15,52 +15,60 @@ import { openPackage } from "@/lib/openPackage";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-import { filterParam, parseFilter, type BatchFilter } from "./batches/batchNames";
 import { MoveToBatch } from "./batches/MoveToBatch";
 import { ACCEPT, DropHint, Uploads, useDrop, useImports } from "./imports";
-import { ScanPreview } from "./scanList/ScanPreview";
+import { lastActivity, ORDERS, singles, when, type Order } from "./scanList/lists";
+import { LEVEL_TEXT, ScanPreview } from "./scanList/ScanPreview";
 import { ShareDialog } from "./share/ShareDialog";
-import type { Sharing } from "./share/shareName";
 
-type Overview = Schemas["ScansOverview"];
-type Group = Schemas["ScanGroup"];
 type Row = Schemas["BatchRow"];
 
 const count = new Intl.NumberFormat("en-US");
 const years = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const FIRST = 8;   // rows shown per group until "n more" is opened
 export const CHECKS: [string, string][] = [["collapse", "Collapse"], ["burst", "Burst"], ["cf_bottom", "CF bottom"], ["cf_top", "CF top"]];
-type Sort = "batch" | "lowest";
 
 export function ScanList() {
   const overview = useApi(() => data(api.GET("/api/scans/overview")));
   const [location, navigate] = useLocation();
-  const filter = parseFilter(new URLSearchParams(useSearch()).get("batch"));
+  const params = new URLSearchParams(useSearch());
+  const legacyBatch = params.get("batch");
+  const previewId = params.get("preview");   // the scan previewed, kept in the address
+  const setPreviewId = (id: string | null) => navigate(id ? `${location}?preview=${encodeURIComponent(id)}` : location, { replace: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [previewId, setPreviewId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("batch");
+  const [order, setOrder] = useState<Order>("recent");
   const [moving, setMoving] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const lastClicked = useRef<number | null>(null);
   const imports = useImports(importScan, overview.reload);
   const drop = useDrop((files) => void imports.importFiles(files));
   const go = (to: string) => void leaveTo(navigate, to);
 
-  const all = overview.state === "ready" ? overview.value : null;
-  const groups = useMemo(() => (all ? shownGroups(all, filter, query, sort) : []), [all, filter, query, sort]);
-  const rows = useMemo(() => new Map((all?.groups ?? []).flatMap((g) => g.rows.map((r) => [r.scan.id, r] as const))), [all]);
-  const total = all ? all.groups.reduce((n, g) => n + g.rows.length, 0) : 0;
-  const batchCount = all ? all.groups.filter((g) => g.batch).length : 0;
-  const chosen = [...selected].map((id) => rows.get(id)?.scan).filter((s): s is Scan => !!s);
-  const preview = previewId ? (rows.get(previewId) ?? null) : null;
-  const batchNames = useMemo(() => new Map((all?.groups ?? []).flatMap((g) => (g.batch ? [[g.batch.id, g.batch.name] as const] : []))), [all]);
+  useEffect(() => {
+    if (legacyBatch && legacyBatch !== "none") navigate(`/batches/${legacyBatch}`, { replace: true });
+  }, [legacyBatch, navigate]);
 
-  function setFilter(next: BatchFilter) {
-    const param = filterParam(next);
-    setSelected(new Set());
-    navigate(param ? `${location}?batch=${encodeURIComponent(param)}` : location, { replace: true });
+  const all = overview.state === "ready" ? overview.value : null;
+  const own = all?.groups.find((g) => !g.batch)?.rows ?? [];
+  const { rows, inBatches } = useMemo(() => (all ? singles(all.groups, query, order) : { rows: [], inBatches: 0 }), [all, query, order]);
+  const byId = useMemo(() => new Map(own.map((r) => [r.scan.id, r])), [own]);
+  const chosen = [...selected].map((id) => byId.get(id)?.scan).filter((s): s is Scan => !!s);
+  const preview = previewId ? (byId.get(previewId) ?? null) : null;
+  const inBatchesTotal = all ? all.groups.filter((g) => g.batch).reduce((n, g) => n + g.rows.length, 0) : 0;
+
+  function toggle(i: number, shift: boolean) {
+    const next = new Set(selected);
+    const id = rows[i]!.scan.id;
+    if (shift && lastClicked.current !== null) {
+      const [a, b] = [Math.min(lastClicked.current, i), Math.max(lastClicked.current, i)];
+      const on = !selected.has(id);
+      for (const r of rows.slice(a, b + 1)) (on ? next.add(r.scan.id) : next.delete(r.scan.id));
+    } else if (next.has(id)) next.delete(id);
+    else next.add(id);
+    lastClicked.current = i;
+    setSelected(next);
   }
 
   return (
@@ -72,7 +80,7 @@ export function ScanList() {
           <b className="font-semibold">Scans</b>
           {all && (
             <span className="text-muted-foreground tabular-nums">
-              {count.format(total)} in {count.format(batchCount)} {batchCount === 1 ? "batch" : "batches"}
+              {count.format(own.length)} on their own{inBatchesTotal > 0 && ` · ${count.format(inBatchesTotal)} more in batches`}
             </span>
           )}
           <span className="flex-1" />
@@ -97,78 +105,121 @@ export function ScanList() {
           />
         </header>
 
-        <div className="flex h-10 shrink-0 items-center gap-2 border-b bg-surface px-4">
-          <FilterPicker filter={filter} overview={all} onChange={setFilter} />
-          {all && all.empty_batches > 0 && filter.kind === "all" && (
-            <span className="text-xs whitespace-nowrap text-muted-foreground">{count.format(all.empty_batches)} empty hidden</span>
-          )}
-          <span className="flex-1" />
-          <div role="group" aria-label="Order within each batch" className="flex h-7 overflow-hidden rounded-[4px] border text-xs">
-            {(["batch", "lowest"] as const).map((s) => (
-              <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)} className={cn("px-2.5 whitespace-nowrap", sort === s ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
-                {s === "batch" ? "Batch order" : "Lowest first"}
-              </button>
-            ))}
-          </div>
-          <label className="flex h-7 w-48 shrink items-center gap-2 rounded-[4px] border bg-surface px-2 text-muted-foreground focus-within:border-ring [&_svg]:size-3.5">
+        <div className="flex h-12 shrink-0 items-center gap-3 border-b bg-surface px-4">
+          <label className="flex h-8 w-[420px] min-w-0 shrink items-center gap-2 rounded-[4px] border bg-surface px-2.5 text-muted-foreground focus-within:border-ring [&_svg]:size-3.5">
             <Search />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a scan" className="min-w-0 flex-1 bg-transparent text-foreground outline-none" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a scan, here or in any batch" className="min-w-0 flex-1 bg-transparent text-foreground outline-none" />
+            {query && (
+              <button type="button" title="Clear the search" onClick={() => setQuery("")} className="hover:text-foreground">
+                <X />
+              </button>
+            )}
           </label>
+          <OrderToggle order={order} onChange={setOrder} />
         </div>
 
-        <div className="flex flex-col gap-3 p-4 pb-24">
-          {imports.uploads.length > 0 && <Uploads uploads={imports.uploads} busy={imports.busy} onClose={imports.clear} />}
+        <div className="flex flex-col gap-3 pb-24">
+          {imports.uploads.length > 0 && (
+            <div className="px-4 pt-3">
+              <Uploads uploads={imports.uploads} busy={imports.busy} onClose={imports.clear} />
+            </div>
+          )}
           {notice && (
-            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <p role="status" className="flex items-center gap-2 px-4 pt-3 text-sm text-muted-foreground">
               {notice}
               <Button variant="ghost" size="icon" className="size-6" title="Dismiss" onClick={() => setNotice(null)}>
                 <X />
               </Button>
             </p>
           )}
-          {overview.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
-          {overview.state === "failed" && <p className="text-destructive">Couldn't load the scans: {overview.error.message}</p>}
-          {all && total === 0 && <Empty onImport={() => picker.current?.click()} />}
-          {all && total > 0 && groups.length === 0 && <p className="text-muted-foreground">No scans match.</p>}
-          {groups.length > 0 && (
-            <div className="overflow-hidden rounded-md border bg-surface">
-              <table className="w-full table-fixed text-[13px]">
-                <colgroup>
-                  <col className="w-9" />
-                  <col />
-                  {CHECKS.map(([k]) => (
-                    <col key={k} className="w-[88px]" />
-                  ))}
-                  <col className="w-[76px]" />
-                  <col className="w-[118px]" />
-                </colgroup>
-                <thead>
-                  <tr className="border-b">
-                    <th />
-                    <th className="t-label px-2 py-2 text-left">Scan</th>
-                    {CHECKS.map(([k, label]) => (
-                      <th key={k} className="t-label px-2 py-2 text-right">
-                        {label}
-                      </th>
-                    ))}
-                    <th className="t-label px-2 py-2 text-right">Lowest</th>
-                    <th className="t-label px-2 py-2 text-left">State</th>
+          {overview.state === "loading" && <p className="p-4 text-muted-foreground">Loading…</p>}
+          {overview.state === "failed" && <p className="p-4 text-destructive">Couldn't load the scans: {overview.error.message}</p>}
+          {all && own.length === 0 && !query && <Empty onImport={() => picker.current?.click()} inBatches={inBatchesTotal} go={go} />}
+          {all && (own.length > 0 || query) && (
+            <table className="w-full min-w-[780px] table-fixed bg-surface text-[13px]">
+              <colgroup>
+                <col className="w-9" />
+                <col />
+                <col className="w-[176px]" />
+                <col className="w-[132px]" />
+                <col className="w-[104px]" />
+                <col className="w-[84px]" />
+                <col className="w-[118px]" />
+              </colgroup>
+              <thead>
+                <tr className="border-b">
+                  <th className="px-2 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Select every scan shown"
+                      checked={rows.length > 0 && rows.every((r) => selected.has(r.scan.id))}
+                      onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r.scan.id)) : new Set())}
+                    />
+                  </th>
+                  <th className="t-label px-2 py-2 text-left">Scan</th>
+                  <th className="t-label px-2 py-2 text-left">Pipe</th>
+                  <th className="t-label px-2 py-2 text-left">{order === "made" ? "Made" : "Last activity"}</th>
+                  <th className="t-label px-2 py-2 text-right">Readings</th>
+                  <th className="t-label px-2 py-2 text-right">Lowest, y</th>
+                  <th className="t-label px-2 py-2 text-left">State</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr
+                    key={r.scan.id}
+                    aria-selected={previewId === r.scan.id}
+                    onClick={() => setPreviewId(r.scan.id)}
+                    onDoubleClick={() => go(`/scans/${r.scan.id}`)}
+                    className={cn("cursor-pointer border-b hover:bg-muted", selected.has(r.scan.id) && "bg-link-soft/60", previewId === r.scan.id && "bg-link-soft")}
+                  >
+                    <td className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Select ${r.scan.name}`} checked={selected.has(r.scan.id)} onChange={() => undefined} onClick={(e) => toggle(i, e.shiftKey)} />
+                    </td>
+                    <td className="truncate px-2 py-1.5 font-medium" title={r.scan.name}>
+                      {r.scan.name}
+                    </td>
+                    <td className="truncate px-2 py-1.5 text-xs">{r.inputs ? `${r.inputs.pipe_type} · ${r.inputs.external_diameter_in} in` : <span className="text-muted-foreground">No inputs yet</span>}</td>
+                    <td className="truncate px-2 py-1.5 text-ink-2">{when(order === "made" ? r.scan.created_at : lastActivity(r))}</td>
+                    <td className="px-2 py-1.5 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                      {count.format(r.scan.n_rows)} × {r.scan.n_cols}
+                    </td>
+                    <td className={cn("px-2 py-1.5 text-right font-mono font-semibold tabular-nums", LEVEL_TEXT[r.lowest_level ?? ""] ?? "text-muted-foreground")}>
+                      {r.lowest_remaining_life_years == null ? "–" : years.format(r.lowest_remaining_life_years)}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <StateChip state={r.state} />
+                    </td>
                   </tr>
-                </thead>
-                {groups.map((g) => (
-                  <GroupRows
-                    key={g.batch?.id ?? "none"}
-                    group={g}
-                    searching={query.trim() !== ""}
-                    selected={selected}
-                    onSelect={setSelected}
-                    previewId={previewId}
-                    onPreview={setPreviewId}
-                    go={go}
-                  />
                 ))}
-              </table>
-            </div>
+                {query && rows.length === 0 && (
+                  <tr className="border-b">
+                    <td />
+                    <td colSpan={6} className="px-2 py-3 text-muted-foreground">
+                      No scan on its own matches.
+                    </td>
+                  </tr>
+                )}
+                {inBatches > 0 && (
+                  <tr className="border-b bg-muted/50">
+                    <td />
+                    <td colSpan={6} className="px-2 py-2">
+                      <button type="button" onClick={() => go(`/batches?q=${encodeURIComponent(query.trim())}`)} className="inline-flex items-center gap-1.5 text-link hover:underline [&_svg]:size-3.5">
+                        {count.format(inBatches)} more {inBatches === 1 ? "match" : "matches"} in batches
+                        <ArrowRight />
+                      </button>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+          {all && own.length > 0 && (
+            <p className="flex px-4 text-xs text-muted-foreground">
+              <span>Scans in a batch are listed under Batches. A search here finds them too.</span>
+              <span className="flex-1" />
+              <span>Drop .csv or .xlsx files here to make scans</span>
+            </p>
           )}
         </div>
 
@@ -192,10 +243,12 @@ export function ScanList() {
         )}
       </div>
 
-      {preview && all && <ScanPreview row={preview} batchName={preview.scan.batch_id ? (batchNames.get(preview.scan.batch_id) ?? null) : null} limits={all.limits} onClose={() => setPreviewId(null)} go={go} />}
+      {preview && all && <ScanPreview row={preview} batchName={null} limits={all.limits} onClose={() => setPreviewId(null)} go={go} />}
 
       {drop.dragging && <DropHint text="Drop measurement files to import them, or a .corr package to open it" />}
-      {sharing && chosen.length > 0 && <ShareDialog what={{ scan_ids: chosen.map((s) => s.id) }} sharing={sharingOf(chosen, batchNames)} onClose={() => setSharing(false)} />}
+      {sharing && chosen.length > 0 && (
+        <ShareDialog what={{ scan_ids: chosen.map((s) => s.id) }} sharing={{ batchName: null, scanName: chosen.length === 1 ? chosen[0]!.name : null, count: chosen.length, selection: true }} onClose={() => setSharing(false)} />
+      )}
       {moving && (
         <MoveToBatch
           scans={chosen}
@@ -212,152 +265,16 @@ export function ScanList() {
   );
 }
 
-/** The groups the filter keeps, their rows found by name and put in the order chosen. */
-function shownGroups(all: Overview, filter: BatchFilter, query: string, sort: Sort): Group[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return all.groups
-    .filter((g) => (filter.kind === "all" ? true : filter.kind === "none" ? !g.batch : g.batch?.id === filter.batchId))
-    .map((g) => {
-      let rows = words.length ? g.rows.filter((r) => words.every((w) => r.scan.name.toLowerCase().includes(w))) : g.rows;
-      if (sort === "lowest") rows = [...rows].sort(byLowest);
-      return { ...g, rows };
-    })
-    .filter((g) => g.rows.length > 0);
-}
-
-/** Lowest remaining life first; scans with no answer last, in their order. */
-function byLowest(a: Row, b: Row): number {
-  const x = a.lowest_remaining_life_years;
-  const y = b.lowest_remaining_life_years;
-  if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0);
-  return x - y;
-}
-
-function GroupRows(props: {
-  group: Group;
-  searching: boolean;
-  selected: Set<string>;
-  onSelect: (s: Set<string>) => void;
-  previewId: string | null;
-  onPreview: (id: string) => void;
-  go: (to: string) => void;
-}) {
-  const { group, searching, selected, onSelect, previewId, onPreview, go } = props;
-  const [open, setOpen] = useState(true);
-  const [all, setAll] = useState(false);
-  const lastClicked = useRef<number | null>(null);
-  const s = group.summary;
-  const rows = all || searching ? group.rows : group.rows.slice(0, FIRST);
-  const more = group.rows.length - rows.length;
-  const allSelected = group.rows.every((r) => selected.has(r.scan.id));
-
-  function toggle(i: number, shift: boolean) {
-    const next = new Set(selected);
-    const id = rows[i]!.scan.id;
-    if (shift && lastClicked.current !== null) {
-      const [a, b] = [Math.min(lastClicked.current, i), Math.max(lastClicked.current, i)];
-      const on = !selected.has(id);
-      for (const r of rows.slice(a, b + 1)) (on ? next.add(r.scan.id) : next.delete(r.scan.id));
-    } else if (next.has(id)) next.delete(id);
-    else next.add(id);
-    lastClicked.current = i;
-    onSelect(next);
-  }
-
-  const state = [s.stale && `${s.stale} stale`, s.older_engine && `${s.older_engine} older engine`, s.failed && `${s.failed} failed`, s.not_assessed && `${s.not_assessed} not assessed`, s.no_inputs && `${s.no_inputs} without inputs`].filter(Boolean).join(", ");
+export function OrderToggle({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
   return (
-    <tbody>
-      <tr className="border-b bg-muted">
-        <td className="px-2 text-center">
-          <input
-            type="checkbox"
-            aria-label={`Select every scan in ${group.batch?.name ?? "no batch"}`}
-            checked={allSelected}
-            onChange={() => {
-              const next = new Set(selected);
-              for (const r of group.rows) (allSelected ? next.delete(r.scan.id) : next.add(r.scan.id));
-              onSelect(next);
-            }}
-          />
-        </td>
-        <td colSpan={7} className="py-1.5 pr-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-muted-foreground hover:text-foreground [&_svg]:size-4" title={open ? "Fold" : "Unfold"}>
-              {open ? <ChevronDown /> : <ChevronRight />}
-            </button>
-            <Layers className="size-3.5 shrink-0 text-muted-foreground" />
-            {group.batch ? (
-              <button type="button" onClick={() => go(`/batches/${group.batch!.id}`)} className="truncate font-semibold hover:underline" title={`Open ${group.batch.name}`}>
-                {group.batch.name}
-              </button>
-            ) : (
-              <span className="truncate font-semibold">Scans on their own</span>
-            )}
-            <span className="shrink-0 font-mono text-xs text-muted-foreground">{count.format(group.rows.length)} scans</span>
-            <SplitBar summary={s} />
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
-              {s.lowest ? `lowest ${years.format(s.lowest.remaining_life_years)} y` : "no answers"}
-              {state && ` · ${state}`}
-            </span>
-            <span className="flex-1" />
-            {group.batch && s.needs_assessing > 0 && (
-              <Button variant="outline" size="sm" onClick={() => go(`/batches/${group.batch!.id}?assess=1`)} title={`Assess the ${s.needs_assessing} scans that need it`}>
-                Assess {count.format(s.needs_assessing)}
-              </Button>
-            )}
-          </div>
-        </td>
-      </tr>
-      {open &&
-        rows.map((r, i) => (
-          <tr
-            key={r.scan.id}
-            aria-selected={previewId === r.scan.id}
-            onClick={() => onPreview(r.scan.id)}
-            onDoubleClick={() => go(`/scans/${r.scan.id}`)}
-            className={cn("cursor-pointer border-b hover:bg-muted", selected.has(r.scan.id) && "bg-link-soft/60", previewId === r.scan.id && "bg-link-soft")}
-          >
-            <td className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
-              <input type="checkbox" aria-label={`Select ${r.scan.name}`} checked={selected.has(r.scan.id)} onChange={() => undefined} onClick={(e) => toggle(i, e.shiftKey)} />
-            </td>
-            <td className="truncate px-2 py-1.5" title={r.scan.name}>
-              <span className="font-medium">{r.scan.name}</span>
-              <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
-                {count.format(r.scan.n_rows)} × {r.scan.n_cols}
-              </span>
-            </td>
-            {CHECKS.map(([k]) => (
-              <td key={k} className="px-2 py-1.5 text-right font-mono tabular-nums">
-                <Life cell={r.checks.find((c) => c.check === k)} />
-              </td>
-            ))}
-            <td className={cn("px-2 py-1.5 text-right font-mono font-semibold tabular-nums", LEVEL_TEXT[r.lowest_level ?? ""] ?? "text-muted-foreground")}>
-              {r.lowest_remaining_life_years == null ? "–" : years.format(r.lowest_remaining_life_years)}
-            </td>
-            <td className="px-2 py-1.5">
-              <StateChip state={r.state} />
-            </td>
-          </tr>
-        ))}
-      {open && more > 0 && (
-        <tr className="border-b">
-          <td />
-          <td colSpan={7} className="px-2 py-1.5">
-            <button type="button" onClick={() => setAll(true)} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
-              {count.format(more)} more scans in this batch
-            </button>
-          </td>
-        </tr>
-      )}
-    </tbody>
+    <div role="group" aria-label="Order" className="flex h-8 overflow-hidden rounded-[4px] border text-xs">
+      {ORDERS.map(([o, label]) => (
+        <button key={o} type="button" aria-pressed={order === o} onClick={() => onChange(o)} className={cn("px-3 whitespace-nowrap", order === o ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
+          {label}
+        </button>
+      ))}
+    </div>
   );
-}
-
-const LEVEL_TEXT: Record<string, string> = { red: "text-rl-red", amber: "text-rl-amber", ok: "text-foreground" };
-
-function Life({ cell }: { cell: Schemas["CheckCell"] | undefined }) {
-  if (!cell || !cell.ran || cell.remaining_life_years == null) return <span className="text-muted-foreground">–</span>;
-  return <span className={LEVEL_TEXT[cell.level ?? ""]}>{years.format(cell.remaining_life_years)}</span>;
 }
 
 export const STATE: Record<Row["state"], [string, string]> = {
@@ -374,46 +291,6 @@ export function StateChip({ state }: { state: Row["state"] }) {
   return <span className={cn("inline-flex h-5 items-center rounded-[2px] px-1.5 text-xs whitespace-nowrap", style)}>{text}</span>;
 }
 
-function SplitBar({ summary: s }: { summary: Schemas["BatchSummary"] }) {
-  const rest = s.scans - s.red - s.amber - s.ok;
-  const parts: [number, string][] = [
-    [s.red, "bg-rl-red"],
-    [s.amber, "bg-rl-amber"],
-    [s.ok, "bg-rl-ok"],
-    [rest, "bg-line-strong"],
-  ];
-  return (
-    <span className="flex h-1.5 w-20 shrink-0 gap-0.5 overflow-hidden rounded-[2px]" role="img" aria-label={`${s.red} red, ${s.amber} amber, ${s.ok} ok, ${rest} without an answer`}>
-      {parts.map(([n, colour]) => n > 0 && <span key={colour} className={cn("h-full", colour)} style={{ flex: `${n} 1 0`, minWidth: 3 }} />)}
-    </span>
-  );
-}
-
-function FilterPicker({ filter, overview, onChange }: { filter: BatchFilter; overview: Overview | null; onChange: (f: BatchFilter) => void }) {
-  const value = filterParam(filter) ?? "";
-  const batches = (overview?.groups ?? []).flatMap((g) => (g.batch ? [{ id: g.batch.id, name: g.batch.name, n: g.rows.length }] : []));
-  return (
-    <select aria-label="Show scans in" value={value} onChange={(e) => onChange(parseFilter(e.target.value || null))} className="h-7 max-w-60 min-w-0 rounded-[4px] border bg-surface px-2 text-[13px]">
-      <option value="">Grouped by batch · every scan</option>
-      <option value="none">Scans on their own</option>
-      {filter.kind === "batch" && !batches.some((b) => b.id === filter.batchId) && <option value={value}>A batch</option>}
-      {batches.map((b) => (
-        <option key={b.id} value={b.id}>
-          {b.name} ({b.n})
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/** Scans all in one batch travel with it (the backend says the same); others on their own. */
-function sharingOf(chosen: Scan[], batchNames: Map<string, string>): Sharing {
-  const batches = new Set(chosen.map((s) => s.batch_id ?? null));
-  const [only] = batches;
-  const batchName = batches.size === 1 && only ? (batchNames.get(only) ?? null) : null;
-  return { batchName, scanName: chosen.length === 1 ? chosen[0]!.name : null, count: chosen.length, selection: true };
-}
-
 function pickPackage() {
   const input = document.createElement("input");
   input.type = "file";
@@ -425,16 +302,24 @@ function pickPackage() {
   input.click();
 }
 
-function Empty({ onImport }: { onImport: () => void }) {
+function Empty({ onImport, inBatches, go }: { onImport: () => void; inBatches: number; go: (to: string) => void }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-16 text-center">
+    <div className="m-4 flex flex-col items-center gap-2 rounded-md border border-dashed py-16 text-center">
       <Upload className="size-6 text-muted-foreground" />
-      <p className="font-medium">No scans yet</p>
+      <p className="font-medium">No scans on their own</p>
       <p className="max-w-sm text-muted-foreground">Drop measurement files here (.csv, .xlsx or .xls) or a .corr package from another machine, or choose them.</p>
-      <Button variant="outline" className="mt-2" onClick={onImport}>
-        <Upload />
-        Import scans
-      </Button>
+      <div className="mt-2 flex gap-2">
+        <Button variant="outline" onClick={onImport}>
+          <Upload />
+          Import scans
+        </Button>
+        {inBatches > 0 && (
+          <Button variant="ghost" onClick={() => go("/batches")}>
+            {count.format(inBatches)} scans in batches
+            <ArrowRight />
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

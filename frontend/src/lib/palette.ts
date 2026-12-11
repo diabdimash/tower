@@ -45,7 +45,8 @@ export function entriesFor(location: string, lists: Lists): Entry[] {
   }
   const screen = (id: string, title: string, detail: string, to: string) => entries.push({ id, group: "Go to", kind: "screen", title, detail, to });
   screen("home", "Home", "how each module stands", "/");
-  screen("scans", "Scans", "corrosion · every scan, by batch", "/scans");
+  screen("scans", "Scans", "corrosion · the scans in no batch", "/scans");
+  screen("batches", "Batches", "corrosion · every batch, opening to its scans", "/batches");
   screen("flaws", "Flaws", "fatigue · every flaw, by flaw batch", "/flaws");
   screen("presets", "Presets", "settings · corrosion presets", "/settings/presets");
   screen("fatigue-presets", "Fatigue presets", "settings", "/settings/fatigue-presets");
